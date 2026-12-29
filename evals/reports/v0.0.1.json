@@ -1,0 +1,78 @@
+{
+  "version": "0.0.1",
+  "all_passed": true,
+  "oracles": {
+    "passed": true,
+    "n_materials": 20
+  },
+  "tiers": [
+    {
+      "tier": "E0",
+      "name": "input_equivalence_schema",
+      "passed": true,
+      "roundtrip_diffs": 0,
+      "vint_mismatch_caught": true
+    },
+    {
+      "tier": "E1",
+      "name": "math_kernels",
+      "passed": true,
+      "checks": [
+        {
+          "kernel": "ylm_all",
+          "lmax": 60,
+          "all_finite": true,
+          "max_abs_err": 1.0524914273446484e-13,
+          "max_rel_err": 3.696804375212143e-14,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "sph_hankel1",
+          "lmax": 30,
+          "all_finite": true,
+          "max_rel_err": 4.955240764961058e-14,
+          "tol": 1e-12,
+          "passed": true
+        },
+        {
+          "kernel": "wigner_d",
+          "lmax": 20,
+          "max_identity_err": 1.5543122344752192e-15,
+          "max_unitarity_err": 2.4424906541753444e-15,
+          "max_group_err": 9.992007221626409e-16,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "gaunt",
+          "lmax": 30,
+          "max_abs_err": 2.831068712794149e-15,
+          "wigner_3j_err": 0.0,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "snell_refract",
+          "max_abs_err": 1.1102230246251565e-16,
+          "tol": 1e-15,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E6",
+      "name": "engineering_gates",
+      "passed": true,
+      "version": "0.0.1",
+      "version_locked_below_0_1_0": true,
+      "library_path": "/home/mohammed/Desktop/REAL-WORK/MsSpec_dev_2.0.0/msspec-next/.venv/lib/python3.11/site-packages/msspec/_libs/libmsspec_spec.so",
+      "library_exists": true,
+      "static_bss_bytes": 8,
+      "bss_limit_bytes": 10485760,
+      "bss_ok": true,
+      "fortran_stop_symbols": [],
+      "zero_stop_ok": true
+    }
+  ]
+}

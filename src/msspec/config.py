@@ -1,0 +1,201 @@
+"""Frozen, validated configuration dataclasses for msspec-next."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from enum import Enum, StrEnum
+from typing import Any
+
+
+class ParityMode(StrEnum):
+    """Physical constants convention mode."""
+
+    CODATA = "codata"
+    LEGACY_COMPAT = "legacy_compat"
+
+
+class MSAlgorithm(StrEnum):
+    """Multiple-scattering solver algorithm."""
+
+    MI = "MI"
+    RE = "RE"
+    SE = "SE"
+    CE = "CE"
+    SM = "SM"
+
+
+class ExchangeCorrelation(StrEnum):
+    """Muffin-tin exchange-correlation potential."""
+
+    HEDIN_LUNDQVIST_COMPLEX = "hedin_lundqvist_complex"
+    HEDIN_LUNDQVIST_REAL = "hedin_lundqvist_real"
+    DIRAC_HARA = "dirac_hara"
+    XALPHA = "xalpha"
+    VON_BARTH_HEDIN = "von_barth_hedin"
+
+
+class Polarization(StrEnum):
+    """Incident photon polarization state."""
+
+    UNPOLARIZED = "none"
+    LINEAR_QOZ = "linear_qoz"
+    LINEAR_XOY = "linear_xoy"
+    CIRCULAR_LEFT = "circular_left"
+    CIRCULAR_RIGHT = "circular_right"
+
+
+class MeanFreePathModel(StrEnum):
+    """Inelastic mean-free-path model."""
+
+    SEAH_DENCH = "SeahDench"
+    MONO = "mono"
+    NUMERIC = "numeric"
+    OFF = "off"
+
+
+@dataclass(frozen=True, slots=True)
+class MuffinTinConfig:
+    """Muffin-tin potential construction parameters."""
+
+    charge_relaxation: bool = True
+    relativistic_mode: str = "non_relativistic"
+    radius_overlapping: float = 0.0
+    interstitial_potential_ev: float = 0.0
+    hydrogen_radius_ang: float = 0.9
+    ionicity: dict[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.hydrogen_radius_ang <= 0.0:
+            raise ValueError("hydrogen_radius_ang must be > 0")
+        if self.radius_overlapping < 0.0:
+            raise ValueError("radius_overlapping must be >= 0")
+
+
+@dataclass(frozen=True, slots=True)
+class TMatrixConfig:
+    """Scattering T-matrix generation parameters."""
+
+    exchange_correlation: ExchangeCorrelation = ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX
+    imaginary_part_ev: float = 0.0
+    lmax_mode: str = "true_ke"
+    lmaxt: int | None = None
+    tl_threshold: float | None = None
+    max_tl: dict[str, int] | None = None
+
+    def __post_init__(self) -> None:
+        if self.lmax_mode not in {"true_ke", "max_ke", "imposed"}:
+            raise ValueError(f"Unsupported lmax_mode: {self.lmax_mode}")
+        if self.lmax_mode == "imposed" and (self.lmaxt is None or self.lmaxt < 0):
+            raise ValueError("lmaxt >= 0 is required when lmax_mode == 'imposed'")
+
+
+@dataclass(frozen=True, slots=True)
+class SourceConfig:
+    """Photon source geometry and energy."""
+
+    photon_energy_ev: float = 1253.6
+    theta_deg: float = 0.0
+    phi_deg: float = 0.0
+    polarization: Polarization = Polarization.UNPOLARIZED
+
+    def __post_init__(self) -> None:
+        if self.photon_energy_ev <= 0.0:
+            raise ValueError("photon_energy_ev must be > 0")
+
+
+@dataclass(frozen=True, slots=True)
+class DetectorConfig:
+    """Electron analyzer acceptance and geometry."""
+
+    angular_acceptance_deg: float = 0.0
+    average_sampling: str | None = None
+    rotate_sample: bool = True
+
+    def __post_init__(self) -> None:
+        if self.angular_acceptance_deg < 0.0:
+            raise ValueError("angular_acceptance_deg must be >= 0")
+        if self.average_sampling not in {None, "low", "medium", "high"}:
+            raise ValueError(f"Invalid average_sampling: {self.average_sampling}")
+
+
+@dataclass(frozen=True, slots=True)
+class VibrationalConfig:
+    """Thermal vibration damping model."""
+
+    mode: str = "debye_waller"
+    temperature_k: float = 293.0
+    debye_temperature_k: float = 420.0
+    use_debye_model: bool = False
+    vibration_scaling: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.mode not in {"debye_waller", "averaged_tl", "off"}:
+            raise ValueError(f"Invalid vibrational mode: {self.mode}")
+        if self.temperature_k < 0.0:
+            raise ValueError("temperature_k must be >= 0")
+
+
+@dataclass(frozen=True, slots=True)
+class SolverConfig:
+    """Multiple-scattering solver controls."""
+
+    algorithm: MSAlgorithm = MSAlgorithm.MI
+    scattering_order: int = 3
+    ra_cutoff: int = 1
+    ra_cutoff_damping: float = 0.0
+    mean_free_path: MeanFreePathModel = MeanFreePathModel.SEAH_DENCH
+    mfp_ang: float | None = None
+    parity_mode: ParityMode = ParityMode.CODATA
+
+    def __post_init__(self) -> None:
+        if self.scattering_order < 0:
+            raise ValueError("scattering_order must be >= 0")
+        if self.ra_cutoff < 0:
+            raise ValueError("ra_cutoff must be >= 0")
+
+
+@dataclass(frozen=True, slots=True)
+class PEDConfig:
+    """Complete immutable configuration for a PED/XPD/PhD calculation."""
+
+    level: str
+    kinetic_energy_ev: float
+    muffin_tin: MuffinTinConfig = field(default_factory=MuffinTinConfig)
+    tmatrix: TMatrixConfig = field(default_factory=TMatrixConfig)
+    source: SourceConfig = field(default_factory=SourceConfig)
+    detector: DetectorConfig = field(default_factory=DetectorConfig)
+    vibrations: VibrationalConfig = field(default_factory=VibrationalConfig)
+    solver: SolverConfig = field(default_factory=SolverConfig)
+
+    def __post_init__(self) -> None:
+        if self.kinetic_energy_ev <= 0.0:
+            raise ValueError("kinetic_energy_ev must be > 0")
+
+    def to_canonical_dict(self) -> dict[str, Any]:
+        """Serialize to a JSON-stable canonical dictionary for E0 parity checks."""
+        return _normalize_for_json(asdict(self))
+
+
+@dataclass(frozen=True, slots=True)
+class EIGConfig:
+    """Configuration for spectral-radius eigenvalue calculations."""
+
+    method: str = "power"
+    max_iter: int = 200
+    tol: float = 1e-10
+
+    def __post_init__(self) -> None:
+        if self.method not in {"power", "inversion", "arnoldi"}:
+            raise ValueError(f"Unsupported EIG method: {self.method}")
+        if self.max_iter <= 0:
+            raise ValueError("max_iter must be > 0")
+
+
+def _normalize_for_json(obj: Any) -> Any:
+    if isinstance(obj, Enum):
+        return obj.value
+    if isinstance(obj, dict):
+        return {str(k): _normalize_for_json(v) for k, v in sorted(obj.items())}
+    if isinstance(obj, (list, tuple)):
+        return [_normalize_for_json(x) for x in obj]
+    return obj

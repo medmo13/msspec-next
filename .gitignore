@@ -1,0 +1,24 @@
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Build & install artifacts
+build/
+dist/
+*.so
+*.so.*
+*.dylib
+*.dll
+*.mod
+*.o
+src/msspec/_libs/
+
+# Docs output
+site/
+
+# Local eval reports (keep oracles tracked, ignore ad-hoc scratch)
+evals/reports/*.tmp.json

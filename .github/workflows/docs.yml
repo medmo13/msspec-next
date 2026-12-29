@@ -1,0 +1,27 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python -e ".[docs]"
+          .venv/bin/mkdocs build --strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

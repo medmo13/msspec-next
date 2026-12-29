@@ -1,0 +1,303 @@
+"""Cluster wrapper, geometry builders, and exact finite-cluster SETEQS equivalence."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from ase import Atoms
+from ase.data import atomic_numbers
+from numpy.typing import NDArray
+
+BOHR_TO_ANG = 0.529177210903
+
+
+def EmptySphere(position: tuple[float, float, float] | NDArray[np.float64]) -> Atoms:
+    """Create a single empty sphere (``Z = 0``) for muffin-tin packing."""
+    return Atoms(numbers=[0], positions=[np.asarray(position, dtype=np.float64)])
+
+
+@dataclass(slots=True)
+class Cluster:
+    """Atomic cluster paired with absorber index and optional per-atom arrays.
+
+    Stores physics attributes without monkey-patching ``ase.Atoms`` or ``ase.Atom``.
+    """
+
+    atoms: Atoms
+    absorber: int
+    mt_radius: NDArray[np.float64] | None = None
+    mt_radius_scale: NDArray[np.float64] | None = None
+    mean_square_vibration: NDArray[np.float64] | None = None
+    forward_angle: NDArray[np.float64] | None = None
+    backward_angle: NDArray[np.float64] | None = None
+    ra_cutoff: NDArray[np.int32] | None = None
+
+    def __post_init__(self) -> None:
+        n = len(self.atoms)
+        if n == 0:
+            raise ValueError("Cluster cannot be empty")
+        if not (0 <= self.absorber < n):
+            raise IndexError(f"absorber index {self.absorber} out of range [0, {n})")
+        for name in (
+            "mt_radius",
+            "mt_radius_scale",
+            "mean_square_vibration",
+            "forward_angle",
+            "backward_angle",
+            "ra_cutoff",
+        ):
+            arr = getattr(self, name)
+            if arr is not None and len(arr) != n:
+                raise ValueError(f"{name} length {len(arr)} does not match atom count {n}")
+
+    def __len__(self) -> int:
+        return len(self.atoms)
+
+    def copy(self) -> Cluster:
+        """Return a deep copy of the cluster and its optional arrays."""
+        return Cluster(
+            atoms=self.atoms.copy(),
+            absorber=self.absorber,
+            mt_radius=None if self.mt_radius is None else self.mt_radius.copy(),
+            mt_radius_scale=None if self.mt_radius_scale is None else self.mt_radius_scale.copy(),
+            mean_square_vibration=(
+                None if self.mean_square_vibration is None else self.mean_square_vibration.copy()
+            ),
+            forward_angle=None if self.forward_angle is None else self.forward_angle.copy(),
+            backward_angle=None if self.backward_angle is None else self.backward_angle.copy(),
+            ra_cutoff=None if self.ra_cutoff is None else self.ra_cutoff.copy(),
+        )
+
+
+def get_atom_index(
+    atoms: Atoms,
+    x: float,
+    y: float,
+    z: float,
+    tol: float = 1e-6,
+) -> int:
+    """Return the index of the atom closest to ``(x, y, z)`` within ``tol`` Å."""
+    pos = atoms.get_positions()
+    dists = np.linalg.norm(pos - np.array([x, y, z], dtype=np.float64), axis=1)
+    idx = int(np.argmin(dists))
+    if float(dists[idx]) > tol:
+        raise ValueError(f"No atom within {tol} Å of ({x}, {y}, {z}); nearest is {dists[idx]:.6g}")
+    return idx
+
+
+def center_cluster(atoms: Atoms, absorber_index: int) -> Atoms:
+    """Return a copy of ``atoms`` translated so ``absorber_index`` sits at the origin."""
+    out = atoms.copy()
+    out.translate(-out.positions[absorber_index])
+    return out
+
+
+def _apply_mask(atoms: Atoms, mask: NDArray[np.bool_], absorber: int | None) -> tuple[Atoms, int]:
+    if not np.any(mask):
+        raise ValueError("Cut removed all atoms")
+    indices = np.flatnonzero(mask)
+    new_atoms = atoms[indices]
+    if absorber is None:
+        return new_atoms, 0
+    matches = np.flatnonzero(indices == absorber)
+    if len(matches) == 0:
+        raise ValueError("Cut removed the absorber atom")
+    return new_atoms, int(matches[0])
+
+
+def cut_sphere(
+    atoms: Atoms, radius: float, center: tuple[float, float, float] = (0.0, 0.0, 0.0)
+) -> Atoms:
+    """Retain atoms within ``radius`` Å of ``center``."""
+    pos = atoms.get_positions() - np.asarray(center, dtype=np.float64)
+    mask = np.linalg.norm(pos, axis=1) <= radius + 1e-8
+    return atoms[np.flatnonzero(mask)]
+
+
+def cut_plane(
+    atoms: Atoms,
+    normal: tuple[float, float, float],
+    distance: float = 0.0,
+) -> Atoms:
+    """Retain atoms satisfying ``dot(pos, unit(normal)) <= distance``."""
+    nvec = np.asarray(normal, dtype=np.float64)
+    norm = float(np.linalg.norm(nvec))
+    if norm == 0.0:
+        raise ValueError("Plane normal cannot be zero")
+    nvec = nvec / norm
+    proj = atoms.get_positions() @ nvec
+    mask = proj <= distance + 1e-8
+    return atoms[np.flatnonzero(mask)]
+
+
+def cut_cylinder(
+    atoms: Atoms,
+    radius: float,
+    axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    center: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> Atoms:
+    """Retain atoms within radial distance ``radius`` Å of an infinite cylinder."""
+    avec = np.asarray(axis, dtype=np.float64)
+    avec = avec / np.linalg.norm(avec)
+    rel = atoms.get_positions() - np.asarray(center, dtype=np.float64)
+    perp = rel - np.outer(rel @ avec, avec)
+    mask = np.linalg.norm(perp, axis=1) <= radius + 1e-8
+    return atoms[np.flatnonzero(mask)]
+
+
+def cut_cone(
+    atoms: Atoms,
+    half_angle_deg: float,
+    axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    apex: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> Atoms:
+    """Retain atoms inside a cone centered at ``apex`` pointing along ``axis``."""
+    avec = np.asarray(axis, dtype=np.float64)
+    avec = avec / np.linalg.norm(avec)
+    rel = atoms.get_positions() - np.asarray(apex, dtype=np.float64)
+    dists = np.linalg.norm(rel, axis=1)
+    cos_cut = np.cos(np.deg2rad(half_angle_deg))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cos_ang = np.where(dists > 1e-12, (rel @ avec) / dists, 1.0)
+    mask = (dists <= 1e-12) | ((rel @ avec) >= -1e-8) & (cos_ang >= cos_cut - 1e-12)
+    return atoms[np.flatnonzero(mask)]
+
+
+def hemispherical_cluster(
+    bulk: Atoms,
+    planes: int = 3,
+    radius: float = 8.0,
+    emitter_symbol: str | None = None,
+    emitter_plane: int = 0,
+) -> Cluster:
+    """Build a flat-top hemispherical cluster with emitter placed at ``(0, 0, 0)``.
+
+    Parameters
+    ----------
+    bulk : ase.Atoms
+        Periodic bulk unit cell with surface normal along ``+z``.
+    planes : int
+        Number of atomic planes below the surface (unused if ``radius`` clips sooner).
+    radius : float
+        Hemisphere radius in Å.
+    emitter_symbol : str | None
+        Optional chemical symbol to choose as emitter on ``emitter_plane``.
+    emitter_plane : int
+        Plane index counting downward from the top surface (``0`` = topmost).
+    """
+    cell_lengths = np.linalg.norm(bulk.cell.array, axis=1)
+    if np.any(cell_lengths < 1e-8):
+        raise ValueError("bulk must have a valid 3D cell")
+    nx = int(np.ceil((radius + 1.0) / cell_lengths[0])) + 1
+    ny = int(np.ceil((radius + 1.0) / cell_lengths[1])) + 1
+    nz = max(int(np.ceil((radius + 1.0) / cell_lengths[2])) + 1, planes + 1)
+
+    supercell = bulk.repeat((2 * nx + 1, 2 * ny + 1, nz))
+    pos = supercell.get_positions()
+    # Group distinct z-planes from top to bottom
+    z_rounded = np.round(pos[:, 2], 4)
+    unique_z = np.sort(np.unique(z_rounded))[::-1]
+    if emitter_plane >= len(unique_z):
+        raise ValueError(f"emitter_plane={emitter_plane} exceeds {len(unique_z)} planes")
+
+    top_z = float(unique_z[0])
+    target_z = float(unique_z[emitter_plane])
+    center_xy = np.mean(pos[:, :2], axis=0)
+    cand_mask = np.abs(z_rounded - target_z) < 1e-3
+    if emitter_symbol is not None:
+        z_target = atomic_numbers[emitter_symbol]
+        cand_mask &= supercell.numbers == z_target
+    cand_idx = np.flatnonzero(cand_mask)
+    if len(cand_idx) == 0:
+        raise ValueError(f"No emitter candidate found on plane {emitter_plane}")
+    xy_d = np.linalg.norm(pos[cand_idx, :2] - center_xy, axis=1)
+    abs_idx = int(cand_idx[int(np.argmin(xy_d))])
+
+    shifted = center_cluster(supercell, abs_idx)
+    # Keep flat top at z <= top_z - target_z and hemisphere below emitter
+    z_top_rel = top_z - target_z
+    z_min_rel = -radius
+    p = shifted.get_positions()
+    mask = (
+        (p[:, 2] <= z_top_rel + 1e-6)
+        & (p[:, 2] >= z_min_rel - 1e-6)
+        & (np.linalg.norm(p, axis=1) <= radius + 1e-6)
+    )
+    out_atoms, new_abs = _apply_mask(shifted, mask, abs_idx)
+    return Cluster(atoms=out_atoms, absorber=new_abs)
+
+
+@dataclass(frozen=True, slots=True)
+class SeteqsResult:
+    """Finite-cluster equivalence classification matching ``phagen``'s ``SETEQS``."""
+
+    class_ids: NDArray[np.int32]
+    representatives: NDArray[np.int32]
+    positions_bohr: NDArray[np.float64]
+    charge_center_shift_bohr: NDArray[np.float64]
+    order: NDArray[np.int32]
+
+
+def seteqs_cluster(
+    cluster: Cluster,
+    thrs_bohr: float = 0.001,
+    z_shift: float = 5.0,
+) -> SeteqsResult:
+    """Classify finite-cluster atomic equivalence matching ``phagen``'s ``SETEQS``.
+
+    Unlike periodic space-group finders such as ``spglib``, ``phagen`` breaks
+    symmetry around the absorber by adding ``z_shift = +5.0`` to its nuclear
+    charge, shifting to the shifted nuclear-charge center, snapping coordinates
+    with magnitude ``< thrs_bohr`` to zero, and grouping atoms by identical
+    ``(Z_self, sorted (Z_neighbor, distance))`` multisets within ``thrs_bohr``.
+    """
+    pos_bohr = cluster.atoms.get_positions().astype(np.float64) / BOHR_TO_ANG
+    charges = cluster.atoms.get_atomic_numbers().astype(np.float64).copy()
+    charges[cluster.absorber] += z_shift
+
+    total_q = float(np.sum(charges))
+    shift = (charges @ pos_bohr) / total_q if total_q > 0.0 else np.zeros(3, dtype=np.float64)
+    shifted = pos_bohr - shift
+    shifted[np.abs(shifted) < thrs_bohr] = 0.0
+
+    n = len(cluster)
+    z_int = cluster.atoms.get_atomic_numbers().astype(np.int32)
+    diff = shifted[:, None, :] - shifted[None, :, :]
+    dists = np.linalg.norm(diff, axis=2)
+
+    signatures: list[list[tuple[int, float]]] = []
+    for i in range(n):
+        nbrs = [(int(z_int[j]), float(dists[i, j])) for j in range(n) if j != i]
+        nbrs.sort(key=lambda pair: (pair[0], pair[1]))
+        signatures.append(nbrs)
+
+    class_ids = np.full(n, -1, dtype=np.int32)
+    reps: list[int] = []
+    for i in range(n):
+        if class_ids[i] >= 0:
+            continue
+        cid = len(reps)
+        class_ids[i] = cid
+        reps.append(i)
+        if thrs_bohr < 0.0:
+            continue
+        sig_i = signatures[i]
+        for j in range(i + 1, n):
+            if class_ids[j] >= 0 or z_int[j] != z_int[i]:
+                continue
+            sig_j = signatures[j]
+            if all(
+                zi == zj and abs(di - dj) <= thrs_bohr
+                for (zi, di), (zj, dj) in zip(sig_i, sig_j, strict=True)
+            ):
+                class_ids[j] = cid
+
+    order = np.argsort(class_ids, kind="stable").astype(np.int32)
+    return SeteqsResult(
+        class_ids=class_ids,
+        representatives=np.asarray(reps, dtype=np.int32),
+        positions_bohr=shifted,
+        charge_center_shift_bohr=shift,
+        order=order,
+    )
