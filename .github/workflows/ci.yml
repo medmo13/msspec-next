@@ -37,8 +37,8 @@ jobs:
       - name: Run unit tests
         run: .venv/bin/pytest
 
-      - name: Run E0/E1/E6 evaluation gates
-        run: .venv/bin/python -m evals.runner
+      - name: Run E0-E6 evaluation gates
+        run: OMP_NUM_THREADS=1 .venv/bin/python -m evals.runner
 
       - name: Build strict docs
         run: .venv/bin/mkdocs build --strict
