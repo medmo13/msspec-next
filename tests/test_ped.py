@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pytest
 from ase import Atoms
 
 from msspec.cluster import Cluster
@@ -126,7 +125,16 @@ def test_ped_vint_and_dw_and_unimplemented_algo() -> None:
     cfg_re = PEDConfig(
         level="2p",
         kinetic_energy_ev=400.0,
-        solver=SolverConfig(algorithm=MSAlgorithm.RE),
+        muffin_tin=cfg.muffin_tin,
+        source=cfg.source,
+        detector=cfg.detector,
+        solver=SolverConfig(
+            algorithm=MSAlgorithm.RE,
+            scattering_order=40,
+            renorm_mode=1,
+            renorm_order=1,
+            renorm_omega=0.9,
+        ),
     )
-    with pytest.raises(NotImplementedError):
-        run_ped(clu, atypes, tmat, rad, cfg_re, th, ph, z_surf=1.8)
+    r_re = run_ped(clu, atypes, tmat, rad, cfg_re, th, ph, z_surf=1.8)
+    assert max_rel_err(r0.cross_section, r_re.cross_section) <= 1e-10

@@ -1,10 +1,14 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.2 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.3 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
+option(MSSPEC_OPENMP "Enable OpenMP parallelization when available" ON)
 
 find_package(BLAS REQUIRED)
 find_package(LAPACK REQUIRED)
+if(MSSPEC_OPENMP)
+    find_package(OpenMP COMPONENTS Fortran)
+endif()
 
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     add_compile_options(
@@ -43,6 +47,8 @@ set(MSSPEC_SPEC_SRCS
     fortran/spec/spec_propagator.f90
     fortran/spec/spec_tau_mi.f90
     fortran/spec/spec_tau_sm.f90
+    fortran/spec/spec_tau_se_re.f90
+    fortran/spec/spec_tau_ce.f90
     fortran/spec/spec_eig.f90
     fortran/spec/spec_ped.f90
 )
@@ -68,6 +74,9 @@ else()
 endif()
 
 target_link_libraries(msspec_spec PRIVATE ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+if(MSSPEC_OPENMP AND OpenMP_Fortran_FOUND)
+    target_link_libraries(msspec_spec PRIVATE OpenMP::OpenMP_Fortran)
+endif()
 
 install(TARGETS msspec_spec
     LIBRARY DESTINATION msspec/_libs

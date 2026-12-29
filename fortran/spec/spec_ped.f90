@@ -8,6 +8,8 @@ module spec_ped
   use spec_propagator, only: build_tg_matrix
   use spec_tau_mi, only: solve_tau_mi
   use spec_tau_sm, only: solve_tau_sm
+  use spec_tau_se_re, only: compute_renorm_coeffs, solve_tau_se_re
+  use spec_tau_ce, only: solve_tau_ce
   implicit none
   private
 
@@ -161,7 +163,7 @@ contains
     real(wp), allocatable :: uj2_use(:)
     complex(wp) :: k_eff, att_m, sum_j, sl_j, sj_dir, sj_dif, mlil0
     complex(wp), allocatable :: tg_mat(:, :), tau(:, :, :), ylm(:), al(:), bl(:)
-    complex(wp), allocatable :: mlfli_e1(:, :, :, :)
+    complex(wp), allocatable :: mlfli_e1(:, :, :, :), c_ren(:)
     integer(i32), allocatable :: offsets(:)
 
     n_pts = size(theta_deg)
@@ -206,6 +208,16 @@ contains
       call solve_tau_mi(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, tau, ierr)
     else if (req%algorithm == 1_i32) then
       call solve_tau_sm(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, tau, ierr)
+    else if (req%algorithm == 2_i32) then
+      call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
+      if (ierr /= MSSPEC_OK) return
+      call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, tau, ierr)
+    else if (req%algorithm == 3_i32) then
+      call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
+      if (ierr /= MSSPEC_OK) return
+      call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, tau, ierr)
+    else if (req%algorithm == 4_i32) then
+      call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
     else
       ierr = MSSPEC_ERR_INVALID_ARG
       return

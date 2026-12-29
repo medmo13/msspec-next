@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from msspec import cluster, config, data, eig, math, ped, phagen_bridge, results, rfactor
+from msspec import cluster, config, data, eig, math, ped, phagen_bridge, results, rfactor, sweep
 
-__version__ = "0.0.2"
+__version__ = "0.0.3"
 
 __all__ = [
     "__version__",
@@ -17,4 +17,5 @@ __all__ = [
     "phagen_bridge",
     "results",
     "rfactor",
+    "sweep",
 ]

@@ -15,6 +15,9 @@ from msspec.results import PEDResult
 _ALGO_CODE = {
     MSAlgorithm.MI: 0,
     MSAlgorithm.SM: 1,
+    MSAlgorithm.SE: 2,
+    MSAlgorithm.RE: 3,
+    MSAlgorithm.CE: 4,
 }
 
 _MFP_CODE = {
@@ -42,10 +45,7 @@ def run_ped(
 ) -> PEDResult:
     """Run an in-memory PED scan via the clean-room Fortran 2008+ ``libspec`` engine."""
     if config.solver.algorithm not in _ALGO_CODE:
-        raise NotImplementedError(
-            f"Algorithm {config.solver.algorithm.value!r} will be added in v0.0.3; "
-            "v0.0.2 supports 'MI' and 'SM'."
-        )
+        raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
 
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
@@ -123,6 +123,11 @@ def run_ped(
             int(imfp),
             int(_ALGO_CODE[config.solver.algorithm]),
             int(config.solver.scattering_order),
+            int(config.solver.renorm_mode),
+            int(config.solver.renorm_order),
+            float(config.solver.renorm_omega.real),
+            float(config.solver.renorm_omega.imag),
+            int(config.solver.ce_group_size),
             int(legacy_flag),
             int(idwsph),
             int(iatts),

@@ -19,6 +19,9 @@
 ## Atomic & Binding-Energy Data
 ::: msspec.data
 
+## Parallel Sweeps
+::: msspec.sweep
+
 ## R-Factors & Curve Metrics
 ::: msspec.rfactor
 

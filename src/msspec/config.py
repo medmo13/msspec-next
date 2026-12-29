@@ -141,6 +141,10 @@ class SolverConfig:
 
     algorithm: MSAlgorithm = MSAlgorithm.MI
     scattering_order: int = 3
+    renorm_mode: int = 0
+    renorm_order: int = 1
+    renorm_omega: complex = 1.0 + 0.0j
+    ce_group_size: int = 2
     ra_cutoff: int = 1
     ra_cutoff_damping: float = 0.0
     mean_free_path: MeanFreePathModel = MeanFreePathModel.SEAH_DENCH
@@ -150,6 +154,10 @@ class SolverConfig:
     def __post_init__(self) -> None:
         if self.scattering_order < 0:
             raise ValueError("scattering_order must be >= 0")
+        if not (0 <= self.renorm_mode <= 5):
+            raise ValueError("renorm_mode must be in 0..5")
+        if self.ce_group_size < 1:
+            raise ValueError("ce_group_size must be >= 1")
         if self.ra_cutoff < 0:
             raise ValueError("ra_cutoff must be >= 0")
 
@@ -194,6 +202,8 @@ class EIGConfig:
 def _normalize_for_json(obj: Any) -> Any:
     if isinstance(obj, Enum):
         return obj.value
+    if isinstance(obj, complex):
+        return {"real": obj.real, "imag": obj.imag}
     if isinstance(obj, dict):
         return {str(k): _normalize_for_json(v) for k, v in sorted(obj.items())}
     if isinstance(obj, (list, tuple)):

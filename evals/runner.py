@@ -10,6 +10,7 @@ from evals.e0_schema import run_e0
 from evals.e1_math import run_e1
 from evals.e3_invariants import run_e3
 from evals.e4_materials import run_e4
+from evals.e5_perf_mem import run_e5
 from evals.e6_engineering import run_e6
 from evals.oracle import verify_oracle_manifest
 
@@ -20,6 +21,7 @@ def main() -> int:
         run_e1(),
         run_e3(),
         run_e4(),
+        run_e5(),
         run_e6(),
     ]
     oracle_status = verify_oracle_manifest()

@@ -77,7 +77,7 @@ def run_e3() -> dict[str, object]:
     ) == _array_sha256(r2.cross_section)
     positivity_ok = bool(np.all(r1.direct_signal > 0.0) and np.all(r1.cross_section >= 0.0))
 
-    # P2: MI vs converged SM(35) on MgO (rho < 1)
+    # P2: MI vs converged SM(35), SE(35), RE(G_1, omega=1), and RE(G_1, omega=0.8)
     cfg_sm = PEDConfig(
         level="2p",
         kinetic_energy_ev=1199.32,
@@ -93,6 +93,57 @@ def run_e3() -> dict[str, object]:
     mi_sm_max_rel = max_rel_err(r1.cross_section, r_sm.cross_section)
     mi_sm_l2 = l2_rel_err(r1.cross_section, r_sm.cross_section)
     p2_mi_sm_ok = mi_sm_max_rel <= 1e-12
+
+    cfg_se = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=1199.32,
+        muffin_tin=cfg_mi.muffin_tin,
+        source=cfg_mi.source,
+        detector=cfg_mi.detector,
+        vibrations=cfg_mi.vibrations,
+        solver=SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=35),
+    )
+    r_se = run_ped(clu, atypes, tmat, rad, cfg_se, th, ph, initl=2, ipotc=1, z_surf=z_surf)
+    mi_se_max_rel = max_rel_err(r1.cross_section, r_se.cross_section)
+    p2_mi_se_ok = mi_se_max_rel <= 1e-12
+
+    cfg_re1 = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=1199.32,
+        muffin_tin=cfg_mi.muffin_tin,
+        source=cfg_mi.source,
+        detector=cfg_mi.detector,
+        vibrations=cfg_mi.vibrations,
+        solver=SolverConfig(
+            algorithm=MSAlgorithm.RE,
+            scattering_order=35,
+            renorm_mode=1,
+            renorm_order=1,
+            renorm_omega=1.0,
+        ),
+    )
+    r_re1 = run_ped(clu, atypes, tmat, rad, cfg_re1, th, ph, initl=2, ipotc=1, z_surf=z_surf)
+    re1_se_max_rel = max_rel_err(r_se.cross_section, r_re1.cross_section)
+    p2_re1_se_ok = re1_se_max_rel <= 1e-14
+
+    cfg_re08 = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=1199.32,
+        muffin_tin=cfg_mi.muffin_tin,
+        source=cfg_mi.source,
+        detector=cfg_mi.detector,
+        vibrations=cfg_mi.vibrations,
+        solver=SolverConfig(
+            algorithm=MSAlgorithm.RE,
+            scattering_order=35,
+            renorm_mode=1,
+            renorm_order=1,
+            renorm_omega=0.8,
+        ),
+    )
+    r_re08 = run_ped(clu, atypes, tmat, rad, cfg_re08, th, ph, initl=2, ipotc=1, z_surf=z_surf)
+    re08_mi_max_rel = max_rel_err(r1.cross_section, r_re08.cross_section)
+    p2_re08_mi_ok = re08_mi_max_rel <= 1e-10
 
     # EIG spectral radius
     eig_res = run_eig(clu, atypes, tmat, EIGConfig(max_iter=200, tol=1e-10))
@@ -166,10 +217,28 @@ def run_e3() -> dict[str, object]:
     )
     c4_ok = c4_err <= 1e-12
 
+    # Exact CE(ngr=5) == MI on 5-atom cluster
+    cfg_ce5 = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=400.0,
+        source=cfg_c4.source,
+        detector=cfg_c4.detector,
+        solver=SolverConfig(algorithm=MSAlgorithm.CE, ce_group_size=5),
+    )
+    r_ce5 = run_ped(
+        clu_c4, atypes_c4, tmat_c4, rad_c4, cfg_ce5, th_c4, ph_c4, initl=2, ipotc=1, z_surf=1.8
+    )
+    ce5_mi_err = max_rel_err(r_c4.cross_section, r_ce5.cross_section)
+    p2_ce5_mi_ok = ce5_mi_err <= 1e-13
+
     checks = {
         "p1_determinism_0ulp": p1_ok,
         "positivity_and_finite": positivity_ok,
         "p2_mi_vs_sm35": p2_mi_sm_ok,
+        "p2_mi_vs_se35": p2_mi_se_ok,
+        "p2_re1_vs_se35": p2_re1_se_ok,
+        "p2_re08_vs_mi": p2_re08_mi_ok,
+        "p2_ce5_vs_mi": p2_ce5_mi_ok,
         "eig_spectral_radius": eig_ok,
         "snell_refraction_shift": snell_ok,
         "debye_waller_damping": dw_ok,
@@ -183,6 +252,10 @@ def run_e3() -> dict[str, object]:
         "metrics": {
             "mi_vs_sm35_max_rel": float(mi_sm_max_rel),
             "mi_vs_sm35_l2": float(mi_sm_l2),
+            "mi_vs_se35_max_rel": float(mi_se_max_rel),
+            "re1_vs_se35_max_rel": float(re1_se_max_rel),
+            "re08_vs_mi_max_rel": float(re08_mi_max_rel),
+            "ce5_vs_mi_max_rel": float(ce5_mi_err),
             "mgo_spectral_radius": float(eig_res.spectral_radius),
             "mgo_eig_iters": int(eig_res.n_iter),
             "snell_vint10_l2_shift": float(snell_shift),

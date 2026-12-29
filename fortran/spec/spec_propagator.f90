@@ -59,6 +59,7 @@ contains
     integer(i32), intent(out) :: ierr
 
     integer(i32) :: nat, n_tot, lmax_g, l2_max, ng, alloc_stat, dummy_err
+    logical :: had_err
     integer(i32) :: q, k_at, j_at, k_typ, j_typ, lk_max, lj_max
     integer(i32) :: lk, mk, lj, mj, l_val, m_val, am, amk, amj
     integer(i32) :: ik, ij, row, col, idx_lm, il_pair, parity
@@ -128,19 +129,25 @@ contains
     k_im = aimag(k_eff)
 
     ! Outer loop over pairs (j_at, k_at): Y_L^M, h_L^(1), and S_par computed ONCE per pair
+    had_err = .false.
+    !$omp parallel do collapse(2) default(shared) &
+    !$omp private(j_at, k_at, j_typ, k_typ, lj_max, lk_max, rkj_vec, rkj, theta, phi, &
+    !$omp         il_pair, ylm, h1, ih1, att_kj, l_val, s_par, parity, m_val, am, idx_lm, q, &
+    !$omp         lj, mj, ij, col, amj, sgn_mj, lk, tl_k, mk, ik, row, amk, sgn_mk, sgn_m, g_val, ierr) &
+    !$omp reduction(.or.: had_err) if(nat >= 8)
     do j_at = 1_i32, nat
-      j_typ = clu%atom_type(j_at)
-      lj_max = tmat%lmax_type(j_typ)
       do k_at = 1_i32, nat
         if (k_at == j_at) cycle
+        j_typ = clu%atom_type(j_at)
+        lj_max = tmat%lmax_type(j_typ)
         k_typ = clu%atom_type(k_at)
         lk_max = tmat%lmax_type(k_typ)
 
         rkj_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
         rkj = sqrt(rkj_vec(1) * rkj_vec(1) + rkj_vec(2) * rkj_vec(2) + rkj_vec(3) * rkj_vec(3))
         if (rkj <= 1.0e-12_wp) then
-          ierr = MSSPEC_ERR_INVALID_ARG
-          return
+          had_err = .true.
+          cycle
         end if
 
         theta = acos(max(-1.0_wp, min(1.0_wp, rkj_vec(3) / rkj)))
@@ -148,10 +155,16 @@ contains
         il_pair = lk_max + lj_max
 
         call ylm_all(il_pair, theta, phi, ylm, ierr)
-        if (ierr /= MSSPEC_OK) return
+        if (ierr /= MSSPEC_OK) then
+          had_err = .true.
+          cycle
+        end if
 
         call sph_hankel1(il_pair, cmplx(k_re * rkj, 0.0_wp, kind=wp), h1(0:il_pair), ierr)
-        if (ierr /= MSSPEC_OK) return
+        if (ierr /= MSSPEC_OK) then
+          had_err = .true.
+          cycle
+        end if
 
         att_kj = exp(-k_im * rkj) * pi4_use
         do l_val = 0_i32, il_pair
@@ -201,8 +214,13 @@ contains
 
       end do
     end do
+    !$omp end parallel do
 
-    ierr = MSSPEC_OK
+    if (had_err) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+    else
+      ierr = MSSPEC_OK
+    end if
   end subroutine build_tg_matrix
 
 end module spec_propagator
