@@ -6,11 +6,13 @@ module spec_ped_capi
   use spec_propagator, only: build_tg_matrix
   use spec_eig, only: spectral_radius_power
   use spec_ped, only: compute_ped_scan
+  use phagen_scatter_f90, only: solve_radial_phase_shifts
   implicit none
   private
 
   public :: msspec_ped_scan
   public :: msspec_eig_spectral_radius
+  public :: msspec_radial_phase_shifts
 
 contains
 
@@ -149,5 +151,17 @@ contains
 
     call spectral_radius_power(tg_mat, max_iter, tol, rho_out, n_iter_out, ierr)
   end function msspec_eig_spectral_radius
+
+  function msspec_radial_phase_shifts(nr, r_mesh, v_pot_ry, e_kin_ry, lmax, delta_out, tl_out) &
+      bind(C, name="msspec_radial_phase_shifts") result(ierr)
+    integer(c_int32_t), value, intent(in) :: nr, lmax
+    real(c_double), intent(in) :: r_mesh(nr), v_pot_ry(nr)
+    real(c_double), value, intent(in) :: e_kin_ry
+    real(c_double), intent(out) :: delta_out(lmax + 1_c_int32_t)
+    complex(c_double_complex), intent(out) :: tl_out(lmax + 1_c_int32_t)
+    integer(c_int32_t) :: ierr
+
+    call solve_radial_phase_shifts(r_mesh, v_pot_ry, e_kin_ry, lmax, delta_out, tl_out, ierr)
+  end function msspec_radial_phase_shifts
 
 end module spec_ped_capi

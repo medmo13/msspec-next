@@ -8,6 +8,7 @@ from pathlib import Path
 import msspec
 from evals.e0_schema import run_e0
 from evals.e1_math import run_e1
+from evals.e2_phagen import run_e2
 from evals.e3_invariants import run_e3
 from evals.e4_materials import run_e4
 from evals.e5_perf_mem import run_e5
@@ -19,6 +20,7 @@ def main() -> int:
     results = [
         run_e0(),
         run_e1(),
+        run_e2(),
         run_e3(),
         run_e4(),
         run_e5(),

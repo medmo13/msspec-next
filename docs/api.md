@@ -19,6 +19,9 @@
 ## Atomic & Binding-Energy Data
 ::: msspec.data
 
+## Potential & Phase Shifts
+::: msspec.phagen
+
 ## Parallel Sweeps
 ::: msspec.sweep
 

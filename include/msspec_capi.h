@@ -122,6 +122,16 @@ int32_t msspec_eig_spectral_radius(
     int32_t *n_iter_out
 );
 
+int32_t msspec_radial_phase_shifts(
+    int32_t nr,
+    const double *r_mesh,
+    const double *v_pot_ry,
+    double e_kin_ry,
+    int32_t lmax,
+    double *delta_out,
+    double _Complex *tl_out
+);
+
 #ifdef __cplusplus
 }
 #endif

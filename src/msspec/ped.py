@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -9,6 +11,7 @@ from msspec._capi import get_capi
 from msspec.cluster import Cluster
 from msspec.config import MeanFreePathModel, MSAlgorithm, ParityMode, PEDConfig
 from msspec.data import parse_level
+from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import RadialData, TMatrixData
 from msspec.results import PEDResult
 
@@ -162,4 +165,50 @@ def run_ped(
         cross_section=cross,
         algorithm=config.solver.algorithm.value,
         metadata=config.to_canonical_dict(),
+    )
+
+
+def run_ped_from_atoms(
+    cluster: Cluster,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: ArrayLike,
+    *,
+    workdir: Path | str | None = None,
+    keep_workdir: bool = False,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    scan_is_theta: bool = True,
+    lmaxt_override: int | None = None,
+) -> PEDResult:
+    """End-to-end PED calculation from a ``Cluster`` (ASE ``Atoms``) with zero legacy binaries.
+
+    Runs the packaged ``msspec-phagen`` executable in an isolated directory, loads
+    ``tmatrix.tl``, ``tmatrix.rad``, and ``cluster.clu`` into NumPy arrays, and
+    executes the clean-room Fortran 2008+ ``libspec`` solver.
+    """
+    bundle = compute_potential_and_tmatrix(
+        cluster,
+        config,
+        workdir=workdir,
+        keep_workdir=keep_workdir,
+        lmaxt_override=lmaxt_override,
+    )
+    z_surf = float(np.max(bundle.cluster.atoms.positions[:, 2]))
+    return run_ped(
+        bundle.cluster,
+        bundle.atom_types_1based,
+        bundle.tmatrix,
+        bundle.radial,
+        config,
+        theta_deg,
+        phi_deg,
+        initl=initl,
+        ipotc=ipotc,
+        z_surf=z_surf,
+        idwsph=idwsph,
+        iatts=iatts,
+        scan_is_theta=scan_is_theta,
     )

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.3 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.4 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
 option(MSSPEC_OPENMP "Enable OpenMP parallelization when available" ON)
@@ -11,27 +11,25 @@ if(MSSPEC_OPENMP)
 endif()
 
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
-    add_compile_options(
-        $<$<COMPILE_LANGUAGE:Fortran>:-std=f2008>
-        $<$<COMPILE_LANGUAGE:Fortran>:-Wall>
-        $<$<COMPILE_LANGUAGE:Fortran>:-Wextra>
-        $<$<COMPILE_LANGUAGE:Fortran>:-Werror>
-        $<$<COMPILE_LANGUAGE:Fortran>:-fimplicit-none>
-        $<$<COMPILE_LANGUAGE:Fortran>:-ffp-contract=off>
-        $<$<COMPILE_LANGUAGE:Fortran>:-fno-fast-math>
+    set(MSSPEC_STRICT_F2008_FLAGS
+        -std=f2008
+        -Wall
+        -Wextra
+        -Werror
+        -fimplicit-none
+        -ffp-contract=off
+        -fno-fast-math
     )
     if(MSSPEC_DEBUG_CHECKS)
-        add_compile_options(
-            $<$<COMPILE_LANGUAGE:Fortran>:-g>
-            $<$<COMPILE_LANGUAGE:Fortran>:-O0>
-            $<$<COMPILE_LANGUAGE:Fortran>:-fcheck=all>
-            $<$<COMPILE_LANGUAGE:Fortran>:-ffpe-trap=invalid,zero,overflow>
-            $<$<COMPILE_LANGUAGE:Fortran>:-fbacktrace>
+        list(APPEND MSSPEC_STRICT_F2008_FLAGS
+            -g
+            -O0
+            -fcheck=all
+            -ffpe-trap=invalid,zero,overflow
+            -fbacktrace
         )
     else()
-        add_compile_options(
-            $<$<COMPILE_LANGUAGE:Fortran>:-O2>
-        )
+        list(APPEND MSSPEC_STRICT_F2008_FLAGS -O2)
     endif()
 endif()
 
@@ -51,6 +49,7 @@ set(MSSPEC_SPEC_SRCS
     fortran/spec/spec_tau_ce.f90
     fortran/spec/spec_eig.f90
     fortran/spec/spec_ped.f90
+    fortran/phagen/phagen_scatter_f90.f90
 )
 
 set(MSSPEC_CAPI_SRCS
@@ -59,6 +58,9 @@ set(MSSPEC_CAPI_SRCS
 )
 
 add_library(msspec_spec SHARED ${MSSPEC_COMMON_SRCS} ${MSSPEC_SPEC_SRCS} ${MSSPEC_CAPI_SRCS})
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(msspec_spec PRIVATE ${MSSPEC_STRICT_F2008_FLAGS})
+endif()
 set_target_properties(msspec_spec PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     VERSION ${PROJECT_VERSION}
@@ -84,4 +86,31 @@ install(TARGETS msspec_spec
 )
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/include/msspec_capi.h
     DESTINATION msspec/_libs
+)
+
+# Standalone isolated phagen executable (fixed 2.2_dp + B7 zero-guard + system OpenBLAS)
+add_executable(msspec-phagen
+    fortran/phagen/phagen_main.f
+    fortran/phagen/phagen_core.f
+)
+target_include_directories(msspec-phagen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fortran/phagen)
+set_target_properties(msspec-phagen PROPERTIES
+    Fortran_FORMAT FIXED
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/bin
+)
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(msspec-phagen PRIVATE
+        -std=legacy
+        -fallow-argument-mismatch
+        -w
+        -O2
+        -mcmodel=medium
+        -ffp-contract=off
+        -fno-fast-math
+    )
+    target_link_options(msspec-phagen PRIVATE -mcmodel=medium)
+endif()
+target_link_libraries(msspec-phagen PRIVATE ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+install(TARGETS msspec-phagen
+    RUNTIME DESTINATION msspec/_libs
 )
