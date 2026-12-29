@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +23,7 @@ from msspec.config import (
 )
 from msspec.ped import run_ped_from_atoms
 from msspec.phagen import compute_potential_and_tmatrix, solve_radial_phase_shifts
-from msspec.phagen_bridge import load_cluster_clu, load_tmatrix_rad, load_tmatrix_tl
+from msspec.phagen_bridge import load_tmatrix_rad, load_tmatrix_tl
 from msspec.rfactor import l2_rel_err, pearson_r
 
 ORACLE_ROOT = Path(__file__).resolve().parents[2] / "rebuild_MI" / "old_lmax11"
@@ -32,6 +33,20 @@ _ORACLE_LEVELS = {
     "Cu": "2p3/2",
     "Ag": "3d3/2",
     "Al": "2p1/2",
+}
+
+_EDGE_TO_LEVEL = {
+    "k": "1s",
+    "l1": "2s",
+    "l2": "2p1/2",
+    "l3": "2p3/2",
+    "m1": "3s",
+    "m2": "3p1/2",
+    "m3": "3p3/2",
+    "m4": "3d3/2",
+    "m5": "3d5/2",
+    "n6": "4f5/2",
+    "n7": "4f7/2",
 }
 
 
@@ -138,58 +153,163 @@ def _eval_phagen_oracle_materials() -> tuple[list[dict[str, object]], bool]:
     return rows, all_ok
 
 
-def _eval_end_to_end_mgo() -> dict[str, object]:
-    """Full pure F2008+ in-memory pipeline: Cluster -> libmsspec_spec -> PEDResult."""
-    base = ORACLE_ROOT / "MgO"
-    clu, _ = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
-    old = np.asarray(
-        [
-            [float(x) for x in ln.split()[1:6]]
-            for ln in (base / "calc/output/results.dat").read_text().splitlines()
-            if len(ln.split()) == 6 and ln.split()[0] == "3"
-        ],
-        dtype=np.float64,
+def _read_spec_geometry(spec_path: Path) -> tuple[float, float, float, float]:
+    txt = spec_path.read_text(encoding="utf-8", errors="replace")
+    m_lum = re.search(
+        r"^\s*\*\s*([-+]?\d+\.\d+)\s+([-+]?\d+\.\d+)\s+(\d+\.\d+)\s+THLUM,PHILUM,ELUM",
+        txt,
+        re.M,
     )
-    th, ph, ke = old[:, 0], old[:, 1], float(old[0, 2])
-    old_cross = old[:, 4]
+    th_lum, ph_lum, e_lum = (
+        (float(m_lum.group(1)), float(m_lum.group(2)), float(m_lum.group(3)))
+        if m_lum
+        else (-55.0, 0.0, 1253.6)
+    )
+    m_v = re.search(r"([-+]?\d+\.\d+)\s+\d+\s+VINT", txt)
+    vint = float(m_v.group(1)) if m_v else 0.0
+    return th_lum, ph_lum, e_lum, vint
 
-    cfg = PEDConfig(
-        level="2p",
-        kinetic_energy_ev=ke,
-        muffin_tin=MuffinTinConfig(interstitial_potential_ev=0.0),
+
+def _load_tl_sr_ref(path: Path) -> np.ndarray:
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    nat = int(lines[0].split()[0])
+    lmax_t: list[int] = []
+    idx = 1
+    while len(lmax_t) < nat:
+        lmax_t.extend(int(x) for x in lines[idx].split())
+        idx += 1
+    tl = np.zeros((max(lmax_t) + 1, nat), dtype=np.complex128)
+    for a in range(nat):
+        idx += 1
+        for l_idx in range(lmax_t[a] + 1):
+            parts = lines[idx].split()
+            tl[l_idx, a] = complex(float(parts[2]), -float(parts[3]))
+            idx += 1
+    return tl
+
+
+def _eval_sr_mgo() -> dict[str, object]:
+    base = ORACLE_ROOT / "MgO"
+    clu = _load_input_ms_cluster(base / "calc/input/input.ms")
+    old_line = next(
+        ln
+        for ln in (base / "calc/output/results.dat").read_text().splitlines()
+        if len(ln.split()) == 6 and ln.split()[0] == "3"
+    )
+    ke_ev = float(old_line.split()[3])
+    cfg_sr = PEDConfig(
+        level="2p1/2",
+        kinetic_energy_ev=ke_ev,
+        muffin_tin=MuffinTinConfig(relativistic_mode="scalar_relativistic"),
         tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
-        source=SourceConfig(
-            photon_energy_ev=1253.6,
-            theta_deg=-55.0,
-            phi_deg=0.0,
-            polarization=Polarization.UNPOLARIZED,
-        ),
-        detector=DetectorConfig(rotate_sample=True),
         solver=SolverConfig(algorithm=MSAlgorithm.MI, parity_mode=ParityMode.LEGACY_COMPAT),
     )
-    res = run_ped_from_atoms(clu, cfg, th, ph, lmaxt_override=11)
-    crs_l2 = l2_rel_err(old_cross, res.cross_section)
-    crs_corr = pearson_r(old_cross, res.cross_section)
-    ok = bool(crs_corr >= 0.99999 and crs_l2 <= 5e-4)
+    bundle = compute_potential_and_tmatrix(clu, cfg_sr, lmaxt_override=11)
+    tl_sr_ref = _load_tl_sr_ref(base / "calc/output/div/tl-sr.dat")
+    tl_err = float(
+        np.linalg.norm(bundle.tmatrix.tl - tl_sr_ref) / max(np.linalg.norm(tl_sr_ref), 1e-30)
+    )
     return {
         "material": "MgO",
-        "crs_l2": float(crs_l2),
-        "crs_corr": float(crs_corr),
-        "passed": ok,
+        "tl_sr_l2_rel_err": tl_err,
+        "passed": bool(tl_err <= 1e-5 and np.all(np.isfinite(bundle.tmatrix.tl))),
     }
 
 
+def _eval_end_to_end_all_20() -> tuple[list[dict[str, object]], dict[str, object], bool]:
+    """Full pure F2008+ in-memory pipeline across all 20 oracle materials."""
+    mats = sorted(
+        d.name
+        for d in ORACLE_ROOT.iterdir()
+        if d.is_dir() and (d / "calc/output/results.dat").exists()
+    )
+    rows: list[dict[str, object]] = []
+    all_ok = len(mats) == 20
+    for mat in mats:
+        base = ORACLE_ROOT / mat
+        txt_in = (base / "calc/input/input.ms").read_text(encoding="utf-8", errors="replace")
+        m_edge = re.search(r"edge='([^']+)'", txt_in)
+        edge = m_edge.group(1).strip().lower() if m_edge else "l2"
+        level = _EDGE_TO_LEVEL[edge]
+        th_lum, ph_lum, e_lum, vint = _read_spec_geometry(base / "calc/input/spec.dat")
+        clu = _load_input_ms_cluster(base / "calc/input/input.ms")
+        old = np.asarray(
+            [
+                [float(x) for x in ln.split()[1:6]]
+                for ln in (base / "calc/output/results.dat").read_text().splitlines()
+                if len(ln.split()) == 6 and ln.split()[0] == "3"
+            ],
+            dtype=np.float64,
+        )
+        th, ph, ke = old[:, 0], old[:, 1], float(old[0, 2])
+        old_cross = old[:, 4]
+
+        cfg = PEDConfig(
+            level=level,
+            kinetic_energy_ev=ke,
+            muffin_tin=MuffinTinConfig(interstitial_potential_ev=vint),
+            tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
+            source=SourceConfig(
+                photon_energy_ev=e_lum,
+                theta_deg=th_lum,
+                phi_deg=ph_lum,
+                polarization=Polarization.UNPOLARIZED,
+            ),
+            detector=DetectorConfig(rotate_sample=True),
+            solver=SolverConfig(algorithm=MSAlgorithm.MI, parity_mode=ParityMode.LEGACY_COMPAT),
+        )
+        bundle = compute_potential_and_tmatrix(clu, cfg, lmaxt_override=11)
+        tl_ref = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
+        rad_ref = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
+        tl_err = float(
+            np.linalg.norm(bundle.tmatrix.tl - tl_ref.tl) / max(np.linalg.norm(tl_ref.tl), 1e-30)
+        )
+        rad_err = float(
+            np.linalg.norm(bundle.radial.regular - rad_ref.regular)
+            / max(np.linalg.norm(rad_ref.regular), 1e-30)
+        )
+        res = run_ped_from_atoms(clu, cfg, th, ph, lmaxt_override=11)
+        crs_l2 = l2_rel_err(old_cross, res.cross_section)
+        crs_corr = pearson_r(old_cross, res.cross_section)
+        ok = bool(tl_err <= 1e-5 and rad_err <= 1e-4 and crs_corr >= 0.99999 and crs_l2 <= 5e-4)
+        all_ok = all_ok and ok
+        rows.append(
+            {
+                "material": mat,
+                "level": level,
+                "tl_l2_rel_err": tl_err,
+                "rad_l2_rel_err": rad_err,
+                "crs_l2": float(crs_l2),
+                "crs_corr": float(crs_corr),
+                "passed": ok,
+            }
+        )
+
+    summary = {
+        "n_materials": len(rows),
+        "max_tl_l2_rel_err": max(float(r["tl_l2_rel_err"]) for r in rows) if rows else -1.0,  # type: ignore[arg-type]
+        "max_rad_l2_rel_err": max(float(r["rad_l2_rel_err"]) for r in rows) if rows else -1.0,  # type: ignore[arg-type]
+        "max_crs_l2": max(float(r["crs_l2"]) for r in rows) if rows else -1.0,  # type: ignore[arg-type]
+        "min_crs_corr": min(float(r["crs_corr"]) for r in rows) if rows else -1.0,  # type: ignore[arg-type]
+        "passed": all_ok,
+    }
+    return rows, summary, all_ok
+
+
 def run_e2() -> dict[str, object]:
-    """Run all E2 pure F2008+ radial solver, in-memory phagen oracle, and end-to-end checks."""
+    """Run all E2 pure F2008+ radial solver, SR, 4-oracle, and 20-material e2e checks."""
     f90_radial = _eval_f2008_radial_solver()
     mat_rows, mats_ok = _eval_phagen_oracle_materials()
-    e2e = _eval_end_to_end_mgo()
-    passed = bool(f90_radial["passed"]) and mats_ok and bool(e2e["passed"])
+    sr_mgo = _eval_sr_mgo()
+    e2e_rows, e2e_summary, e2e_ok = _eval_end_to_end_all_20()
+    passed = bool(f90_radial["passed"]) and mats_ok and bool(sr_mgo["passed"]) and e2e_ok
     return {
         "tier": "E2",
         "name": "phagen_and_end_to_end",
         "passed": passed,
         "f2008_radial_solver": f90_radial,
         "phagen_oracles": mat_rows,
-        "end_to_end_mgo": e2e,
+        "scalar_relativistic_mgo": sr_mgo,
+        "end_to_end_all_20": e2e_summary,
+        "end_to_end_materials": e2e_rows,
     }

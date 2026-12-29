@@ -168,15 +168,18 @@ contains
 
   function msspec_phagen_compute( &
       n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
-      lmaxt, ihole, l0i, charelx_ex, i_exc_pot, e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
-      k_re_out, k_im_out, tl_out, rad_out, vcon_re_out, vcon_im_out, eftr_out) &
+      lmaxt, ihole, l0i, charelx_ex, i_exc_pot, i_relc, lmax_mode, &
+      e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
+      lmax_type_out, k_re_out, k_im_out, tl_out, rad_out, &
+      vcon_re_out, vcon_im_out, eftr_out) &
       bind(C, name="msspec_phagen_compute") result(ierr)
     integer(c_int32_t), value, intent(in) :: n_atoms, n_types, lmaxt, ihole, l0i
-    integer(c_int32_t), value, intent(in) :: charelx_ex, i_exc_pot
+    integer(c_int32_t), value, intent(in) :: charelx_ex, i_exc_pot, i_relc, lmax_mode
     real(c_double), intent(in) :: coords_ang(3, n_atoms), ionicity_by_z(101)
     integer(c_int32_t), intent(in) :: z_atoms(n_atoms), groupn_1based(n_atoms)
     integer(c_int32_t), intent(in) :: rep_idx_1based(n_types)
     real(c_double), value, intent(in) :: e_kin_ry, gamma_ry, ovlpfac
+    integer(c_int32_t), intent(out) :: lmax_type_out(n_types)
     real(c_double), intent(out) :: k_re_out, k_im_out
     complex(c_double_complex), intent(out) :: tl_out(lmaxt + 1_c_int32_t, n_types)
     complex(c_double_complex), intent(out) :: rad_out(5)
@@ -191,8 +194,9 @@ contains
     charelx_flag = (charelx_ex /= 0_c_int32_t)
 
     call phagen_compute(n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
-                        lmaxt, ihole, l0i, charelx_flag, i_exc_pot, e_kin_ry, gamma_ry, &
-                        ion_arr, ovlpfac, k_wave, tl_out, rad_out, vcon, eftr_out, ierr)
+                        lmaxt, ihole, l0i, charelx_flag, i_exc_pot, i_relc, lmax_mode, &
+                        e_kin_ry, gamma_ry, ion_arr, ovlpfac, &
+                        lmax_type_out, k_wave, tl_out, rad_out, vcon, eftr_out, ierr)
 
     k_re_out = real(k_wave, kind=c_double)
     k_im_out = aimag(k_wave)

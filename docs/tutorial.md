@@ -164,3 +164,37 @@ def eval_energy(ke: float) -> float:
 
 means = run_sweep(eval_energy, list(energies.values), max_workers=2)
 ```
+
+## 7. High-Level Scan Helpers, Multi-Emitter Sums, Broadening & Empty Spheres
+
+```python
+from ase.build import bulk
+from msspec import (
+    add_empty_spheres,
+    hemispherical_cluster,
+    run_ped_multi_emitter,
+    scan_energy,
+    scan_phi,
+    scan_stereogram,
+    scan_theta,
+)
+
+# 1D polar and azimuthal scans
+th_res = scan_theta(clu, cfg, np.linspace(0.0, 60.0, 61), phi_deg=0.0, lmaxt_override=11)
+ph_res = scan_phi(clu, cfg, 35.0, np.linspace(0.0, 360.0, 73), lmaxt_override=11)
+
+# Fixed-angle PhD kinetic-energy scan
+phd_res = scan_energy(clu, cfg, np.linspace(400.0, 800.0, 9), theta_deg=0.0, lmaxt_override=11)
+phd_res.to_hdf5("mgo_phd.h5")
+
+# 2D hemisphere scan with equal solid-angle sampling + Gaussian analyzer broadening (FWHM in deg)
+stereo = scan_stereogram(clu, cfg, theta_max_deg=70.0, dtheta_deg=4.0, lmaxt_override=11)
+stereo_broad = stereo.broaden(angular_acceptance_deg=3.0)
+
+# Weighted incoherent sum over inequivalent emitter clusters
+multi_res = run_ped_multi_emitter([clu, clu], [0.4, 0.6], cfg, theta, phi, lmaxt_override=11)
+
+# Pack Z=0 empty spheres into open lattices (e.g. diamond Si, SiC, GaAs)
+si_clu = hemispherical_cluster(bulk("Si", "diamond", a=5.43), planes=4, radius=6.0)
+si_packed = add_empty_spheres(si_clu, min_radius_ang=0.8, max_spheres=16)
+```

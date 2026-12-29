@@ -301,3 +301,127 @@ def seteqs_cluster(
         charge_center_shift_bohr=shift,
         order=order,
     )
+
+
+def _tetra_circumcenter(pts: NDArray[np.float64]) -> tuple[NDArray[np.float64], float] | None:
+    """Compute circumcenter and circumradius of a 4-point tetrahedron."""
+    a = pts[0]
+    m = pts[1:] - a
+    det = float(np.linalg.det(m))
+    if abs(det) < 1e-10:
+        return None
+    rhs = 0.5 * np.sum(m * m, axis=1)
+    try:
+        rel = np.linalg.solve(m, rhs)
+    except np.linalg.LinAlgError:
+        return None
+    center = a + rel
+    radius = float(np.linalg.norm(rel))
+    if not np.isfinite(radius):
+        return None
+    return center, radius
+
+
+def add_empty_spheres(
+    cluster: Cluster,
+    *,
+    min_radius_ang: float = 0.8,
+    max_spheres: int = 32,
+    min_atom_distance_ang: float = 1.2,
+) -> Cluster:
+    """Pack ``Z = 0`` empty spheres into interstitial voids via Delaunay circumcenters.
+
+    Useful for open lattices (e.g. ``SiC``, ``GaAs``, ``MoS2``, oxides) to improve
+    muffin-tin space filling without overlapping real atoms.
+    """
+    from scipy.spatial import Delaunay
+
+    if min_radius_ang <= 0.0:
+        raise ValueError("min_radius_ang must be > 0")
+    if max_spheres < 0:
+        raise ValueError("max_spheres must be >= 0")
+    if min_atom_distance_ang <= 0.0:
+        raise ValueError("min_atom_distance_ang must be > 0")
+
+    n_orig = len(cluster)
+    if max_spheres == 0 or n_orig < 4:
+        return cluster.copy()
+
+    pos = cluster.atoms.get_positions().astype(np.float64)
+    centroid = np.mean(pos, axis=0)
+    max_r = float(np.max(np.linalg.norm(pos - centroid, axis=1)))
+
+    try:
+        tri = Delaunay(pos)
+    except Exception:
+        return cluster.copy()
+
+    candidates: list[tuple[float, NDArray[np.float64]]] = []
+    for simplex in tri.simplices:
+        circ = _tetra_circumcenter(pos[simplex])
+        if circ is None:
+            continue
+        center, rad = circ
+        if rad < min_atom_distance_ang:
+            continue
+        if float(np.linalg.norm(center - centroid)) > max_r + 1e-6:
+            continue
+        d_atoms = float(np.min(np.linalg.norm(pos - center, axis=1)))
+        if d_atoms < min_atom_distance_ang:
+            continue
+        candidates.append((d_atoms, center))
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    accepted: list[NDArray[np.float64]] = []
+    accepted_r: list[float] = []
+    min_es_sep = 2.0 * min_radius_ang
+
+    for d_atoms, center in candidates:
+        if len(accepted) >= max_spheres:
+            break
+        if any(float(np.linalg.norm(center - prev)) < min_es_sep for prev in accepted):
+            continue
+        accepted.append(center)
+        accepted_r.append(d_atoms)
+
+    if not accepted:
+        return cluster.copy()
+
+    es_pos = np.asarray(accepted, dtype=np.float64)
+    n_es = len(accepted)
+    new_numbers = np.concatenate(
+        [cluster.atoms.get_atomic_numbers(), np.zeros(n_es, dtype=np.int32)]
+    )
+    new_positions = np.vstack([pos, es_pos])
+    new_atoms = Atoms(numbers=new_numbers, positions=new_positions)
+
+    def _extend_float(arr: NDArray[np.float64] | None, fill: NDArray[np.float64] | float):
+        if arr is None:
+            return None
+        tail = (
+            np.full(n_es, float(fill), dtype=np.float64)
+            if isinstance(fill, (int, float))
+            else np.asarray(fill, dtype=np.float64)
+        )
+        return np.concatenate([arr, tail])
+
+    mt_rad = _extend_float(cluster.mt_radius, np.asarray(accepted_r, dtype=np.float64))
+    mt_scale = _extend_float(cluster.mt_radius_scale, 1.0)
+    msv = _extend_float(cluster.mean_square_vibration, 0.0)
+    fwd = _extend_float(cluster.forward_angle, 0.0)
+    bwd = _extend_float(cluster.backward_angle, 0.0)
+    ra_cut = (
+        None
+        if cluster.ra_cutoff is None
+        else np.concatenate([cluster.ra_cutoff, np.zeros(n_es, dtype=np.int32)])
+    )
+    return Cluster(
+        atoms=new_atoms,
+        absorber=cluster.absorber,
+        mt_radius=mt_rad,
+        mt_radius_scale=mt_scale,
+        mean_square_vibration=msv,
+        forward_angle=fwd,
+        backward_angle=bwd,
+        ra_cutoff=ra_cut,
+    )

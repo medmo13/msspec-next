@@ -244,8 +244,15 @@ def compute_potential_and_tmatrix(
         if lmaxt_override is not None
         else (int(config.tmatrix.lmaxt) if config.tmatrix.lmaxt is not None else 19)
     )
+    if lmaxt_override is not None or config.tmatrix.lmax_mode == "imposed":
+        lmax_mode_code = 0
+    elif config.tmatrix.lmax_mode == "max_ke":
+        lmax_mode_code = 1
+    else:
+        lmax_mode_code = 2
     i_exc_pot = _XC_CODE.get(config.tmatrix.exchange_correlation, 5)
     charelx_ex = 1 if config.muffin_tin.charge_relaxation else 0
+    i_relc = 1 if config.muffin_tin.relativistic_mode == "scalar_relativistic" else 0
 
     # Place absorber at index 0 and match SETEQS equivalence ordering
     pos_orig = cluster.atoms.get_positions().astype(np.float64)
@@ -292,6 +299,7 @@ def compute_potential_and_tmatrix(
         if z_sym is not None and 0 <= z_sym <= 100:
             ion_arr[z_sym] = float(chg)
 
+    lmax_type_arr = np.zeros(n_types, dtype=np.int32)
     tl_raw = np.zeros((lmaxt + 1, n_types), dtype=np.complex128, order="F")
     rad_raw = np.zeros(5, dtype=np.complex128)
     capi = get_capi()
@@ -314,10 +322,13 @@ def compute_potential_and_tmatrix(
             l0i,
             charelx_ex,
             i_exc_pot,
+            i_relc,
+            lmax_mode_code,
             ke_ry,
             gamma_ry,
             capi.ffi.cast("double *", ion_arr.ctypes.data),
             float(config.muffin_tin.radius_overlapping),
+            capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
             k_re,
             k_im,
             capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
@@ -336,7 +347,7 @@ def compute_potential_and_tmatrix(
     rad_reg = np.conj(rad_raw).astype(np.complex128)
     tmat = TMatrixData(
         k_wave=k_wave,
-        lmax_type=np.full(n_types, lmaxt, dtype=np.int32),
+        lmax_type=lmax_type_arr,
         tl=tl_conj,
         n_types=n_types,
         lmax_global=lmaxt,

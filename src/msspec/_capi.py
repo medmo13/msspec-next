@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 5
+EXPECTED_ABI_VERSION = 6
 
 
 def _library_filename() -> str:
@@ -27,9 +27,13 @@ def _library_filename() -> str:
 def find_library_path() -> Path:
     """Locate the compiled ``libmsspec_spec`` shared library.
 
-    Supports both wheel installs (``msspec/_libs`` beside ``__init__.py``) and
-    ``scikit-build-core`` redirect editable installs (installed in ``platlib``).
+    Supports ``MSSPEC_LIB_PATH`` override (e.g. for strict debug builds), wheel
+    installs (``msspec/_libs`` beside ``__init__.py``), and ``scikit-build-core``
+    redirect editable installs (installed in ``platlib``).
     """
+    env_override = os.environ.get("MSSPEC_LIB_PATH")
+    if env_override:
+        return Path(env_override).expanduser().resolve()
     filename = _library_filename()
     candidates = [
         Path(__file__).resolve().parent / "_libs" / filename,

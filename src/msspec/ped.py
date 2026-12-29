@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +15,7 @@ from msspec.config import MeanFreePathModel, MSAlgorithm, ParityMode, PEDConfig
 from msspec.data import parse_level
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import RadialData, TMatrixData
-from msspec.results import PEDResult
+from msspec.results import EnergyScanResult, PEDResult
 
 _ALGO_CODE = {
     MSAlgorithm.MI: 0,
@@ -157,7 +159,7 @@ def run_ped(
     if ierr != 0:
         raise RuntimeError(f"msspec_ped_scan failed with ierr={ierr}")
 
-    return PEDResult(
+    result = PEDResult(
         theta_deg=th,
         phi_deg=ph,
         energy_ev=config.kinetic_energy_ev,
@@ -166,6 +168,9 @@ def run_ped(
         algorithm=config.solver.algorithm.value,
         metadata=config.to_canonical_dict(),
     )
+    if config.detector.angular_acceptance_deg > 0.0:
+        return result.broaden(config.detector.angular_acceptance_deg)
+    return result
 
 
 def run_ped_from_atoms(
@@ -183,11 +188,11 @@ def run_ped_from_atoms(
     scan_is_theta: bool = True,
     lmaxt_override: int | None = None,
 ) -> PEDResult:
-    """End-to-end PED calculation from a ``Cluster`` (ASE ``Atoms``) with zero legacy binaries.
+    """End-to-end PED calculation from a ``Cluster`` (ASE ``Atoms``) in pure Fortran 2008+.
 
-    Runs the packaged ``msspec-phagen`` executable in an isolated directory, loads
-    ``tmatrix.tl``, ``tmatrix.rad``, and ``cluster.clu`` into NumPy arrays, and
-    executes the clean-room Fortran 2008+ ``libspec`` solver.
+    Calls ``msspec_phagen_compute`` directly in memory (zero subprocesses, zero temp files,
+    zero legacy Fortran 77) and passes the resulting ``TMatrixData`` and ``RadialData``
+    straight into ``run_ped`` backed by ``libmsspec_spec``.
     """
     bundle = compute_potential_and_tmatrix(
         cluster,
@@ -211,4 +216,239 @@ def run_ped_from_atoms(
         idwsph=idwsph,
         iatts=iatts,
         scan_is_theta=scan_is_theta,
+    )
+
+
+def scan_theta(
+    cluster: Cluster,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: float = 0.0,
+    *,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    lmaxt_override: int | None = None,
+) -> PEDResult:
+    """Run a 1D polar (``theta``) scan at fixed azimuth ``phi_deg``."""
+    th = np.ascontiguousarray(theta_deg, dtype=np.float64)
+    ph = np.full_like(th, float(phi_deg))
+    return run_ped_from_atoms(
+        cluster,
+        config,
+        th,
+        ph,
+        initl=initl,
+        ipotc=ipotc,
+        idwsph=idwsph,
+        iatts=iatts,
+        scan_is_theta=True,
+        lmaxt_override=lmaxt_override,
+    )
+
+
+def scan_phi(
+    cluster: Cluster,
+    config: PEDConfig,
+    theta_deg: float,
+    phi_deg: ArrayLike,
+    *,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    lmaxt_override: int | None = None,
+) -> PEDResult:
+    """Run a 1D azimuthal (``phi``) scan at fixed polar angle ``theta_deg``."""
+    ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
+    th = np.full_like(ph, float(theta_deg))
+    return run_ped_from_atoms(
+        cluster,
+        config,
+        th,
+        ph,
+        initl=initl,
+        ipotc=ipotc,
+        idwsph=idwsph,
+        iatts=iatts,
+        scan_is_theta=False,
+        lmaxt_override=lmaxt_override,
+    )
+
+
+def scan_energy(
+    cluster: Cluster,
+    config: PEDConfig,
+    kinetic_energies_ev: ArrayLike,
+    theta_deg: float = 0.0,
+    phi_deg: float = 0.0,
+    *,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    lmaxt_override: int | None = None,
+) -> EnergyScanResult:
+    """Run a fixed-angle photoelectron diffraction (PhD) kinetic-energy scan.
+
+    Recomputes the pure Fortran 2008+ muffin-tin potential, T-matrix, and radial
+    integrals at each kinetic energy in ``kinetic_energies_ev``.
+    """
+    energies = np.ascontiguousarray(kinetic_energies_ev, dtype=np.float64)
+    if energies.ndim != 1 or energies.size == 0 or np.any(energies <= 0.0):
+        raise ValueError("kinetic_energies_ev must be a non-empty 1D array of positive values")
+
+    th = np.array([float(theta_deg)], dtype=np.float64)
+    ph = np.array([float(phi_deg)], dtype=np.float64)
+    direct = np.empty(energies.size, dtype=np.float64)
+    cross = np.empty(energies.size, dtype=np.float64)
+
+    for idx, e_ev in enumerate(energies):
+        cfg_e = replace(config, kinetic_energy_ev=float(e_ev))
+        res = run_ped_from_atoms(
+            cluster,
+            cfg_e,
+            th,
+            ph,
+            initl=initl,
+            ipotc=ipotc,
+            idwsph=idwsph,
+            iatts=iatts,
+            scan_is_theta=True,
+            lmaxt_override=lmaxt_override,
+        )
+        direct[idx] = float(res.direct_signal[0])
+        cross[idx] = float(res.cross_section[0])
+
+    return EnergyScanResult(
+        energies_ev=energies,
+        theta_deg=float(theta_deg),
+        phi_deg=float(phi_deg),
+        direct_signal=direct,
+        cross_section=cross,
+        algorithm=config.solver.algorithm.value,
+        metadata=config.to_canonical_dict(),
+    )
+
+
+def scan_stereogram(
+    cluster: Cluster,
+    config: PEDConfig,
+    theta_max_deg: float = 70.0,
+    dtheta_deg: float = 2.0,
+    dphi_deg: float | None = None,
+    *,
+    equal_solid_angle: bool = True,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    lmaxt_override: int | None = None,
+) -> PEDResult:
+    """Run a 2D hemisphere ``(theta, phi)`` stereographic PED scan.
+
+    When ``equal_solid_angle=True`` (default), each polar ring uses
+    ``n_phi = max(1, round(360 / dtheta_deg * sin(theta)))`` azimuthal samples.
+    When ``equal_solid_angle=False``, uniform spacing ``dphi_deg`` (default ``dtheta_deg``)
+    is used on every ring with ``theta > 0``.
+    """
+    if not (0.0 < theta_max_deg <= 90.0):
+        raise ValueError("theta_max_deg must be in (0, 90]")
+    if dtheta_deg <= 0.0:
+        raise ValueError("dtheta_deg must be > 0")
+
+    step_phi = dtheta_deg if dphi_deg is None else dphi_deg
+    if step_phi <= 0.0:
+        raise ValueError("dphi_deg must be > 0")
+
+    n_rings = int(np.floor(theta_max_deg / dtheta_deg + 1e-9))
+    thetas_grid = np.linspace(0.0, n_rings * dtheta_deg, n_rings + 1)
+    th_list: list[float] = []
+    ph_list: list[float] = []
+    for th_val in thetas_grid:
+        if th_val <= 1e-9:
+            th_list.append(0.0)
+            ph_list.append(0.0)
+            continue
+        if equal_solid_angle:
+            n_phi = max(1, round((360.0 / dtheta_deg) * float(np.sin(np.deg2rad(th_val)))))
+        else:
+            n_phi = max(1, round(360.0 / step_phi))
+        for ph_val in np.linspace(0.0, 360.0, n_phi, endpoint=False):
+            th_list.append(float(th_val))
+            ph_list.append(float(ph_val))
+
+    return run_ped_from_atoms(
+        cluster,
+        config,
+        np.asarray(th_list, dtype=np.float64),
+        np.asarray(ph_list, dtype=np.float64),
+        initl=initl,
+        ipotc=ipotc,
+        idwsph=idwsph,
+        iatts=iatts,
+        scan_is_theta=True,
+        lmaxt_override=lmaxt_override,
+    )
+
+
+def run_ped_multi_emitter(
+    clusters: Sequence[Cluster],
+    weights: Sequence[float] | ArrayLike,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: ArrayLike,
+    *,
+    initl: int = 2,
+    ipotc: int = 1,
+    idwsph: int = 0,
+    iatts: int = 1,
+    scan_is_theta: bool = True,
+    lmaxt_override: int | None = None,
+) -> PEDResult:
+    """Compute a normalized weighted incoherent sum over inequivalent emitter clusters."""
+    if len(clusters) == 0:
+        raise ValueError("clusters cannot be empty")
+    w = np.asarray(weights, dtype=np.float64)
+    if w.ndim != 1 or w.size != len(clusters):
+        raise ValueError("weights must be a 1D sequence matching len(clusters)")
+    if np.any(w < 0.0) or float(np.sum(w)) <= 0.0:
+        raise ValueError("weights must be non-negative with positive sum")
+    w_norm = w / float(np.sum(w))
+
+    th = np.ascontiguousarray(theta_deg, dtype=np.float64)
+    ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
+    direct_sum = np.zeros(th.size, dtype=np.float64)
+    cross_sum = np.zeros(th.size, dtype=np.float64)
+
+    for clu, wt in zip(clusters, w_norm, strict=True):
+        if wt == 0.0:
+            continue
+        res = run_ped_from_atoms(
+            clu,
+            config,
+            th,
+            ph,
+            initl=initl,
+            ipotc=ipotc,
+            idwsph=idwsph,
+            iatts=iatts,
+            scan_is_theta=scan_is_theta,
+            lmaxt_override=lmaxt_override,
+        )
+        direct_sum += float(wt) * res.direct_signal
+        cross_sum += float(wt) * res.cross_section
+
+    meta = config.to_canonical_dict()
+    meta["n_emitters"] = len(clusters)
+    meta["emitter_weights"] = [float(x) for x in w_norm]
+    return PEDResult(
+        theta_deg=th.copy(),
+        phi_deg=ph.copy(),
+        energy_ev=config.kinetic_energy_ev,
+        direct_signal=direct_sum,
+        cross_section=cross_sum,
+        algorithm=config.solver.algorithm.value,
+        metadata=meta,
     )

@@ -13,6 +13,8 @@ module phagen_driver
 
   real(wp), parameter :: PI_PH = 3.141592653589793_wp
   real(wp), parameter :: BOHR_K = 0.52917715_wp
+  real(wp), parameter :: FSC = 7.29735e-3_wp
+  real(wp), parameter :: FSCS4 = 1.331283e-5_wp
 
   public :: phagen_compute
 
@@ -20,16 +22,22 @@ contains
 
   subroutine phagen_compute(nat, n_types, coords_ang, z_atoms, groupn_1based, &
                             rep_idx_1based, lmaxt, ihole, l0i, charelx_ex, &
-                            i_exc_pot, e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
-                            k_wave_out, tl_out, rad_out, vcon_out, eftr_out, ierr)
+                            i_exc_pot, i_relc, lmax_mode, e_kin_ry, gamma_ry, &
+                            ionicity_by_z, ovlpfac, &
+                            lmax_type_out, k_wave_out, tl_out, rad_out, &
+                            vcon_out, eftr_out, ierr)
     ! Runs the full pure Fortran 2008+ phagen pipeline for a single kinetic energy.
+    ! i_relc: 0 = non-relativistic ('nr'), 1 = scalar-relativistic ('sr').
+    ! lmax_mode: 0 = imposed (lmaxt), 1/2 = dynamic min(lmaxt, max(1, int(sqrt(E)*R_MT)+1)).
     ! Output conventions match MsSpec/phagen fort.35 (stmat) and fort.55 (regular dipole +
     ! quadrupole ME), unconjugated (same raw sign convention as tmatrix.tl / tmatrix.rad on disk).
     integer(i32), intent(in) :: nat, n_types, lmaxt, ihole, l0i, i_exc_pot
+    integer(i32), intent(in) :: i_relc, lmax_mode
     integer(i32), intent(in) :: z_atoms(nat), groupn_1based(nat), rep_idx_1based(n_types)
     real(wp), intent(in) :: coords_ang(3, nat), e_kin_ry, gamma_ry, ovlpfac
     real(wp), intent(in) :: ionicity_by_z(0:100)
     logical, intent(in) :: charelx_ex
+    integer(i32), intent(out) :: lmax_type_out(n_types)
     complex(wp), intent(out) :: k_wave_out, tl_out(0:lmaxt, n_types)
     complex(wp), intent(out) :: rad_out(5), vcon_out
     real(wp), intent(out) :: eftr_out
@@ -37,13 +45,15 @@ contains
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
-    complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :)
+    complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :), bd_ll(:)
     complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:)
     complex(wp), allocatable :: p_tmp(:), p_abs(:, :), ramf_abs(:), rpix(:), rid(:), cri(:)
-    complex(wp) :: ev, xe, arg, ramf_tmp, stmat_tmp, dx_norm, dmxx(2), qmxx(3)
-    real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3)
+    complex(wp) :: ev, xe, arg, ramf_tmp, stmat_tmp, dx_norm, dmxx(2), qmxx(3), y0, y1
+    real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), expr, fsc_z_sq
     integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, m, np, lf, alloc_stat
+    integer(i32) :: lmax_na, lmax_abs_calc
 
+    lmax_type_out = 0_i32
     k_wave_out = (0.0_wp, 0.0_wp)
     tl_out = (0.0_wp, 0.0_wp)
     rad_out = (0.0_wp, 0.0_wp)
@@ -51,6 +61,14 @@ contains
     eftr_out = 0.0_wp
 
     if (nat <= 0_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (i_relc /= 0_i32 .and. i_relc /= 1_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (lmax_mode < 0_i32 .or. lmax_mode > 2_i32) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -100,11 +118,12 @@ contains
 
     ! 2) Apply XC self-energy (vxc) and scalar-relativistic potential interpolation (vrel)
     allocate(vx_ll(mt%rdx_max, n_types), vxr_ll(mt%rdx_max, n_types), &
-             bx_ll(mt%rdx_max, n_types), stat=alloc_stat)
+             bx_ll(mt%rdx_max, n_types), bd_ll(mt%rdx_max), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
+    bd_ll = cmplx(FSCS4, 0.0_wp, kind=wp)
     call compute_vxc_and_vrel(mt, e_kin_ry, gamma_ry, irho, nedhlp, imvhl, &
                               vcon_out, vx_ll, vxr_ll, bx_ll, ierr)
     if (ierr /= MSSPEC_OK) return
@@ -113,7 +132,7 @@ contains
     xe = sqrt(ev)
     k_wave_out = xe / BOHR_K
 
-    ! 3) Compute continuum T-matrix elements (smtxllm, non-relativistic branch matching relc='nr')
+    ! 3) Compute continuum T-matrix elements (smtxllm, NR or SR branch)
     ml = max(lmaxt + 1_i32, 3_i32)
     allocate(sbf(ml), dsbf(ml), shf(ml), dshf(ml), &
              p_tmp(mt%rdx_max), p_abs(mt%rdx_max, 0:lmaxt), ramf_abs(0:lmaxt), stat=alloc_stat)
@@ -125,6 +144,17 @@ contains
     ramf_abs = (0.0_wp, 0.0_wp)
 
     do na = 1_i32, n_types
+      if (lmax_mode == 0_i32) then
+        lmax_na = lmaxt
+      else
+        lmax_na = min(lmaxt, max(1_i32, int(sqrt(e_kin_ry) * mt%rs_type(na), i32) + 1_i32))
+      end if
+      lmax_type_out(na) = lmax_na
+      lmax_abs_calc = lmax_na
+      if (na == 1_i32) then
+        lmax_abs_calc = min(lmaxt, max(lmax_na, l0i + 2_i32))
+      end if
+
       kmx_n = mt%kmx(na)
       arg = xe * mt%rs_type(na)
       call csbf_f90(arg, xe, ml, sbf, dsbf, ierr)
@@ -132,13 +162,31 @@ contains
       call cshf2_f90(arg, xe, ml, shf, dshf, ierr)
       if (ierr /= MSSPEC_OK) return
 
-      do l = 0_i32, lmaxt
-        call pgenll1m_f90(l, e_kin_ry, mt%hx_ll(na), mt%rx_ll(1:kmx_n, na), &
-                          vx_ll(1:kmx_n, na), kmx_n, mt%kplx(na), mt%rs_type(na), &
-                          xe, mt%ll_alpha, mt%ll_beta, &
-                          sbf(l + 1_i32), dsbf(l + 1_i32), shf(l + 1_i32), dshf(l + 1_i32), &
-                          p_tmp(1:kmx_n), ramf_tmp, stmat_tmp)
-        tl_out(l, na) = stmat_tmp
+      fsc_z_sq = (FSC * real(mt%nz_type(na), wp))**2
+      do l = 0_i32, lmax_abs_calc
+        if (i_relc == 1_i32) then
+          expr = 0.5_wp + sqrt(real(l * (l + 1_i32), wp) + 1.0_wp - fsc_z_sq)
+          y0 = cmplx(mt%rx_ll(1, na)**expr, 0.0_wp, kind=wp)
+          y1 = cmplx(mt%rx_ll(2, na)**expr, 0.0_wp, kind=wp)
+          call pgenll1m_f90(l, e_kin_ry, mt%hx_ll(na), mt%rx_ll(1:kmx_n, na), &
+                            vxr_ll(1:kmx_n, na), bx_ll(1:kmx_n, na), &
+                            kmx_n, mt%kplx(na), mt%rs_type(na), &
+                            xe, mt%ll_alpha, mt%ll_beta, y0, y1, &
+                            sbf(l + 1_i32), dsbf(l + 1_i32), shf(l + 1_i32), dshf(l + 1_i32), &
+                            p_tmp(1:kmx_n), ramf_tmp, stmat_tmp)
+        else
+          y0 = cmplx(mt%rx_ll(1, na)**(l + 1_i32), 0.0_wp, kind=wp)
+          y1 = cmplx(mt%rx_ll(2, na)**(l + 1_i32), 0.0_wp, kind=wp)
+          call pgenll1m_f90(l, e_kin_ry, mt%hx_ll(na), mt%rx_ll(1:kmx_n, na), &
+                            vx_ll(1:kmx_n, na), bd_ll(1:kmx_n), &
+                            kmx_n, mt%kplx(na), mt%rs_type(na), &
+                            xe, mt%ll_alpha, mt%ll_beta, y0, y1, &
+                            sbf(l + 1_i32), dsbf(l + 1_i32), shf(l + 1_i32), dshf(l + 1_i32), &
+                            p_tmp(1:kmx_n), ramf_tmp, stmat_tmp)
+        end if
+        if (l <= lmax_na) then
+          tl_out(l, na) = stmat_tmp
+        end if
         if (na == 1_i32) then
           p_abs(1:kmx_n, l) = p_tmp(1:kmx_n)
           ramf_abs(l) = ramf_tmp

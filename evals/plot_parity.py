@@ -1,7 +1,8 @@
-"""Generate side-by-side atomic cluster + polar PED parity audit figure for v0.0.5."""
+"""Generate side-by-side atomic cluster + pure F2008+ end-to-end PED parity audit figure."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import matplotlib
@@ -11,7 +12,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from evals.e4_materials import ORACLE_ROOT, _read_old_results, _read_spec_params
+from evals.e2_phagen import _EDGE_TO_LEVEL, _load_input_ms_cluster, _read_spec_geometry
+from evals.e4_materials import ORACLE_ROOT, _read_old_results
 from msspec.config import (
     DetectorConfig,
     MSAlgorithm,
@@ -21,20 +23,21 @@ from msspec.config import (
     Polarization,
     SolverConfig,
     SourceConfig,
+    TMatrixConfig,
     VibrationalConfig,
 )
-from msspec.ped import run_ped
-from msspec.phagen_bridge import load_cluster_clu, load_tmatrix_rad, load_tmatrix_tl
+from msspec.ped import run_ped_from_atoms
 from msspec.rfactor import l2_rel_err, pearson_r
 
-SENTINELS = ["MgO", "Cu", "Bi", "AlN"]
+SENTINELS = ["MgO", "Cu", "Ag", "Al"]
 
 ELEMENT_COLORS: dict[str, str] = {
     "Mg": "#2e7d32",
     "O": "#c62828",
     "Cu": "#d86b27",
-    "Bi": "#6a1b9a",
+    "Ag": "#78909c",
     "Al": "#455a64",
+    "Bi": "#6a1b9a",
     "N": "#1565c0",
 }
 EMITTER_COLOR = "#d81b60"
@@ -145,19 +148,21 @@ def generate_parity_figure(output_path: Path) -> Path:
 
     for col, mat in enumerate(SENTINELS):
         base = ORACLE_ROOT / mat
-        level, th_lum, ph_lum, e_lum, vint = _read_spec_params(base / "calc/input/spec.dat")
-        clu, atypes = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
-        tmat = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
-        rad = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
+        txt_in = (base / "calc/input/input.ms").read_text(encoding="utf-8", errors="replace")
+        m_edge = re.search(r"edge='([^']+)'", txt_in)
+        edge = m_edge.group(1).strip().lower() if m_edge else "l2"
+        level = _EDGE_TO_LEVEL[edge]
+        th_lum, ph_lum, e_lum, vint = _read_spec_geometry(base / "calc/input/spec.dat")
+        clu = _load_input_ms_cluster(base / "calc/input/input.ms")
         old = _read_old_results(base / "calc/output/results.dat")
         th, ph, ke = old[:, 0], old[:, 1], float(old[0, 2])
         old_cross = old[:, 4]
-        z_surf = float(np.max(clu.atoms.positions[:, 2]))
 
         cfg = PEDConfig(
             level=level,
             kinetic_energy_ev=ke,
             muffin_tin=MuffinTinConfig(interstitial_potential_ev=vint),
+            tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
             source=SourceConfig(
                 photon_energy_ev=e_lum,
                 theta_deg=th_lum,
@@ -168,7 +173,7 @@ def generate_parity_figure(output_path: Path) -> Path:
             vibrations=VibrationalConfig(mode="debye_waller"),
             solver=SolverConfig(algorithm=MSAlgorithm.MI, parity_mode=ParityMode.LEGACY_COMPAT),
         )
-        res = run_ped(clu, atypes, tmat, rad, cfg, th, ph, initl=2, ipotc=1, z_surf=z_surf)
+        res = run_ped_from_atoms(clu, cfg, th, ph, lmaxt_override=11)
         err_l2 = l2_rel_err(old_cross, res.cross_section)
         corr = pearson_r(old_cross, res.cross_section)
         resid = res.cross_section - old_cross
@@ -200,7 +205,7 @@ def generate_parity_figure(output_path: Path) -> Path:
             color="#e65100",
             lw=1.35,
             ls="--",
-            label="msspec-next (MI)",
+            label="msspec-next (F2008+ phagen + MI)",
             zorder=4,
         )
         l_dif = ax_res.plot(
@@ -275,7 +280,7 @@ def generate_parity_figure(output_path: Path) -> Path:
 
 
 def main() -> None:
-    out = Path(__file__).resolve().parent / "reports" / "v0.0.5_parity_audit.png"
+    out = Path(__file__).resolve().parent / "reports" / "v0.0.7_parity_audit.png"
     generate_parity_figure(out)
     print(f"Wrote {out}")
 

@@ -401,16 +401,17 @@ contains
     end if
   end subroutine integrcm_c
 
-  pure subroutine pgenll1m_f90(l, en_ry, h, rx, v_ll, kmax, kplx, rs, xe, alpha, beta, &
-                               sbf_l, dsbf_l, shf_l, dshf_l, p_out, ramf_out, stmat_out)
-    ! Linear-log Numerov solver matching phagen's pgenll1m (non-relativistic branch).
+  pure subroutine pgenll1m_f90(l, en_ry, h, rx, v_ll, b_ll, kmax, kplx, rs, xe, alpha, beta, &
+                               y0, y1, sbf_l, dsbf_l, shf_l, dshf_l, p_out, ramf_out, stmat_out)
+    ! Linear-log Numerov solver matching phagen's pgenll1m (supports both NR and SR).
     integer(i32), intent(in) :: l, kmax, kplx
     real(wp), intent(in) :: en_ry, h, rx(kmax), rs, alpha, beta
-    complex(wp), intent(in) :: v_ll(kmax), xe, sbf_l, dsbf_l, shf_l, dshf_l
+    complex(wp), intent(in) :: v_ll(kmax), b_ll(kmax), xe, y0, y1
+    complex(wp), intent(in) :: sbf_l, dsbf_l, shf_l, dshf_l
     complex(wp), intent(out) :: p_out(kmax), ramf_out, stmat_out
 
     complex(wp) :: am(0:kmax), bm(0:kmax), um(0:kmax), vm(0:kmax)
-    complex(wp) :: y0, y1, ps, dps, x_ld, ramff
+    complex(wp) :: ps, dps, x_ld, ramff
     real(wp) :: a_ll, hsq12, rxi, arb2
     integer(i32) :: i, kplx3
 
@@ -436,8 +437,6 @@ contains
       um(i) = um(i - 1_i32) * am(i - 1_i32) / (bm(i) - am(i - 1_i32) * vm(i - 1_i32))
     end do
 
-    y0 = cmplx(rx(1)**(l + 1_i32), 0.0_wp, kind=wp)
-    y1 = cmplx(rx(2)**(l + 1_i32), 0.0_wp, kind=wp)
     p_out(1) = y0 * sqrt(alpha + beta / rx(1))
     p_out(2) = y1 * sqrt(alpha + beta / rx(2))
     do i = 2_i32, kmax - 1_i32
@@ -445,7 +444,7 @@ contains
     end do
     do i = 1_i32, kmax
       p_out(i) = p_out(i) * sqrt(rx(i) / (alpha * rx(i) + beta)) * &
-                 (0.5_wp * FSC / sqrt(FSCS4)) / rx(i)
+                 (0.5_wp * FSC) / sqrt(b_ll(i)) / rx(i)
     end do
 
     kplx3 = kplx - 3_i32
