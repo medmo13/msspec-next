@@ -1,4 +1,4 @@
-"""Low-level cffi ABI bindings to libmsspec_spec and packaged msspec-phagen."""
+"""Low-level cffi ABI bindings to libmsspec_spec."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 4
+EXPECTED_ABI_VERSION = 5
 
 
 def _library_filename() -> str:
@@ -34,19 +34,6 @@ def find_library_path() -> Path:
     candidates = [
         Path(__file__).resolve().parent / "_libs" / filename,
         Path(sysconfig.get_path("platlib")) / "msspec" / "_libs" / filename,
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-    return candidates[0]
-
-
-def find_phagen_executable() -> Path:
-    """Locate the packaged ``msspec-phagen`` standalone executable."""
-    exe_name = "msspec-phagen.exe" if os.name == "nt" else "msspec-phagen"
-    candidates = [
-        Path(__file__).resolve().parent / "_libs" / exe_name,
-        Path(sysconfig.get_path("platlib")) / "msspec" / "_libs" / exe_name,
     ]
     for path in candidates:
         if path.exists():

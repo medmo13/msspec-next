@@ -7,12 +7,14 @@ module spec_ped_capi
   use spec_eig, only: spectral_radius_power
   use spec_ped, only: compute_ped_scan
   use phagen_scatter_f90, only: solve_radial_phase_shifts
+  use phagen_driver, only: phagen_compute
   implicit none
   private
 
   public :: msspec_ped_scan
   public :: msspec_eig_spectral_radius
   public :: msspec_radial_phase_shifts
+  public :: msspec_phagen_compute
 
 contains
 
@@ -163,5 +165,39 @@ contains
 
     call solve_radial_phase_shifts(r_mesh, v_pot_ry, e_kin_ry, lmax, delta_out, tl_out, ierr)
   end function msspec_radial_phase_shifts
+
+  function msspec_phagen_compute( &
+      n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
+      lmaxt, ihole, l0i, charelx_ex, i_exc_pot, e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
+      k_re_out, k_im_out, tl_out, rad_out, vcon_re_out, vcon_im_out, eftr_out) &
+      bind(C, name="msspec_phagen_compute") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, n_types, lmaxt, ihole, l0i
+    integer(c_int32_t), value, intent(in) :: charelx_ex, i_exc_pot
+    real(c_double), intent(in) :: coords_ang(3, n_atoms), ionicity_by_z(101)
+    integer(c_int32_t), intent(in) :: z_atoms(n_atoms), groupn_1based(n_atoms)
+    integer(c_int32_t), intent(in) :: rep_idx_1based(n_types)
+    real(c_double), value, intent(in) :: e_kin_ry, gamma_ry, ovlpfac
+    real(c_double), intent(out) :: k_re_out, k_im_out
+    complex(c_double_complex), intent(out) :: tl_out(lmaxt + 1_c_int32_t, n_types)
+    complex(c_double_complex), intent(out) :: rad_out(5)
+    real(c_double), intent(out) :: vcon_re_out, vcon_im_out, eftr_out
+    integer(c_int32_t) :: ierr
+
+    complex(wp) :: k_wave, vcon
+    real(wp) :: ion_arr(0:100)
+    logical :: charelx_flag
+
+    ion_arr(0:100) = ionicity_by_z(1:101)
+    charelx_flag = (charelx_ex /= 0_c_int32_t)
+
+    call phagen_compute(n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
+                        lmaxt, ihole, l0i, charelx_flag, i_exc_pot, e_kin_ry, gamma_ry, &
+                        ion_arr, ovlpfac, k_wave, tl_out, rad_out, vcon, eftr_out, ierr)
+
+    k_re_out = real(k_wave, kind=c_double)
+    k_im_out = aimag(k_wave)
+    vcon_re_out = real(vcon, kind=c_double)
+    vcon_im_out = aimag(vcon)
+  end function msspec_phagen_compute
 
 end module spec_ped_capi

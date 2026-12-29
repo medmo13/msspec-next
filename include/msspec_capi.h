@@ -132,6 +132,31 @@ int32_t msspec_radial_phase_shifts(
     double _Complex *tl_out
 );
 
+int32_t msspec_phagen_compute(
+    int32_t n_atoms,
+    int32_t n_types,
+    const double *coords_ang,
+    const int32_t *z_atoms,
+    const int32_t *groupn_1based,
+    const int32_t *rep_idx_1based,
+    int32_t lmaxt,
+    int32_t ihole,
+    int32_t l0i,
+    int32_t charelx_ex,
+    int32_t i_exc_pot,
+    double e_kin_ry,
+    double gamma_ry,
+    const double *ionicity_by_z,
+    double ovlpfac,
+    double *k_re_out,
+    double *k_im_out,
+    double _Complex *tl_out,
+    double _Complex *rad_out,
+    double *vcon_re_out,
+    double *vcon_im_out,
+    double *eftr_out
+);
+
 #ifdef __cplusplus
 }
 #endif

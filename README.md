@@ -1,26 +1,26 @@
 # msspec-next
 
-Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine (`v0.0.5`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron spectroscopy engine (`v0.0.6`).
 
 ## Key Capabilities
 
-- **Clean-room Fortran 2008+ core (`libmsspec_spec.so`)** with `ISO_C_BINDING`, `cffi` ABI mode, zero `STOP` statements, zero static BSS bloat (`8 B`), OpenMP propagator loops, and strict IEEE-754 flags (`-ffp-contract=off -fno-fast-math`).
-- **All five PED multiple-scattering solvers**: matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with renormalization modes `0..5`), and general recursive Möbius cluster expansion (`CE`).
-- **Packaged potential & phase-shift engine (`msspec-phagen`)** with B7 divide-by-zero fixes and system OpenBLAS, plus a pure Fortran 2008+ Numerov radial Schrödinger kernel (`msspec.phagen.solve_radial_phase_shifts`).
+- **Zero Fortran 77 (`E6`-enforced):** Every Fortran module compiles under `-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`, with zero `.f`/`.for`/`.f77`/`.inc` files, zero `COMMON`, zero `EQUIVALENCE`, zero `STOP`, zero static BSS bloat (`8 B`), and zero `-std=legacy` flags.
+- **In-memory pure Fortran 2008+ `phagen` engine:** Desclaux single-configuration Dirac–Fock atomic solver (`phagen_atomic.f90`), Mattheiss superposition + Norman muffin-tin radii + linear-log mesh (`phagen_muffin_tin.f90`), Hedin–Lundqvist / Dirac–Hara / Xα exchange-correlation + scalar-relativistic correction (`phagen_xc.f90`), linear-log Numerov scattering + dipole/quadrupole radial integrals (`phagen_scatter_f90.f90`, `phagen_driver.f90`) — zero subprocesses, zero temp files.
+- **All five PED multiple-scattering solvers:** matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with renormalization modes `0..5`), and general recursive Möbius cluster expansion (`CE`), with OpenMP propagator loops.
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
-- **Typed Python/ASE layer** with frozen configuration dataclasses (`msspec.config`), zero ASE monkey-patching (`msspec.cluster`), exact finite-cluster `seteqs_cluster()`, HDF5 result persistence, and true stereographic (`r = tan(θ/2)`) plotting (`msspec.results`).
+- **Typed Python/ASE layer:** frozen configuration dataclasses (`msspec.config`), zero ASE monkey-patching (`msspec.cluster`), exact finite-cluster `seteqs_cluster()`, HDF5 result persistence, and true stereographic (`r = tan(θ/2)`) plotting (`msspec.results`).
 
-## Verified Evaluation Summary (`v0.0.5`)
+## Verified Evaluation Summary (`v0.0.6`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
 | `E0` | Input equivalence schema | 0 round-trip diffs; `VINT` mismatch caught |
 | `E1` | Math kernels (`L ≤ 60`) | `Y_lm` rel `3.7e-14`; `h_l^(1)` `5.0e-14`; Wigner-d `2.4e-15`; Gaunt `2.8e-15` |
-| `E2` | `phagen` + end-to-end `Atoms → PED` | Numerov zero-V `9.9e-12`, optical thm `4.4e-16`; 4 oracles `0.0` rel err; MgO e2e `5.2e-6` |
+| `E2` | Pure F2008+ in-memory `phagen` + e2e | Numerov optical thm `4.4e-16`; 4 oracles `tl ≤ 2.5e-6`, `rad ≤ 8.9e-6`; MgO e2e `2.1e-5` (`r = 0.99999999996`) |
 | `E3` | Physics invariants & solver parity | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
-| `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB`; MgO (23 at) `1.8 s`, AlN (37 at) `6.3 s` (`E4`) |
-| `E6` | Engineering gates | `version = 0.0.5 < 0.1.0`; zero Fortran `STOP` symbols |
+| `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.6 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
 
 ## Quickstart
 

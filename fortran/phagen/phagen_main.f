@@ -1,3 +1,0 @@
-      PROGRAM MSSPEC_PHAGEN
-      CALL PHAGEN()
-      END

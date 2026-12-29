@@ -1,37 +1,64 @@
-"""Potential, phase-shift, and radial-integral interface (packaged phagen + F2008 kernel)."""
+"""Pure Fortran 2008+ in-memory potential, phase-shift, and radial-integral interface."""
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from ase.data import chemical_symbols
+from ase import Atoms
+from ase.data import atomic_numbers, chemical_symbols
 from numpy.typing import ArrayLike, NDArray
 
-from msspec._capi import find_phagen_executable, get_capi
-from msspec.cluster import Cluster
+from msspec._capi import get_capi
+from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import ExchangeCorrelation, PEDConfig
 from msspec.data import parse_level
-from msspec.phagen_bridge import (
-    RadialData,
-    TMatrixData,
-    load_cluster_clu,
-    load_tmatrix_rad,
-    load_tmatrix_tl,
-)
+from msspec.phagen_bridge import RadialData, TMatrixData
 
 RY_TO_EV = 13.605693009
 
 _XC_MAP = {
     ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX: "hedin",
-    ExchangeCorrelation.HEDIN_LUNDQVIST_REAL: "hedinr",
-    ExchangeCorrelation.DIRAC_HARA: "dirac",
-    ExchangeCorrelation.XALPHA: "xalpha",
-    ExchangeCorrelation.VON_BARTH_HEDIN: "vbh",
+    ExchangeCorrelation.HEDIN_LUNDQVIST_REAL: "hdrel",
+    ExchangeCorrelation.DIRAC_HARA: "dhrel",
+    ExchangeCorrelation.XALPHA: "xalph",
+    ExchangeCorrelation.VON_BARTH_HEDIN: "xalph",
+}
+
+_XC_CODE = {
+    ExchangeCorrelation.XALPHA: 1,
+    ExchangeCorrelation.DIRAC_HARA: 2,
+    ExchangeCorrelation.HEDIN_LUNDQVIST_REAL: 3,
+    ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX: 5,
+    ExchangeCorrelation.VON_BARTH_HEDIN: 1,
+}
+
+_EDGE_TO_HOLE = {
+    "k": 1,
+    "k1": 1,
+    "l1": 2,
+    "l2": 3,
+    "l3": 4,
+    "m1": 5,
+    "m2": 6,
+    "m3": 7,
+    "m4": 8,
+    "m5": 9,
+    "n1": 10,
+    "n2": 11,
+    "n3": 12,
+    "n4": 13,
+    "n5": 14,
+    "n6": 15,
+    "n7": 16,
+    "o1": 17,
+    "o2": 18,
+    "o3": 19,
+    "o4": 20,
+    "o5": 21,
+    "o6": 22,
+    "o7": 23,
 }
 
 _LMAX_MODE_MAP = {
@@ -43,12 +70,14 @@ _LMAX_MODE_MAP = {
 
 @dataclass(frozen=True, slots=True)
 class PhagenBundle:
-    """In-memory potential/scattering outputs produced by ``msspec-phagen``."""
+    """In-memory potential and scattering outputs from pure F2008+ ``phagen_driver``."""
 
     cluster: Cluster
     atom_types_1based: NDArray[np.int32]
     tmatrix: TMatrixData
     radial: RadialData
+    vcon_ry: complex = 0.0j
+    eftr_ry: float = 0.0
     workdir: Path | None = None
 
 
@@ -99,7 +128,7 @@ def write_phagen_input(
     noproto: bool = True,
     lmaxt_override: int | None = None,
 ) -> Path:
-    """Write a ``phagen`` ``input.ms`` file from a ``Cluster`` and ``PEDConfig``."""
+    """Write a ``phagen``-format ``input.ms`` file for inspection or external cross-checks."""
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -197,72 +226,134 @@ def compute_potential_and_tmatrix(
     lmaxt_override: int | None = None,
     timeout_s: float = 300.0,
 ) -> PhagenBundle:
-    """Run the packaged ``msspec-phagen`` executable in an isolated directory.
+    """Compute muffin-tin potential, T-matrix, and dipole radial integrals in pure F2008+.
 
-    Parameters
-    ----------
-    cluster : Cluster
-        Atomic cluster and absorber index.
-    config : PEDConfig
-        Calculation configuration (uses ``level``, ``kinetic_energy_ev``,
-        ``muffin_tin``, and ``tmatrix`` fields).
-    workdir : Path | str | None
-        Explicit working directory. If ``None``, creates a temporary directory.
-    keep_workdir : bool
-        If ``True``, retains the working directory after execution for inspection.
+    Calls ``msspec_phagen_compute`` inside ``libmsspec_spec.so`` directly in memory
+    (zero subprocesses, zero temporary files, zero legacy Fortran 77).
     """
-    exe = find_phagen_executable()
-    if not exe.exists():
-        raise FileNotFoundError(
-            f"Missing packaged msspec-phagen executable: {exe}. Rebuild with `uv pip install -e .`."
-        )
+    _ = (workdir, keep_workdir, timeout_s)
+    _, l0i, _, xray_name = parse_level(config.level)
+    ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
+    if ihole is None:
+        raise ValueError(f"Unsupported core-hole edge: {xray_name!r}")
 
-    owns_tmp = workdir is None
-    root = Path(tempfile.mkdtemp(prefix="msspec_phagen_")) if workdir is None else Path(workdir)
-    inp_dir = root / "input"
-    out_dir = root / "output"
-    inp_dir.mkdir(parents=True, exist_ok=True)
-    for sub in ("div", "div/wf", "clus", "tl", "rad", "plot"):
-        (out_dir / sub).mkdir(parents=True, exist_ok=True)
+    ke_ry = float(config.kinetic_energy_ev) / RY_TO_EV
+    gamma_ry = float(config.tmatrix.imaginary_part_ev) / RY_TO_EV
+    lmaxt = (
+        int(lmaxt_override)
+        if lmaxt_override is not None
+        else (int(config.tmatrix.lmaxt) if config.tmatrix.lmaxt is not None else 19)
+    )
+    i_exc_pot = _XC_CODE.get(config.tmatrix.exchange_correlation, 5)
+    charelx_ex = 1 if config.muffin_tin.charge_relaxation else 0
 
-    try:
-        input_path = write_phagen_input(
-            cluster, config, inp_dir / "input.ms", noproto=noproto, lmaxt_override=lmaxt_override
-        )
-        proc = subprocess.run(
-            [str(exe)],
-            cwd=out_dir,
-            stdin=input_path.open("r", encoding="utf-8"),
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"msspec-phagen failed (exit {proc.returncode}):\n{proc.stderr[-2000:]}"
-            )
+    # Place absorber at index 0 and match SETEQS equivalence ordering
+    pos_orig = cluster.atoms.get_positions().astype(np.float64)
+    z_orig = cluster.atoms.get_atomic_numbers().astype(np.int32)
+    uj2_orig = (
+        np.zeros(len(cluster), dtype=np.float64)
+        if cluster.mean_square_vibration is None
+        else np.asarray(cluster.mean_square_vibration, dtype=np.float64)
+    )
+    origin = pos_orig[cluster.absorber].copy()
+    perm_src = [cluster.absorber] + [i for i in range(len(cluster)) if i != cluster.absorber]
+    atoms_abs0 = Atoms(numbers=z_orig[perm_src], positions=pos_orig[perm_src] - origin)
+    clu_abs0 = Cluster(atoms=atoms_abs0, absorber=0, mean_square_vibration=uj2_orig[perm_src])
 
-        tl_path = out_dir / "fort.35"
-        rad_path = out_dir / "fort.55"
-        clu_path = out_dir / "clus" / "clus.out"
-        if not tl_path.exists() or not rad_path.exists() or not clu_path.exists():
-            raise FileNotFoundError(
-                "msspec-phagen did not produce expected outputs "
-                f"(fort.35/fort.55/clus/clus.out) in {out_dir}"
-            )
+    seq = seteqs_cluster(clu_abs0)
+    if noproto:
+        n_atoms = len(clu_abs0)
+        eq_order = np.arange(n_atoms, dtype=np.int32)
+        groupn_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+        rep_idx_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+    else:
+        eq_order = seq.order.astype(np.int32)
+        class_sorted = seq.class_ids[eq_order]
+        groupn_1based = (class_sorted + 1).astype(np.int32)
+        _, first_pos = np.unique(class_sorted, return_index=True)
+        rep_idx_1based = (first_pos + 1).astype(np.int32)
 
-        uj2 = 0.0 if cluster.mean_square_vibration is None else cluster.mean_square_vibration
-        clu_out, atypes = load_cluster_clu(clu_path, absorber_idx=0, uj2=uj2)
-        tmat = load_tmatrix_tl(tl_path)
-        rad = load_tmatrix_rad(rad_path)
-        return PhagenBundle(
-            cluster=clu_out,
-            atom_types_1based=atypes,
-            tmatrix=tmat,
-            radial=rad,
-            workdir=root if keep_workdir else None,
+    n_atoms = len(clu_abs0)
+    n_types = int(rep_idx_1based.size)
+    pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
+    z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
+    uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+
+    # Pass absorber-centered Angstrom coordinates; phagen_driver converts to Bohr
+    # and shifts to the unshifted nuclear-charge center (matching incoor -> seteqs).
+    coords_f = np.asfortranarray(pos_sorted.T, dtype=np.float64)
+    z_arr = np.ascontiguousarray(z_sorted, dtype=np.int32)
+    grp_arr = np.ascontiguousarray(groupn_1based, dtype=np.int32)
+    rep_arr = np.ascontiguousarray(rep_idx_1based, dtype=np.int32)
+
+    ion_arr = np.zeros(101, dtype=np.float64)
+    for sym, chg in config.muffin_tin.ionicity.items():
+        z_sym = atomic_numbers.get(sym)
+        if z_sym is not None and 0 <= z_sym <= 100:
+            ion_arr[z_sym] = float(chg)
+
+    tl_raw = np.zeros((lmaxt + 1, n_types), dtype=np.complex128, order="F")
+    rad_raw = np.zeros(5, dtype=np.complex128)
+    capi = get_capi()
+    k_re = capi.ffi.new("double *")
+    k_im = capi.ffi.new("double *")
+    vc_re = capi.ffi.new("double *")
+    vc_im = capi.ffi.new("double *")
+    eftr_p = capi.ffi.new("double *")
+
+    ierr = int(
+        capi.lib.msspec_phagen_compute(
+            n_atoms,
+            n_types,
+            capi.ffi.cast("double *", coords_f.ctypes.data),
+            capi.ffi.cast("int32_t *", z_arr.ctypes.data),
+            capi.ffi.cast("int32_t *", grp_arr.ctypes.data),
+            capi.ffi.cast("int32_t *", rep_arr.ctypes.data),
+            lmaxt,
+            ihole,
+            l0i,
+            charelx_ex,
+            i_exc_pot,
+            ke_ry,
+            gamma_ry,
+            capi.ffi.cast("double *", ion_arr.ctypes.data),
+            float(config.muffin_tin.radius_overlapping),
+            k_re,
+            k_im,
+            capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
+            vc_re,
+            vc_im,
+            eftr_p,
         )
-    finally:
-        if owns_tmp and not keep_workdir:
-            shutil.rmtree(root, ignore_errors=True)
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_phagen_compute failed with ierr={ierr}")
+
+    # Match load_tmatrix_tl / load_tmatrix_rad conjugate convention for libspec
+    k_wave = np.conj(complex(float(k_re[0]), float(k_im[0])))
+    tl_conj = np.asfortranarray(np.conj(tl_raw), dtype=np.complex128)
+    rad_reg = np.conj(rad_raw).astype(np.complex128)
+    tmat = TMatrixData(
+        k_wave=k_wave,
+        lmax_type=np.full(n_types, lmaxt, dtype=np.int32),
+        tl=tl_conj,
+        n_types=n_types,
+        lmax_global=lmaxt,
+    )
+    rad = RadialData(regular=rad_reg)
+
+    clu_out = Cluster(
+        atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
+        absorber=0,
+        mean_square_vibration=uj2_sorted,
+    )
+    return PhagenBundle(
+        cluster=clu_out,
+        atom_types_1based=grp_arr,
+        tmatrix=tmat,
+        radial=rad,
+        vcon_ry=complex(float(vc_re[0]), float(vc_im[0])),
+        eftr_ry=float(eftr_p[0]),
+        workdir=None,
+    )

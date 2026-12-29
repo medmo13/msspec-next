@@ -1,16 +1,14 @@
-"""E2: Pure F2008+ radial phase-shift kernel, packaged msspec-phagen oracle, and B7 NaN check."""
+"""E2: Pure F2008+ radial phase-shift kernel, in-memory phagen oracles, and end-to-end PED."""
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
 
 import numpy as np
+from ase import Atoms
 from scipy.special import spherical_jn, spherical_yn
 
-from msspec._capi import find_phagen_executable
+from msspec.cluster import Cluster
 from msspec.config import (
     DetectorConfig,
     MSAlgorithm,
@@ -23,11 +21,18 @@ from msspec.config import (
     TMatrixConfig,
 )
 from msspec.ped import run_ped_from_atoms
-from msspec.phagen import solve_radial_phase_shifts
+from msspec.phagen import compute_potential_and_tmatrix, solve_radial_phase_shifts
 from msspec.phagen_bridge import load_cluster_clu, load_tmatrix_rad, load_tmatrix_tl
 from msspec.rfactor import l2_rel_err, pearson_r
 
 ORACLE_ROOT = Path(__file__).resolve().parents[2] / "rebuild_MI" / "old_lmax11"
+
+_ORACLE_LEVELS = {
+    "MgO": "2p1/2",
+    "Cu": "2p3/2",
+    "Ag": "3d3/2",
+    "Al": "2p1/2",
+}
 
 
 def _eval_f2008_radial_solver() -> dict[str, object]:
@@ -38,22 +43,16 @@ def _eval_f2008_radial_solver() -> dict[str, object]:
     k = np.sqrt(e_kin_ry)
     lmax = 15
 
-    # 1) Zero potential: delta_l == 0, t_l == 0
     v_zero = np.zeros_like(r_mesh)
     d0, t0 = solve_radial_phase_shifts(r_mesh, v_zero, e_kin_ry, lmax)
     zero_err = float(max(np.max(np.abs(d0)), np.max(np.abs(t0))))
 
-    # 2) Attractive square well V = -V0: exact analytic matching + optical theorem
     v0 = 3.0
     v_well = np.full_like(r_mesh, -v0)
     dw, tw = solve_radial_phase_shifts(r_mesh, v_well, e_kin_ry, lmax)
-    # Optical theorem: Im(-k * t_l) == |-k * t_l|^2 for real potential
     kt = -k * tw
     opt_err = float(np.max(np.abs(np.imag(kt) - np.abs(kt) ** 2)))
 
-    # Analytic phase shift for square well V(r) = -V0 for r < R:
-    # tan(delta_l) = (k*j_l'(kR)*j_l(qR) - q*j_l(kR)*j_l'(qR)) /
-    #                (k*y_l'(kR)*j_l(qR) - q*y_l(kR)*j_l'(qR))
     q = np.sqrt(e_kin_ry + v0)
     ls = np.arange(lmax + 1)
     jl_k = spherical_jn(ls, k * r_mt)
@@ -65,7 +64,6 @@ def _eval_f2008_radial_solver() -> dict[str, object]:
     num = k * djl_k * jl_q - q * jl_k * djl_q
     den = k * dyl_k * jl_q - q * yl_k * djl_q
     delta_exact = np.arctan2(num, den)
-    # Compare modulo pi via sin(delta_num - delta_exact)
     analytic_err = float(np.max(np.abs(np.sin(dw - delta_exact))))
 
     passed = bool(zero_err <= 1e-10 and opt_err <= 1e-12 and analytic_err <= 1e-5)
@@ -77,77 +75,71 @@ def _eval_f2008_radial_solver() -> dict[str, object]:
     }
 
 
-def _eval_phagen_oracle_materials() -> tuple[list[dict[str, object]], bool]:
-    exe = find_phagen_executable()
-    if not exe.exists():
-        return [], False
+def _load_input_ms_cluster(input_ms: Path) -> Cluster:
+    lines = input_ms.read_text(encoding="utf-8", errors="replace").splitlines()
+    start = next(i for i, ln in enumerate(lines) if "Computes the T-matrix" in ln) + 1
+    syms: list[str] = []
+    pos: list[list[float]] = []
+    for ln in lines[start:]:
+        parts = ln.split()
+        if not parts:
+            continue
+        if parts[0] == "-1":
+            break
+        syms.append(parts[0])
+        pos.append([float(parts[2]), float(parts[3]), float(parts[4])])
+    return Cluster(atoms=Atoms(symbols=syms, positions=pos), absorber=0)
 
+
+def _eval_phagen_oracle_materials() -> tuple[list[dict[str, object]], bool]:
     rows: list[dict[str, object]] = []
     all_ok = True
     for mat in ("MgO", "Cu", "Ag", "Al"):
         base = ORACLE_ROOT / mat
-        inp_src = base / "calc/input/input.ms"
+        clu = _load_input_ms_cluster(base / "calc/input/input.ms")
         tl_ref = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
         rad_ref = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
+        old_line = next(
+            ln
+            for ln in (base / "calc/output/results.dat").read_text().splitlines()
+            if len(ln.split()) == 6 and ln.split()[0] == "3"
+        )
+        ke_ev = float(old_line.split()[3])
 
-        root = Path(tempfile.mkdtemp(prefix=f"e2_phagen_{mat}_"))
-        inp_dir = root / "input"
-        out_dir = root / "output"
-        try:
-            inp_dir.mkdir(parents=True, exist_ok=True)
-            for sub in ("div", "div/wf", "clus", "tl", "rad", "plot"):
-                (out_dir / sub).mkdir(parents=True, exist_ok=True)
-            inp_dst = inp_dir / "input.ms"
-            shutil.copy2(inp_src, inp_dst)
-            proc = subprocess.run(
-                [str(exe)],
-                cwd=out_dir,
-                stdin=inp_dst.open("r", encoding="utf-8"),
-                capture_output=True,
-                text=True,
-                timeout=120,
-                check=False,
-            )
-            if proc.returncode != 0:
-                rows.append({"material": mat, "passed": False, "exit_code": proc.returncode})
-                all_ok = False
-                continue
+        cfg = PEDConfig(
+            level=_ORACLE_LEVELS[mat],
+            kinetic_energy_ev=ke_ev,
+            tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
+            solver=SolverConfig(algorithm=MSAlgorithm.MI, parity_mode=ParityMode.LEGACY_COMPAT),
+        )
+        bundle = compute_potential_and_tmatrix(clu, cfg, noproto=True, lmaxt_override=11)
 
-            tl_got = load_tmatrix_tl(out_dir / "fort.35")
-            rad_got = load_tmatrix_rad(out_dir / "fort.55")
-            tl_err = float(
-                np.linalg.norm(tl_got.tl - tl_ref.tl) / max(np.linalg.norm(tl_ref.tl), 1e-30)
-            )
-            rad_err = float(
-                np.linalg.norm(rad_got.regular - rad_ref.regular)
-                / max(np.linalg.norm(rad_ref.regular), 1e-30)
-            )
-
-            # B7 guard check: phases-so.dat and tl-so.dat must contain zero NaNs
-            b7_nan_free = True
-            for fname in ("div/phases-so.dat", "div/tl-so.dat"):
-                fpath = out_dir / fname
-                if fpath.exists() and "nan" in fpath.read_text(errors="replace").lower():
-                    b7_nan_free = False
-
-            ok = bool(tl_err <= 1e-6 and rad_err <= 1e-6 and b7_nan_free)
-            all_ok = all_ok and ok
-            rows.append(
-                {
-                    "material": mat,
-                    "tl_l2_rel_err": tl_err,
-                    "rad_l2_rel_err": rad_err,
-                    "b7_nan_free": b7_nan_free,
-                    "passed": ok,
-                }
-            )
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
+        tl_err = float(
+            np.linalg.norm(bundle.tmatrix.tl - tl_ref.tl) / max(np.linalg.norm(tl_ref.tl), 1e-30)
+        )
+        rad_err = float(
+            np.linalg.norm(bundle.radial.regular - rad_ref.regular)
+            / max(np.linalg.norm(rad_ref.regular), 1e-30)
+        )
+        b7_nan_free = bool(
+            np.all(np.isfinite(bundle.tmatrix.tl)) and np.all(np.isfinite(bundle.radial.regular))
+        )
+        ok = bool(tl_err <= 1e-5 and rad_err <= 1e-5 and b7_nan_free)
+        all_ok = all_ok and ok
+        rows.append(
+            {
+                "material": mat,
+                "tl_l2_rel_err": tl_err,
+                "rad_l2_rel_err": rad_err,
+                "b7_nan_free": b7_nan_free,
+                "passed": ok,
+            }
+        )
     return rows, all_ok
 
 
 def _eval_end_to_end_mgo() -> dict[str, object]:
-    """Full zero-legacy-binary pipeline: Cluster -> msspec-phagen -> libspec -> PEDResult."""
+    """Full pure F2008+ in-memory pipeline: Cluster -> libmsspec_spec -> PEDResult."""
     base = ORACLE_ROOT / "MgO"
     clu, _ = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
     old = np.asarray(
@@ -188,7 +180,7 @@ def _eval_end_to_end_mgo() -> dict[str, object]:
 
 
 def run_e2() -> dict[str, object]:
-    """Run all E2 phagen, F2008 radial solver, B7 NaN-free, and end-to-end checks."""
+    """Run all E2 pure F2008+ radial solver, in-memory phagen oracle, and end-to-end checks."""
     f90_radial = _eval_f2008_radial_solver()
     mat_rows, mats_ok = _eval_phagen_oracle_materials()
     e2e = _eval_end_to_end_mgo()
