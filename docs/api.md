@@ -1,5 +1,12 @@
 # API Reference
 
+## PED & EIG Solvers
+::: msspec.ped
+
+::: msspec.eig
+
+::: msspec.results
+
 ## Math Kernels
 ::: msspec.math
 

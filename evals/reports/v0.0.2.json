@@ -1,0 +1,384 @@
+{
+  "version": "0.0.2",
+  "all_passed": true,
+  "oracles": {
+    "passed": true,
+    "n_materials": 20
+  },
+  "tiers": [
+    {
+      "tier": "E0",
+      "name": "input_equivalence_schema",
+      "passed": true,
+      "roundtrip_diffs": 0,
+      "vint_mismatch_caught": true
+    },
+    {
+      "tier": "E1",
+      "name": "math_kernels",
+      "passed": true,
+      "checks": [
+        {
+          "kernel": "ylm_all",
+          "lmax": 60,
+          "all_finite": true,
+          "max_abs_err": 1.0524914273446484e-13,
+          "max_rel_err": 3.696804375212143e-14,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "sph_hankel1",
+          "lmax": 30,
+          "all_finite": true,
+          "max_rel_err": 4.955240764961058e-14,
+          "tol": 1e-12,
+          "passed": true
+        },
+        {
+          "kernel": "wigner_d",
+          "lmax": 20,
+          "max_identity_err": 1.5543122344752192e-15,
+          "max_unitarity_err": 2.4424906541753444e-15,
+          "max_group_err": 9.992007221626409e-16,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "gaunt",
+          "lmax": 30,
+          "max_abs_err": 2.831068712794149e-15,
+          "wigner_3j_err": 0.0,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "snell_refract",
+          "max_abs_err": 1.1102230246251565e-16,
+          "tol": 1e-15,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E3",
+      "name": "physics_invariants",
+      "passed": true,
+      "checks": {
+        "p1_determinism_0ulp": true,
+        "positivity_and_finite": true,
+        "p2_mi_vs_sm35": true,
+        "eig_spectral_radius": true,
+        "snell_refraction_shift": true,
+        "debye_waller_damping": true,
+        "c4_azimuthal_symmetry": true
+      },
+      "metrics": {
+        "mi_vs_sm35_max_rel": 1.7917699225385973e-15,
+        "mi_vs_sm35_l2": 6.374890913923872e-16,
+        "mgo_spectral_radius": 0.3781223983490432,
+        "mgo_eig_iters": 200,
+        "snell_vint10_l2_shift": 0.030667910647046662,
+        "debye_waller_l2_shift": 0.027437384925836073,
+        "c4_max_rel_err": 4.270503111959921e-16
+      }
+    },
+    {
+      "tier": "E4",
+      "name": "materials_differential_parity",
+      "passed": true,
+      "n_materials": 20,
+      "max_legacy_dir_l2": 3.987979834323382e-06,
+      "max_legacy_crs_l2": 6.789113677144615e-06,
+      "min_legacy_corr": 0.9999999997214242,
+      "high_lmax_dynamic": {
+        "lmax": 25,
+        "n_atoms": 5,
+        "elapsed_s": 1.972224773009657,
+        "passed": true
+      },
+      "codata_sentinels": [
+        {
+          "material": "AlN",
+          "crs_l2": 7.82471192718766e-05,
+          "crs_corr": 0.9999999817926851,
+          "passed": true
+        },
+        {
+          "material": "Bi",
+          "crs_l2": 6.133447118175491e-05,
+          "crs_corr": 0.9999999820638042,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "crs_l2": 9.767748812756966e-05,
+          "crs_corr": 0.9999999891159118,
+          "passed": true
+        },
+        {
+          "material": "MgO",
+          "crs_l2": 0.00010565691065145669,
+          "crs_corr": 0.9999999881812407,
+          "passed": true
+        }
+      ],
+      "legacy_results": [
+        {
+          "material": "Ag",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 875.1,
+          "dir_l2": 3.371390689992932e-06,
+          "crs_l2": 6.007081502277602e-06,
+          "crs_corr": 0.9999999999454696,
+          "r2": 2.4335932585093586e-11,
+          "elapsed_s": 0.8649916049907915,
+          "passed": true
+        },
+        {
+          "material": "Al",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 1176.15,
+          "dir_l2": 3.2706851656545165e-06,
+          "crs_l2": 5.019482275425398e-06,
+          "crs_corr": 0.9999999999734203,
+          "r2": 1.9809279117404036e-11,
+          "elapsed_s": 1.6990844310057582,
+          "passed": true
+        },
+        {
+          "material": "AlN",
+          "n_atoms": 37,
+          "level": "2p",
+          "energy_ev": 1176.15,
+          "dir_l2": 2.404909246010653e-06,
+          "crs_l2": 3.4993606106674488e-06,
+          "crs_corr": 0.9999999999709012,
+          "r2": 6.965257986684772e-12,
+          "elapsed_s": 5.872234089998528,
+          "passed": true
+        },
+        {
+          "material": "Bi",
+          "n_atoms": 7,
+          "level": "4f",
+          "energy_ev": 1086.8,
+          "dir_l2": 3.973822178337134e-06,
+          "crs_l2": 3.5909880321481547e-06,
+          "crs_corr": 0.9999999997214242,
+          "r2": 8.847103260274745e-12,
+          "elapsed_s": 0.8739439869968919,
+          "passed": true
+        },
+        {
+          "material": "Co",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 455.9,
+          "dir_l2": 3.5639822202163487e-06,
+          "crs_l2": 4.886925836248559e-06,
+          "crs_corr": 0.999999999980354,
+          "r2": 1.0994015399612183e-11,
+          "elapsed_s": 1.485094282994396,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 316.4,
+          "dir_l2": 3.6594350234814046e-06,
+          "crs_l2": 5.662863188846287e-06,
+          "crs_corr": 0.9999999999641598,
+          "r2": 2.033867944572981e-11,
+          "elapsed_s": 1.5226471170026343,
+          "passed": true
+        },
+        {
+          "material": "Cu3Au-L12",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 296.8,
+          "dir_l2": 3.7515402649532364e-06,
+          "crs_l2": 4.061619431866586e-06,
+          "crs_corr": 0.999999999984084,
+          "r2": 1.108290608052204e-11,
+          "elapsed_s": 0.36417730199173093,
+          "passed": true
+        },
+        {
+          "material": "Fe",
+          "n_atoms": 10,
+          "level": "2p",
+          "energy_ev": 542.3,
+          "dir_l2": 3.293160088239824e-06,
+          "crs_l2": 5.875298236347473e-06,
+          "crs_corr": 0.9999999999782493,
+          "r2": 1.509165956877449e-11,
+          "elapsed_s": 0.17227075700066052,
+          "passed": true
+        },
+        {
+          "material": "GaAs",
+          "n_atoms": 7,
+          "level": "3d",
+          "energy_ev": 1230.4,
+          "dir_l2": 2.7426706144493937e-06,
+          "crs_l2": 4.763773455672347e-06,
+          "crs_corr": 0.9999999999804091,
+          "r2": 7.406124125433723e-12,
+          "elapsed_s": 0.11699933400086593,
+          "passed": true
+        },
+        {
+          "material": "Mg",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 1199.32,
+          "dir_l2": 3.476921221535602e-06,
+          "crs_l2": 5.166461264075103e-06,
+          "crs_corr": 0.9999999999753575,
+          "r2": 1.1216387818292154e-11,
+          "elapsed_s": 0.3280136679968564,
+          "passed": true
+        },
+        {
+          "material": "MgO",
+          "n_atoms": 23,
+          "level": "2p",
+          "energy_ev": 1199.32,
+          "dir_l2": 3.494312503808377e-06,
+          "crs_l2": 5.209181475633095e-06,
+          "crs_corr": 0.9999999999676313,
+          "r2": 2.2878915090972458e-11,
+          "elapsed_s": 1.434442534999107,
+          "passed": true
+        },
+        {
+          "material": "Mo",
+          "n_atoms": 10,
+          "level": "3d",
+          "energy_ev": 1018.0,
+          "dir_l2": 3.525163860542231e-06,
+          "crs_l2": 6.789113677144615e-06,
+          "crs_corr": 0.9999999999262014,
+          "r2": 3.515695012832326e-11,
+          "elapsed_s": 1.0841237499989802,
+          "passed": true
+        },
+        {
+          "material": "MoS2-2H",
+          "n_atoms": 11,
+          "level": "3d",
+          "energy_ev": 1018.0,
+          "dir_l2": 3.5111083911744225e-06,
+          "crs_l2": 4.864822834296555e-06,
+          "crs_corr": 0.9999999999646327,
+          "r2": 1.5863612388011376e-11,
+          "elapsed_s": 1.3052393150137505,
+          "passed": true
+        },
+        {
+          "material": "Ni",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 396.4,
+          "dir_l2": 3.7805233709649233e-06,
+          "crs_l2": 5.64742771299535e-06,
+          "crs_corr": 0.9999999999621176,
+          "r2": 2.241049152232999e-11,
+          "elapsed_s": 1.078888696996728,
+          "passed": true
+        },
+        {
+          "material": "NiAl-B2",
+          "n_atoms": 10,
+          "level": "3p",
+          "energy_ev": 1181.1,
+          "dir_l2": 3.7662022602942683e-06,
+          "crs_l2": 5.197764587907837e-06,
+          "crs_corr": 0.9999999999492915,
+          "r2": 2.1961320233520577e-11,
+          "elapsed_s": 1.0409681299934164,
+          "passed": true
+        },
+        {
+          "material": "Pd",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 908.6,
+          "dir_l2": 3.5297403435583207e-06,
+          "crs_l2": 6.6360238476187155e-06,
+          "crs_corr": 0.999999999949184,
+          "r2": 2.1059687479338563e-11,
+          "elapsed_s": 1.575782691987115,
+          "passed": true
+        },
+        {
+          "material": "Pt",
+          "n_atoms": 14,
+          "level": "4f",
+          "energy_ev": 1174.6,
+          "dir_l2": 3.987979834323382e-06,
+          "crs_l2": 6.4145122814773405e-06,
+          "crs_corr": 0.9999999999149559,
+          "r2": 2.7536351920382306e-11,
+          "elapsed_s": 1.0802668190008262,
+          "passed": true
+        },
+        {
+          "material": "Rh",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 937.2,
+          "dir_l2": 3.3797454658616084e-06,
+          "crs_l2": 6.417077693271444e-06,
+          "crs_corr": 0.9999999999623169,
+          "r2": 1.8044537363845427e-11,
+          "elapsed_s": 1.5107187130051898,
+          "passed": true
+        },
+        {
+          "material": "SiC",
+          "n_atoms": 7,
+          "level": "2p",
+          "energy_ev": 1149.28,
+          "dir_l2": 3.7535480074807703e-06,
+          "crs_l2": 3.0987664005545037e-06,
+          "crs_corr": 0.999999999980408,
+          "r2": 9.214341867312863e-12,
+          "elapsed_s": 1.1504685209947638,
+          "passed": true
+        },
+        {
+          "material": "SrTiO3",
+          "n_atoms": 18,
+          "level": "3d",
+          "energy_ev": 1113.1,
+          "dir_l2": 3.5107349172244587e-06,
+          "crs_l2": 5.514518350266405e-06,
+          "crs_corr": 0.9999999999588814,
+          "r2": 2.6033266901846198e-11,
+          "elapsed_s": 1.6679882370081032,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E6",
+      "name": "engineering_gates",
+      "passed": true,
+      "version": "0.0.2",
+      "version_locked_below_0_1_0": true,
+      "library_path": "/home/mohammed/Desktop/REAL-WORK/MsSpec_dev_2.0.0/msspec-next/.venv/lib/python3.11/site-packages/msspec/_libs/libmsspec_spec.so",
+      "library_exists": true,
+      "static_bss_bytes": 8,
+      "bss_limit_bytes": 10485760,
+      "bss_ok": true,
+      "fortran_stop_symbols": [],
+      "zero_stop_ok": true
+    }
+  ]
+}

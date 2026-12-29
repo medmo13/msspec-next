@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.1 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.2 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
 
@@ -38,11 +38,21 @@ set(MSSPEC_COMMON_SRCS
     fortran/common/spec_math.f90
 )
 
-set(MSSPEC_CAPI_SRCS
-    fortran/c_api/spec_math_capi.f90
+set(MSSPEC_SPEC_SRCS
+    fortran/spec/spec_types.f90
+    fortran/spec/spec_propagator.f90
+    fortran/spec/spec_tau_mi.f90
+    fortran/spec/spec_tau_sm.f90
+    fortran/spec/spec_eig.f90
+    fortran/spec/spec_ped.f90
 )
 
-add_library(msspec_spec SHARED ${MSSPEC_COMMON_SRCS} ${MSSPEC_CAPI_SRCS})
+set(MSSPEC_CAPI_SRCS
+    fortran/c_api/spec_math_capi.f90
+    fortran/c_api/spec_ped_capi.f90
+)
+
+add_library(msspec_spec SHARED ${MSSPEC_COMMON_SRCS} ${MSSPEC_SPEC_SRCS} ${MSSPEC_CAPI_SRCS})
 set_target_properties(msspec_spec PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     VERSION ${PROJECT_VERSION}

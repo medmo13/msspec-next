@@ -11,6 +11,8 @@ module spec_math
   public :: wigner_3j
   public :: gaunt_coeff
   public :: snell_refract
+  public :: gauss_legendre
+  public :: normalized_plm_row
 
   interface
     subroutine zheev(jobz, uplo, n, a, lda, w, work, lwork, rwork, info)

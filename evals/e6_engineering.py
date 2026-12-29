@@ -19,7 +19,7 @@ def _parse_version(ver: str) -> tuple[int, int, int]:
 def run_e6() -> dict[str, object]:
     """Run version-lock, static BSS, and undefined Fortran STOP symbol checks."""
     ver_tuple = _parse_version(msspec.__version__)
-    version_ok = ver_tuple < (0, 1, 0) and msspec.__version__ == "0.0.1"
+    version_ok = ver_tuple < (0, 1, 0) and ver_tuple >= (0, 0, 1)
 
     lib_path = find_library_path()
     lib_exists = lib_path.exists()

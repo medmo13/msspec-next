@@ -53,6 +53,70 @@ int32_t msspec_snell_refract(
     double *theta_int_out
 );
 
+int32_t msspec_ped_scan(
+    int32_t n_atoms,
+    int32_t absorber_idx,
+    const double *coords,
+    const int32_t *atom_type,
+    const double *uj2,
+    double z_surf,
+    int32_t n_types,
+    int32_t lmax_global,
+    const int32_t *lmax_type,
+    double k_re,
+    double k_im,
+    int32_t ipotc,
+    const double _Complex *tl_flat,
+    int32_t li,
+    int32_t lf1,
+    int32_t lf2,
+    int32_t istep_lf,
+    int32_t ipol,
+    int32_t imod,
+    int32_t imfp,
+    int32_t algorithm,
+    int32_t n_scat,
+    int32_t legacy_compat,
+    int32_t idwsph,
+    int32_t iatts,
+    double e_kin,
+    double e_photon,
+    double v_int,
+    double xmfp0,
+    double th_lum_deg,
+    double ph_lum_deg,
+    double th0_deg,
+    double ph0_deg,
+    int32_t scan_is_theta,
+    double rad_minus_re,
+    double rad_minus_im,
+    double rad_plus_re,
+    double rad_plus_im,
+    int32_t n_pts,
+    const double *theta_deg,
+    const double *phi_deg,
+    double *direct_out,
+    double *cross_out
+);
+
+int32_t msspec_eig_spectral_radius(
+    int32_t n_atoms,
+    int32_t absorber_idx,
+    const double *coords,
+    const int32_t *atom_type,
+    int32_t n_types,
+    int32_t lmax_global,
+    const int32_t *lmax_type,
+    double k_re,
+    double k_im,
+    const double _Complex *tl_flat,
+    int32_t legacy_compat,
+    int32_t max_iter,
+    double tol,
+    double *rho_out,
+    int32_t *n_iter_out
+);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,146 @@
+module spec_ped_capi
+  use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_double_complex
+  use spec_kinds, only: wp, i32
+  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG
+  use spec_types, only: cluster_t, tmatrix_t, ped_request_t
+  use spec_propagator, only: build_tg_matrix
+  use spec_eig, only: spectral_radius_power
+  use spec_ped, only: compute_ped_scan
+  implicit none
+  private
+
+  public :: msspec_ped_scan
+  public :: msspec_eig_spectral_radius
+
+contains
+
+  function msspec_ped_scan( &
+      n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
+      n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_flat, &
+      li, lf1, lf2, istep_lf, ipol, imod, imfp, algorithm, n_scat, &
+      legacy_compat, idwsph, iatts, &
+      e_kin, e_photon, v_int, xmfp0, th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, &
+      scan_is_theta, rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
+      n_pts, theta_deg, phi_deg, direct_out, cross_out) &
+      bind(C, name="msspec_ped_scan") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, absorber_idx
+    real(c_double), intent(in) :: coords(3, n_atoms)
+    integer(c_int32_t), intent(in) :: atom_type(n_atoms)
+    real(c_double), intent(in) :: uj2(n_atoms)
+    real(c_double), value, intent(in) :: z_surf
+    integer(c_int32_t), value, intent(in) :: n_types, lmax_global, ipotc
+    integer(c_int32_t), intent(in) :: lmax_type(n_types)
+    real(c_double), value, intent(in) :: k_re, k_im
+    complex(c_double_complex), intent(in) :: tl_flat(lmax_global + 1_c_int32_t, n_types)
+    integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, ipol, imod, imfp
+    integer(c_int32_t), value, intent(in) :: algorithm, n_scat, legacy_compat, idwsph, iatts
+    real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
+    real(c_double), value, intent(in) :: th_lum_deg, ph_lum_deg, th0_deg, ph0_deg
+    integer(c_int32_t), value, intent(in) :: scan_is_theta
+    real(c_double), value, intent(in) :: rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im
+    integer(c_int32_t), value, intent(in) :: n_pts
+    real(c_double), intent(in) :: theta_deg(n_pts), phi_deg(n_pts)
+    real(c_double), intent(out) :: direct_out(n_pts), cross_out(n_pts)
+    integer(c_int32_t) :: ierr
+
+    type(cluster_t) :: clu
+    type(tmatrix_t) :: tmat
+    type(ped_request_t) :: req
+
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    clu%n_atoms = n_atoms
+    clu%absorber_idx = absorber_idx
+    clu%z_surf = z_surf
+    allocate(clu%coords(3, n_atoms), clu%atom_type(n_atoms), clu%uj2(n_atoms))
+    clu%coords = coords
+    clu%atom_type = atom_type
+    clu%uj2 = uj2
+
+    tmat%n_types = n_types
+    tmat%lmax_global = lmax_global
+    tmat%k_wave = cmplx(k_re, k_im, kind=wp)
+    tmat%ipotc = ipotc
+    allocate(tmat%lmax_type(n_types), tmat%tl(0:lmax_global, n_types))
+    tmat%lmax_type = lmax_type
+    tmat%tl(0:lmax_global, 1:n_types) = tl_flat(1:(lmax_global + 1_c_int32_t), 1:n_types)
+
+    req%li = li
+    req%lf1 = lf1
+    req%lf2 = lf2
+    req%istep_lf = istep_lf
+    req%ipol = ipol
+    req%imod = imod
+    req%imfp = imfp
+    req%algorithm = algorithm
+    req%n_scat = n_scat
+    req%legacy_compat = legacy_compat
+    req%idwsph = idwsph
+    req%iatts = iatts
+    req%e_kin = e_kin
+    req%e_photon = e_photon
+    req%v_int = v_int
+    req%xmfp0 = xmfp0
+    req%th_lum_deg = th_lum_deg
+    req%ph_lum_deg = ph_lum_deg
+    req%th0_deg = th0_deg
+    req%ph0_deg = ph0_deg
+    req%scan_is_theta = scan_is_theta
+    req%rad_minus = cmplx(rad_minus_re, rad_minus_im, kind=wp)
+    req%rad_plus = cmplx(rad_plus_re, rad_plus_im, kind=wp)
+
+    call compute_ped_scan(clu, tmat, req, theta_deg, phi_deg, direct_out, cross_out, ierr)
+  end function msspec_ped_scan
+
+  function msspec_eig_spectral_radius( &
+      n_atoms, absorber_idx, coords, atom_type, &
+      n_types, lmax_global, lmax_type, k_re, k_im, tl_flat, &
+      legacy_compat, max_iter, tol, rho_out, n_iter_out) &
+      bind(C, name="msspec_eig_spectral_radius") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, absorber_idx
+    real(c_double), intent(in) :: coords(3, n_atoms)
+    integer(c_int32_t), intent(in) :: atom_type(n_atoms)
+    integer(c_int32_t), value, intent(in) :: n_types, lmax_global, legacy_compat, max_iter
+    integer(c_int32_t), intent(in) :: lmax_type(n_types)
+    real(c_double), value, intent(in) :: k_re, k_im, tol
+    complex(c_double_complex), intent(in) :: tl_flat(lmax_global + 1_c_int32_t, n_types)
+    real(c_double), intent(out) :: rho_out
+    integer(c_int32_t), intent(out) :: n_iter_out
+    integer(c_int32_t) :: ierr
+
+    type(cluster_t) :: clu
+    type(tmatrix_t) :: tmat
+    complex(wp), allocatable :: tg_mat(:, :)
+    integer(i32), allocatable :: offsets(:)
+
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. max_iter <= 0_i32) then
+      rho_out = 0.0_wp
+      n_iter_out = 0_i32
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    clu%n_atoms = n_atoms
+    clu%absorber_idx = absorber_idx
+    allocate(clu%coords(3, n_atoms), clu%atom_type(n_atoms))
+    clu%coords = coords
+    clu%atom_type = atom_type
+
+    tmat%n_types = n_types
+    tmat%lmax_global = lmax_global
+    tmat%k_wave = cmplx(k_re, k_im, kind=wp)
+    allocate(tmat%lmax_type(n_types), tmat%tl(0:lmax_global, n_types))
+    tmat%lmax_type = lmax_type
+    tmat%tl(0:lmax_global, 1:n_types) = tl_flat(1:(lmax_global + 1_c_int32_t), 1:n_types)
+
+    call build_tg_matrix(clu, tmat, tmat%k_wave, legacy_compat, tg_mat, offsets, ierr)
+    if (ierr /= MSSPEC_OK) return
+
+    call spectral_radius_power(tg_mat, max_iter, tol, rho_out, n_iter_out, ierr)
+  end function msspec_eig_spectral_radius
+
+end module spec_ped_capi

@@ -1,4 +1,4 @@
-"""Evaluation runner: executes E0, E1, E6 + oracle manifest check and writes JSON report."""
+"""Evaluation runner: executes E0, E1, E3, E4, E6 + oracle manifest and writes JSON report."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from pathlib import Path
 import msspec
 from evals.e0_schema import run_e0
 from evals.e1_math import run_e1
+from evals.e3_invariants import run_e3
+from evals.e4_materials import run_e4
 from evals.e6_engineering import run_e6
 from evals.oracle import verify_oracle_manifest
 
@@ -16,6 +18,8 @@ def main() -> int:
     results = [
         run_e0(),
         run_e1(),
+        run_e3(),
+        run_e4(),
         run_e6(),
     ]
     oracle_status = verify_oracle_manifest()
