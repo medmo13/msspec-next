@@ -18,7 +18,7 @@ jobs:
       - name: Install Python tooling
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python ruff pyright pytest
+          uv pip install --python .venv/bin/python ruff pyright pytest numpy scipy ase cffi threadpoolctl h5py matplotlib
       - name: Ruff check & format check
         run: |
           .venv/bin/ruff check src tests evals
