@@ -245,6 +245,7 @@ contains
       m = m + 1_i32
       lf = l0i + i
       if (lf < 0_i32 .or. lf > lmaxt) cycle
+      if (l0i == 0_i32 .and. lf == 0_i32) cycle ! E2 forbids 0 -> 0
       do na = 1_i32, kx
         rid(na) = rpix(na) * p_abs(na, lf) * mt%rx_ll(na, 1) / &
                   (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)

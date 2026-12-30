@@ -11,7 +11,13 @@ from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi
 from msspec.cluster import Cluster
-from msspec.config import MeanFreePathModel, MSAlgorithm, ParityMode, PEDConfig
+from msspec.config import (
+    ExchangeCorrelation,
+    MeanFreePathModel,
+    MSAlgorithm,
+    ParityMode,
+    PEDConfig,
+)
 from msspec.data import parse_level
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import RadialData, TMatrixData
@@ -174,6 +180,16 @@ def run_ped(
     return result
 
 
+_REAL_XC_SET = frozenset(
+    {
+        ExchangeCorrelation.XALPHA,
+        ExchangeCorrelation.DIRAC_HARA,
+        ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
+        ExchangeCorrelation.VON_BARTH_HEDIN,
+    }
+)
+
+
 def run_ped_from_atoms(
     cluster: Cluster,
     config: PEDConfig,
@@ -183,7 +199,7 @@ def run_ped_from_atoms(
     workdir: Path | str | None = None,
     keep_workdir: bool = False,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
@@ -194,6 +210,10 @@ def run_ped_from_atoms(
     Calls ``msspec_phagen_compute`` directly in memory (zero subprocesses, zero temp files,
     zero legacy Fortran 77) and passes the resulting ``TMatrixData`` and ``RadialData``
     straight into ``run_ped`` backed by ``libmsspec_spec``.
+
+    When ``ipotc`` is ``None``, it is selected automatically from
+    ``config.tmatrix.exchange_correlation``: ``0`` for real potentials (so Seah-Dench
+    inelastic damping is applied in ``libspec``) and ``1`` for complex potentials.
     """
     bundle = compute_potential_and_tmatrix(
         cluster,
@@ -201,6 +221,11 @@ def run_ped_from_atoms(
         workdir=workdir,
         keep_workdir=keep_workdir,
         lmaxt_override=lmaxt_override,
+    )
+    ipotc_use = (
+        (0 if config.tmatrix.exchange_correlation in _REAL_XC_SET else 1)
+        if ipotc is None
+        else int(ipotc)
     )
     z_surf = float(np.max(bundle.cluster.atoms.positions[:, 2]))
     return run_ped(
@@ -212,7 +237,7 @@ def run_ped_from_atoms(
         theta_deg,
         phi_deg,
         initl=initl,
-        ipotc=ipotc,
+        ipotc=ipotc_use,
         z_surf=z_surf,
         idwsph=idwsph,
         iatts=iatts,

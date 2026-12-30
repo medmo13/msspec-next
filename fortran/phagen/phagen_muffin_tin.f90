@@ -364,12 +364,11 @@ contains
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
-    ! Note: moldat always sets OVLF = 0.0 internally (ignoring input ovlpfac for stdcrm)
-    ovlf = 0.0_wp
     if (ovlpfac < 0.0_wp) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
+    ovlf = ovlpfac
     chperc = 0.005_wp
     ndat_tot = n_types + 1_i32 ! index 1 = outer sphere, 2..n_types+1 = prototypical atoms
 

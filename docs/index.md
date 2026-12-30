@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.10`)
+# msspec-next (`v0.0.11`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`PhD`, `XAS`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
@@ -11,7 +11,7 @@ spectroscopy (`PED`/`XPD`/`PhD`, `XAS`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `R
 - **Four spectroscopies**: `PED`/`XPD`/`PhD`, dipole `XAS`/`XANES`/`EXAFS`, elastic `LEED` & `I(V)`, and Auger electron diffraction `AED`.
 - **In-memory pure Fortran 2008+ `phagen` engine** (Desclaux Dirac–Fock atom, Mattheiss muffin-tin superposition, Hedin–Lundqvist/Dirac–Hara/Xα XC, non-relativistic & scalar-relativistic Numerov scattering, dynamic per-type `lmax_mode`, dipole + quadrupole radial integrals) — zero subprocesses and zero temp files.
 - **High-level spectroscopy workflows**: `scan_theta`, `scan_phi`, `scan_energy` (PhD), `scan_stereogram`, `run_ped_multi_emitter`, spherical-distance Gaussian analyzer broadening (`angular_acceptance_deg`), and Delaunay empty-sphere packing (`add_empty_spheres`).
-- **Seven-tier evaluation harness (`E0–E6`)** + GitHub Actions CI (`.github/workflows/ci.yml`) + executable `examples/quickstart.ipynb`.
+- **Eight-tier evaluation harness (`E0–E7`)** including 37-case differential matrix, `mpmath` 128-bit precision checks, exact 2-atom analytic references, `KNOWN_LEGACY_BUGS.json`, metamorphic/Hypothesis fuzzing, GitHub Actions CI (`.github/workflows/ci.yml`), and executable `examples/quickstart.ipynb`.
 
 ## Architecture Overview
 

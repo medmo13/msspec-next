@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "description": "Confirmed bugs, silent miscompilations, and hard limitations in frozen legacy MsSpec (build_msspec/msspec_python3). msspec-next intentionally implements the physically/mathematically correct behavior instead of reproducing these defects.",
+  "entries": [
+    {
+      "id": "LEG-001",
+      "case": "mgo_offnormal_src",
+      "severity": "high",
+      "component": "spec/phd_mi_noso_nosp_nosym/phddif_mi.f:46,118",
+      "summary": "Legacy PHDDIF_MI silently ignores source_phi_deg (PHILUM) and always computes with source_phi_deg = 0 deg.",
+      "root_cause": "phddif_mi.f writes 'USE VALIN_MOD' without 'PHLUM => PHILUM' (unlike phddif_se.f:50, phddif_ce.f:47, and eigdif_mi.f:26) and omits IMPLICIT NONE, turning PHLUM into an uninitialized implicit REAL local (0.0).",
+      "independent_proof": "msspec-next passes rigid z-rotation invariance at source_phi=45 deg to 3.76e-16 (direct) and 3.56e-7 (cross). Setting source_phi=0 in msspec-next reproduces legacy source_phi=45 output to 3.01e-6."
+    },
+    {
+      "id": "LEG-002",
+      "case": "mgo_gamma_2",
+      "severity": "high",
+      "component": "parameters.py:1038 + phagen/fortran/phagen_scf.f:465",
+      "summary": "Legacy imaginery_part is written raw into input.ms with enunit='ryd', applying a factor of 13.6057x (eV treated as Rydberg).",
+      "root_cause": "phagen_scf.f:465 only executes 'gamma = gamma / ev' when enunit=' ev', so gamma=2.00 with enunit='ryd' adds 2.00 Ry (27.21 eV) to Im(V_con) instead of 2.00 eV.",
+      "independent_proof": "Legacy mgo_gamma_2 tmatrix.tl reports k_wave = 11.4886 - 0.3342i, giving Im(k^2) = -2.15 Ry (vs -0.13 Ry at gamma=0). msspec-next converts gamma_ry = imaginary_part_ev / 13.605693009."
+    },
+    {
+      "id": "LEG-003",
+      "case": "mgo_ionicity",
+      "severity": "medium",
+      "component": "phagen/fortran/phagen_scf.f:371,402",
+      "summary": "Legacy phagen ignores the trailing ionicity card (e.g. O -2.0 / Mg +2.0) when ionzst='neutral' and silently produces the neutral T-matrix.",
+      "root_cause": "calculator/phagen writer keeps ionzst='neutral' in input.ms. In msspec-next, ionicity is genuinely forwarded to the Dirac-Fock atomic solver (converges for Mg+1/O-1 and Mg+2, and returns MSSPEC_ERR_NUMERIC for unbound isolated O^{2-}).",
+      "independent_proof": "Legacy mgo_ionicity tmatrix.tl gives k_wave = 11.4837 - 0.0234i, identical to neutral MgO (11.4837 + 0.0234i conjugated)."
+    },
+    {
+      "id": "LEG-004",
+      "case": "mgo_xc_hdrel",
+      "severity": "medium",
+      "component": "phagen/fortran/phagen_scf.f (hedin_lundqvist_real)",
+      "summary": "Legacy MsSpec timed out (> 90 s) generating the real Hedin-Lundqvist potential oracle for a 6-atom MgO cluster.",
+      "root_cause": "Legacy phagen subprocess hangs/stalls on the real Hedin-Lundqvist branch with default settings. msspec-next completes in milliseconds in memory.",
+      "independent_proof": "Recorded in evals/oracles/matrix_v1/manifest.json as TIMEOUT (>90s)."
+    },
+    {
+      "id": "LEG-005",
+      "case": "mgo_xc_dh",
+      "severity": "medium",
+      "component": "phagen/fortran/phagen_scf.f (dirac_hara_real)",
+      "summary": "Legacy MsSpec timed out (> 90 s) generating the real Dirac-Hara potential oracle for a 6-atom MgO cluster.",
+      "root_cause": "Legacy phagen subprocess hangs/stalls on the real Dirac-Hara branch with default settings. msspec-next completes in milliseconds in memory.",
+      "independent_proof": "Recorded in evals/oracles/matrix_v1/manifest.json as TIMEOUT (>90s)."
+    },
+    {
+      "id": "LEG-006",
+      "case": "mgo_mfp_off",
+      "severity": "low",
+      "component": "parameters.py (mean_free_path validation)",
+      "summary": "Legacy Python wrapper rejects mean_free_path=None instead of disabling inelastic attenuation.",
+      "root_cause": "Legacy parameter validator only accepts 'mono', 'SeahDench', or a positive float. msspec-next cleanly represents disabled attenuation via MeanFreePathModel.OFF.",
+      "independent_proof": "Recorded in evals/oracles/matrix_v1/manifest.json with validation error."
+    },
+    {
+      "id": "LEG-007",
+      "case": "_archival_harsph_overflow",
+      "severity": "high",
+      "component": "spec/fortran/common_sub/harsph.f",
+      "summary": "Factorial overflow in legacy spherical-harmonic normalization produces NaN at high lmax (e.g., Bi, Mg, SrTiO3).",
+      "root_cause": "Direct factorial products overflow IEEE-754 double precision above l~17. msspec-next uses log-gamma/recurrence normalization verified to lmax=60 against mpmath dps=35 (rel err 3.48e-14).",
+      "independent_proof": "Verified by evals/e7_precision_and_analytic.py (ylm_all lmax=60)."
+    },
+    {
+      "id": "LEG-008",
+      "case": "_archival_rexs_bohr_dichroism",
+      "severity": "medium",
+      "component": "MsSpec-REXS/ped_ms.f90",
+      "summary": "Inconsistent BOHR^2 factor in legacy dichroism/cross-section scaling between code paths.",
+      "root_cause": "Missing or duplicated unit conversion factor in legacy REXS cross-section path. msspec-next uses explicit spec_constants conversion factors across all solvers.",
+      "independent_proof": "Audited during msspec-next clean-room architecture design."
+    },
+    {
+      "id": "LEG-009",
+      "case": "_archival_ncorr_index",
+      "severity": "medium",
+      "component": "MsSpec-REXS/calc_tau_ce.f90",
+      "summary": "Legacy correlation expansion NCORR mis-indexing under multi-group cluster expansions.",
+      "root_cause": "Fixed-offset indexing assumptions in legacy correlation-expansion arrays. msspec-next uses general recursive Mobius CE matching MI to <= 2.4e-15 in E3.",
+      "independent_proof": "Verified by evals/e3_invariants.py."
+    },
+    {
+      "id": "LEG-010",
+      "case": "_archival_mi_lf_truncation",
+      "severity": "high",
+      "component": "MsSpec-REXS/calc_tau_mi.f90:254",
+      "summary": "Legacy MI/SM tau storage kept only the LJ == LF2 column, dropping lower outgoing-l channels (e.g., ~50x GaAs error).",
+      "root_cause": "Condition checked 'LJ == LF2' instead of '(LJ >= LF1) .AND. (LJ <= LF2)'. msspec-next stores the full [LF1, LF2] outgoing range.",
+      "independent_proof": "Recorded in AGENTS.md round 10; verified across all 20 materials in E4."
+    },
+    {
+      "id": "LEG-011",
+      "case": "_archival_phexp_divzero",
+      "severity": "low",
+      "component": "phagen/fortran/phagen_scf.f",
+      "summary": "Unprotected 'phexp = stmat / abs(stmat)' produces NaN when stmat is identically zero (e.g. l=0 row in phases-so.dat).",
+      "root_cause": "Missing zero-magnitude guard before normalizing the complex scattering amplitude. msspec-next avoids this division in phagen_scatter_f90.f90.",
+      "independent_proof": "Recorded in AGENTS.md B7."
+    },
+    {
+      "id": "LEG-012",
+      "case": "o_on_cu001",
+      "severity": "high",
+      "component": "spec/phd_mi_noso_nosp_nosym (adsorbate top-layer emitter)",
+      "summary": "Legacy MsSpec returns all-zero direct_signal and cross_section arrays for the O 1s adsorbate emitter sitting above Cu(001).",
+      "root_cause": "Legacy output produces zeros across all 9 scan points despite valid nonzero tmatrix.tl and tmatrix.rad (rad[1] = 0.01097 - 0.00027i). msspec-next returns the physical nonzero O 1s signal (0.018089).",
+      "independent_proof": "evals/oracles/matrix_v1/o_on_cu001.npz contains exact zeros for all 9 theta points in both direct and cross."
+    }
+  ]
+}

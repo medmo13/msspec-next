@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.10 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.11 LANGUAGES Fortran C)
 
-option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
+option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
+option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
 option(MSSPEC_OPENMP "Enable OpenMP parallelization when available" ON)
 
 find_package(BLAS REQUIRED)
@@ -25,11 +26,16 @@ if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
             -g
             -O0
             -fcheck=all
+            -finit-real=snan
+            -finit-integer=-999999999
             -ffpe-trap=invalid,zero,overflow
             -fbacktrace
         )
     else()
         list(APPEND MSSPEC_STRICT_F2008_FLAGS -O2)
+    endif()
+    if(MSSPEC_SANITIZERS)
+        list(APPEND MSSPEC_STRICT_F2008_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
     endif()
 endif()
 
@@ -77,6 +83,9 @@ add_library(msspec_spec SHARED
 )
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     target_compile_options(msspec_spec PRIVATE ${MSSPEC_STRICT_F2008_FLAGS})
+    if(MSSPEC_SANITIZERS)
+        target_link_options(msspec_spec PRIVATE -fsanitize=address,undefined)
+    endif()
 endif()
 set_target_properties(msspec_spec PROPERTIES
     POSITION_INDEPENDENT_CODE ON

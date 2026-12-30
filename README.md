@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.10`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.11`).
 
 ## Key Capabilities
 
@@ -12,17 +12,18 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
 - **CI & Docs:** GitHub Actions workflow (`.github/workflows/ci.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
 
-## Verified Evaluation Summary (`v0.0.10`)
+## Verified Evaluation Summary (`v0.0.11`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
 | `E0` | Input equivalence schema | 0 round-trip diffs; `VINT` mismatch caught |
 | `E1` | Math kernels (`L ≤ 60`) | `Y_lm` rel `3.7e-14`; `h_l^(1)` `5.0e-14`; Wigner-d `2.4e-15`; Gaunt `2.8e-15` |
-| `E2` | Pure F2008+ `phagen` (NR + SR) + 20-mat e2e | Numerov optical thm `4.4e-16`; `MgO` SR `tl = 7.4e-7`; all 20 e2e PASS (`tl ≤ 2.5e-6`, `rad ≤ 2.8e-5`, `crs_L2 ≤ 9.5e-5`, `r ≥ 0.999999986`) |
+| `E2` | Pure F2008+ `phagen` (NR + SR) + 20-mat e2e | Numerov optical thm `4.4e-16`; `MgO` SR `tl = 7.4e-7`; all 20 e2e PASS |
 | `E3` | Physics invariants & 5 solvers | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
 | `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
-| `E6` | Engineering & zero-F77 gates | `version = 0.0.10 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.11 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E7` | 37-case differential matrix, `mpmath` 128-bit & 2-atom analytic | 30 PASS, 7 confirmed legacy bugs (`KNOWN_LEGACY_BUGS.json`), 0 DIFF; `ylm_all(60)` `3.5e-14`; `AED` `3.7e-16`, `LEED` `2.9e-13` |
 
 ## Quickstart
 

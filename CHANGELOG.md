@@ -2,6 +2,17 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.11
+- Added permanent 5-pillar Tier `E7` evaluation suite (`evals/e7_differential_matrix.py`, `evals/e7_precision_and_analytic.py`, `evals/matrix/`, `evals/KNOWN_LEGACY_BUGS.json`) and metamorphic/Hypothesis fuzz suite (`tests/test_metamorphic.py`).
+- Fixed 4 real bugs uncovered by `E7` and `Hypothesis`:
+  - `spec_ped.f90`: circular polarization (`ipol = ±2`) collapsed to linear; fixed to complex `(e_p ± i e_s)/sqrt(2)`.
+  - `phagen_muffin_tin.f90`: hardcoded `ovlf = 0.0_wp` ignored `ovlpfac`.
+  - `src/msspec/ped.py`: `run_ped_from_atoms` now defaults `ipotc = None` → `0` for real XC potentials (enabling Seah–Dench inelastic damping) and `1` for complex XC.
+  - `phagen_driver.f90`: skipped forbidden `l = 0 → l = 0` electric quadrupole (`E2`) transition.
+- Hardened `MSSPEC_DEBUG_CHECKS=ON` with `-finit-real=snan -finit-integer=-999999999` and added optional `MSSPEC_SANITIZERS=ON` (`-fsanitize=address,undefined`).
+- Logged 12 confirmed legacy MsSpec bugs/limitations (`LEG-001`..`LEG-012`) in `evals/KNOWN_LEGACY_BUGS.json`, including silent zeroing of `source_phi_deg` in legacy `PHDDIF_MI`, `eV` treated as `Ry` for `gamma`, ignored `ionicity` card, `O 1s / Cu(001)` all-zero output, and timeouts on real Hedin–Lundqvist / Dirac–Hara.
+- Wired `E7` into `evals/runner.py` (`--fast`/`--full`) and `.github/workflows/ci.yml`.
+
 ## v0.0.10
 - Added GitHub Actions CI workflow (`.github/workflows/ci.yml`), `.pre-commit-config.yaml`, `CHANGELOG.md`, and `CONTRIBUTING.md`.
 - Added verified executable tutorial notebook `examples/quickstart.ipynb` covering `PED`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, `RFACTOR`, and empty-sphere packing.

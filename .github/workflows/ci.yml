@@ -41,7 +41,7 @@ jobs:
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
       - name: Run pytest (release build)
         run: .venv/bin/pytest -v -k "not mgo_ra and not oracle"
-      - name: Run pytest (strict debug bounds & FPE traps)
+      - name: Run pytest (strict debug bounds, sNaN init & FPE traps)
         run: |
           cmake -S . -B build_debug -G Ninja -DMSSPEC_DEBUG_CHECKS=ON
           cmake --build build_debug
@@ -61,19 +61,8 @@ jobs:
         run: |
           uv venv --python 3.11 .venv
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
-      - name: Run self-contained evaluation gates (E0, E1, E3, E5, E6)
-        run: |
-          .venv/bin/python - <<'EOF'
-          from evals.e0_schema import run_e0
-          from evals.e1_math import run_e1
-          from evals.e3_invariants import run_e3
-          from evals.e5_perf_mem import run_e5
-          from evals.e6_engineering import run_e6
-          for fn in (run_e0, run_e1, run_e3, run_e5, run_e6):
-              res = fn()
-              print(res["tier"], res["name"], "PASSED=" + str(res["passed"]))
-              assert res["passed"], f"{res['tier']} failed: {res}"
-          EOF
+      - name: Run self-contained evaluation gates (E0, E1, E3, E5, E6, E7-precision)
+        run: .venv/bin/python -m evals.runner --fast
 
   docs:
     runs-on: ubuntu-latest

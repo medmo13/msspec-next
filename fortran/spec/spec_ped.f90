@@ -161,9 +161,9 @@ contains
     real(wp) :: rth_ext, rph_ext, rth_int, rth0, rph0
     real(wp) :: kdir(3), lum0(3), dirlum(3), dirpol(3, 2)
     real(wp) :: th_lum, ph_lum, z_surfe, z_surfj, att_se, att_sj, dw_ter
-    real(wp) :: r_vec(3), r_dist, cs_th, s_dir, s_dif, s_mi_dir, s_mi_dif
+    real(wp) :: r_vec(3), r_dist, cs_th, s_dir, s_dif, s_mi_dir, s_mi_dif, inv_sq2
     real(wp), allocatable :: uj2_use(:)
-    complex(wp) :: k_eff, att_m, sum_j, sl_j, sj_dir, sj_dif, mlil0
+    complex(wp) :: k_eff, att_m, sum_j, sl_j, sj_dir, sj_dif, mlil0, pol_c(3)
     complex(wp), allocatable :: tg_mat(:, :), tau(:, :, :), ylm(:), al(:), bl(:)
     complex(wp), allocatable :: mlfli_e1(:, :, :, :), c_ren(:)
     integer(i32), allocatable :: offsets(:)
@@ -333,20 +333,38 @@ contains
         end do
       end do
 
-      ! Polarization loop
+      ! Polarization loop (supports unpolarized=0, linear p/s=+/-1, circular L/R=+/-2)
       s_dir = 0.0_wp
       s_dif = 0.0_wp
+      inv_sq2 = 1.0_wp / sqrt(2.0_wp)
       do j_eps = 1_i32, neps
-        if ((j_eps == 1_i32) .and. (req%ipol >= 0_i32)) then
+        if (abs(req%ipol) == 2_i32) then
+          ! Complex circular polarization: (e_p +/- i * e_s) / sqrt(2)
+          dirpol(1, 1) = cos(th_lum) * cos(ph_lum)
+          dirpol(2, 1) = cos(th_lum) * sin(ph_lum)
+          dirpol(3, 1) = -sin(th_lum)
+          dirpol(1, 2) = -sin(ph_lum)
+          dirpol(2, 2) = cos(ph_lum)
+          dirpol(3, 2) = 0.0_wp
+          if (req%ipol == 2_i32) then
+            pol_c = inv_sq2 * (cmplx(dirpol(:, 1), 0.0_wp, kind=wp) + &
+                               C_I * cmplx(dirpol(:, 2), 0.0_wp, kind=wp))
+          else
+            pol_c = inv_sq2 * (cmplx(dirpol(:, 1), 0.0_wp, kind=wp) - &
+                               C_I * cmplx(dirpol(:, 2), 0.0_wp, kind=wp))
+          end if
+        else if ((j_eps == 1_i32) .and. (req%ipol >= 0_i32)) then
           dirpol(1, j_eps) = cos(th_lum) * cos(ph_lum)
           dirpol(2, j_eps) = cos(th_lum) * sin(ph_lum)
           dirpol(3, j_eps) = -sin(th_lum)
           i_pol_slot = j_eps
+          pol_c = cmplx(dirpol(:, i_pol_slot), 0.0_wp, kind=wp)
         else
           dirpol(1, j_eps) = -sin(ph_lum)
           dirpol(2, j_eps) = cos(ph_lum)
           dirpol(3, j_eps) = 0.0_wp
           i_pol_slot = j_eps
+          pol_c = cmplx(dirpol(:, i_pol_slot), 0.0_wp, kind=wp)
         end if
 
         s_mi_dir = 0.0_wp
@@ -358,9 +376,9 @@ contains
             do mf = -lf, lf
               if (abs(mf - mi) > 1_i32) cycle
               ind_f = lf * (lf + 1_i32) + mf + 1_i32
-              mlil0 = mlfli_e1(mi, mf, lf, 1) * dirpol(1, i_pol_slot) + &
-                      mlfli_e1(mi, mf, lf, 2) * dirpol(2, i_pol_slot) + &
-                      mlfli_e1(mi, mf, lf, 3) * dirpol(3, i_pol_slot)
+              mlil0 = mlfli_e1(mi, mf, lf, 1) * pol_c(1) + &
+                      mlfli_e1(mi, mf, lf, 2) * pol_c(2) + &
+                      mlfli_e1(mi, mf, lf, 3) * pol_c(3)
               sj_dir = sj_dir + al(ind_f) * mlil0
               sj_dif = sj_dif + bl(ind_f) * mlil0
             end do

@@ -1,0 +1,330 @@
+{
+  "n_cases": 37,
+  "n_ok": 34,
+  "cases": [
+    {
+      "name": "mgo_001_p2",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 20,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "609245590da5d3c7"
+    },
+    {
+      "name": "mgo_001_p1",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 20,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "babc17aa58597fef"
+    },
+    {
+      "name": "mgo_001_p0",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 20,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "e10e4dc03d813863"
+    },
+    {
+      "name": "cu_001",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 14,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "117140bf8ee29de2"
+    },
+    {
+      "name": "cu_110",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 16,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "3122a3b1b4c0fb35"
+    },
+    {
+      "name": "cu_111",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 10,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "8367fb2bd998f39b"
+    },
+    {
+      "name": "cu_211",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 10,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "ddce785bfe66ec72"
+    },
+    {
+      "name": "o_on_cu001",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 10,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "d0317e81ef011bde"
+    },
+    {
+      "name": "cu3au_l12",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 19,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "913a0b4d4d6fd5ce"
+    },
+    {
+      "name": "pt_111_4f",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 13,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "44a9a1b885d67fe1"
+    },
+    {
+      "name": "sic_001",
+      "category": "surface",
+      "ok": true,
+      "n_atoms": 20,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "6eadaa10691f5dd5"
+    },
+    {
+      "name": "mgo_phi_scan",
+      "category": "scan",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 8,
+      "legacy_has_nan": false,
+      "sha256": "8548fd34c8cd6af9"
+    },
+    {
+      "name": "mgo_rot_detector",
+      "category": "scan",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "a29049ac52066f3c"
+    },
+    {
+      "name": "mgo_grazing",
+      "category": "scan",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 6,
+      "legacy_has_nan": false,
+      "sha256": "18365243a2abb8d9"
+    },
+    {
+      "name": "mgo_offnormal_src",
+      "category": "scan",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "927823fbef19ba70"
+    },
+    {
+      "name": "mgo_neg_theta",
+      "category": "scan",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 6,
+      "legacy_has_nan": false,
+      "sha256": "280d31a4282edea4"
+    },
+    {
+      "name": "mgo_lin_p",
+      "category": "polarization",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "428276cfa5543d10"
+    },
+    {
+      "name": "mgo_lin_s",
+      "category": "polarization",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "851bd9f067fcea6b"
+    },
+    {
+      "name": "mgo_1s",
+      "category": "polarization",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "c0c24c52e5f9c8e8"
+    },
+    {
+      "name": "mgo_2p32",
+      "category": "polarization",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "6797eddced923f1c"
+    },
+    {
+      "name": "mgo_2p_high_e",
+      "category": "solvers",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "0901d5c20c07dfff"
+    },
+    {
+      "name": "mgo_algo_se",
+      "category": "solvers",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "4c7730af850c3ba8"
+    },
+    {
+      "name": "mgo_xc_hdrel",
+      "category": "phagen",
+      "ok": false,
+      "error": "TIMEOUT (>90s)"
+    },
+    {
+      "name": "mgo_xc_dh",
+      "category": "phagen",
+      "ok": false,
+      "error": "TIMEOUT (>90s)"
+    },
+    {
+      "name": "mgo_xc_xalpha",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "588a45aa8660d154"
+    },
+    {
+      "name": "mgo_no_charelx",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "c6571657104c5479"
+    },
+    {
+      "name": "mgo_sr",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "f09d51dd828297a9"
+    },
+    {
+      "name": "mgo_ovlp_010",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "0e5614708d3319e2"
+    },
+    {
+      "name": "mgo_vint_10",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "3c21846569d9bdc8"
+    },
+    {
+      "name": "mgo_vint_15",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "a115d40d557a65b1"
+    },
+    {
+      "name": "mgo_ionicity",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "d8632525c1913c4f"
+    },
+    {
+      "name": "mgo_noproto_false",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "add0cc32cfc36fb8"
+    },
+    {
+      "name": "mgo_gamma_2",
+      "category": "phagen",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "e41ee6cc0908d60d"
+    },
+    {
+      "name": "mgo_dw_on",
+      "category": "vibrations",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "3e7d7ff011201d62"
+    },
+    {
+      "name": "mgo_mfp_numeric",
+      "category": "vibrations",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "62c649a9989f5496"
+    },
+    {
+      "name": "mgo_mfp_off",
+      "category": "vibrations",
+      "ok": false,
+      "error": "- Enter the keyword 'mono' to use a formula valid only for monoelemental samples\n- Enter the keyword 'SeahDench' to use the Seah and Dench formula.\n\n.. note::\n\n    The mean free path is only taken into account when the input T-matrix corresponds\n    to a real potential as, when the potential is complex, this damping is taken care\n    of by the imaginery part othe potential."
+    },
+    {
+      "name": "mgo_low_e",
+      "category": "solvers",
+      "ok": true,
+      "n_atoms": 6,
+      "n_pts": 9,
+      "legacy_has_nan": false,
+      "sha256": "8be4218d7dc4b6e2"
+    }
+  ]
+}
