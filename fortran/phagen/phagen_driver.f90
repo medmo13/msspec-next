@@ -60,7 +60,7 @@ contains
     vcon_out = (0.0_wp, 0.0_wp)
     eftr_out = 0.0_wp
 
-    if (nat <= 0_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp) then
+    if (nat < 2_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if

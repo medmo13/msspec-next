@@ -15,6 +15,7 @@ module spec_ped
   private
 
   public :: compute_ped_scan
+  public :: build_e1_matrix
 
 contains
 
