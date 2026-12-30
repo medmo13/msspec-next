@@ -24,7 +24,7 @@ jobs:
           .venv/bin/ruff check src tests evals
           .venv/bin/ruff format --check src tests evals
       - name: Pyright typecheck
-        run: .venv/bin/pyright
+        run: .venv/bin/pyright --pythonpath .venv/bin/python
 
   test-release-and-debug:
     runs-on: ubuntu-latest
