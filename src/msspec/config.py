@@ -145,7 +145,7 @@ class SolverConfig:
     renorm_order: int = 1
     renorm_omega: complex = 1.0 + 0.0j
     ce_group_size: int = 2
-    ra_cutoff: int = 1
+    ra_cutoff: int = 0
     ra_cutoff_damping: float = 0.0
     mean_free_path: MeanFreePathModel = MeanFreePathModel.SEAH_DENCH
     mfp_ang: float | None = None

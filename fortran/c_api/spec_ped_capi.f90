@@ -22,7 +22,7 @@ contains
       n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
       n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_flat, &
       li, lf1, lf2, istep_lf, ipol, imod, imfp, algorithm, n_scat, &
-      i_ren, n_ren, ren_omega_re, ren_omega_im, ce_ngr, &
+      i_ren, n_ren, ren_omega_re, ren_omega_im, ce_ngr, ra_cutoff, &
       legacy_compat, idwsph, iatts, &
       e_kin, e_photon, v_int, xmfp0, th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, &
       scan_is_theta, rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
@@ -38,7 +38,7 @@ contains
     real(c_double), value, intent(in) :: k_re, k_im
     complex(c_double_complex), intent(in) :: tl_flat(lmax_global + 1_c_int32_t, n_types)
     integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, ipol, imod, imfp
-    integer(c_int32_t), value, intent(in) :: algorithm, n_scat, i_ren, n_ren, ce_ngr
+    integer(c_int32_t), value, intent(in) :: algorithm, n_scat, i_ren, n_ren, ce_ngr, ra_cutoff
     real(c_double), value, intent(in) :: ren_omega_re, ren_omega_im
     integer(c_int32_t), value, intent(in) :: legacy_compat, idwsph, iatts
     real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
@@ -89,6 +89,7 @@ contains
     req%n_ren = n_ren
     req%ren_omega = cmplx(ren_omega_re, ren_omega_im, kind=wp)
     req%ce_ngr = ce_ngr
+    req%ra_cutoff = ra_cutoff
     req%legacy_compat = legacy_compat
     req%idwsph = idwsph
     req%iatts = iatts

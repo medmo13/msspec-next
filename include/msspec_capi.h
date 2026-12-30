@@ -81,6 +81,7 @@ int32_t msspec_ped_scan(
     double ren_omega_re,
     double ren_omega_im,
     int32_t ce_ngr,
+    int32_t ra_cutoff,
     int32_t legacy_compat,
     int32_t idwsph,
     int32_t iatts,

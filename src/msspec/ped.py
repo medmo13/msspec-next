@@ -133,6 +133,7 @@ def run_ped(
             float(config.solver.renorm_omega.real),
             float(config.solver.renorm_omega.imag),
             int(config.solver.ce_group_size),
+            int(config.solver.ra_cutoff),
             int(legacy_flag),
             int(idwsph),
             int(iatts),

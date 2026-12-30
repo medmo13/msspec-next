@@ -6,6 +6,7 @@ module spec_ped
   use spec_math, only: ylm_all, gaunt_coeff, snell_refract
   use spec_types, only: cluster_t, tmatrix_t, ped_request_t, mfp_value
   use spec_propagator, only: build_tg_matrix
+  use spec_rehr_albers, only: solve_tau_ra_se_re
   use spec_tau_mi, only: solve_tau_mi
   use spec_tau_sm, only: solve_tau_sm
   use spec_tau_se_re, only: compute_renorm_coeffs, solve_tau_se_re
@@ -200,27 +201,40 @@ contains
     k2_abs = abs(k_eff * k_eff)
     cfm = 8.0_wp * pi_use * req%e_photon * alpha_use
 
-    ! Assemble shared T*G propagator and solve TAU
-    call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)
-    if (ierr /= MSSPEC_OK) return
-
-    if (req%algorithm == 0_i32) then
-      call solve_tau_mi(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, tau, ierr)
-    else if (req%algorithm == 1_i32) then
-      call solve_tau_sm(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, tau, ierr)
-    else if (req%algorithm == 2_i32) then
-      call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
+    ! Assemble T*G propagator (or use matrix-free Rehr-Albers for SE/RE when ra_cutoff >= 1)
+    if (req%ra_cutoff >= 1_i32 .and. (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
+      if (req%algorithm == 2_i32) then
+        call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
+      else
+        call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
+      end if
       if (ierr /= MSSPEC_OK) return
-      call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, tau, ierr)
-    else if (req%algorithm == 3_i32) then
-      call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
-      if (ierr /= MSSPEC_OK) return
-      call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, tau, ierr)
-    else if (req%algorithm == 4_i32) then
-      call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
+      call solve_tau_ra_se_re(clu, tmat, k_eff, req%ra_cutoff, req%n_scat, c_ren, &
+                              req%lf1, req%lf2, tau, ierr)
     else
-      ierr = MSSPEC_ERR_INVALID_ARG
-      return
+      call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)
+      if (ierr /= MSSPEC_OK) return
+
+      if (req%algorithm == 0_i32) then
+        call solve_tau_mi(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, tau, ierr)
+      else if (req%algorithm == 1_i32) then
+        call solve_tau_sm(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, tau, ierr)
+      else if (req%algorithm == 2_i32) then
+        call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
+        if (ierr /= MSSPEC_OK) return
+        call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, &
+                             tau, ierr)
+      else if (req%algorithm == 3_i32) then
+        call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
+        if (ierr /= MSSPEC_OK) return
+        call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, &
+                             tau, ierr)
+      else if (req%algorithm == 4_i32) then
+        call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
+      else
+        ierr = MSSPEC_ERR_INVALID_ARG
+        return
+      end if
     end if
     if (ierr /= MSSPEC_OK) return
 

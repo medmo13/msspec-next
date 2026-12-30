@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.6 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.8 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
 option(MSSPEC_OPENMP "Enable OpenMP parallelization when available" ON)
@@ -52,6 +52,7 @@ set(MSSPEC_PHAGEN_SRCS
 set(MSSPEC_SPEC_SRCS
     fortran/spec/spec_types.f90
     fortran/spec/spec_propagator.f90
+    fortran/spec/spec_rehr_albers.f90
     fortran/spec/spec_tau_mi.f90
     fortran/spec/spec_tau_sm.f90
     fortran/spec/spec_tau_se_re.f90

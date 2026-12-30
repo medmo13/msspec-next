@@ -40,6 +40,7 @@ module spec_types
     integer(i32) :: n_ren = 1_i32               ! renormalization order
     complex(wp) :: ren_omega = (1.0_wp, 0.0_wp) ! renormalization parameter omega
     integer(i32) :: ce_ngr = 2_i32              ! group size for CE
+    integer(i32) :: ra_cutoff = 0_i32           ! 0 = exact Gaunt, >=1 = matrix-free Rehr-Albers order
     integer(i32) :: legacy_compat = 0_i32       ! 1=legacy FP64 constants, 0=CODATA
     integer(i32) :: idwsph = 0_i32              ! 0=Debye-Waller factor, 1=off
     integer(i32) :: iatts = 1_i32               ! 1=surface attenuation on, 0=off
