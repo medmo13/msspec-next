@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 from ase.build import bulk
 
 from msspec.cluster import hemispherical_cluster
@@ -29,6 +30,7 @@ from msspec.rfactor import l2_rel_err, pearson_r
 ORACLE_MGO = Path(__file__).resolve().parents[2] / "rebuild_MI" / "old_lmax11" / "MgO"
 
 
+@pytest.mark.skipif(not ORACLE_MGO.exists(), reason="local rebuild_MI MgO oracle not present")
 def test_ra_monotonic_convergence_to_mi_on_mgo() -> None:
     clu, atypes = load_cluster_clu(ORACLE_MGO / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
     tmat = load_tmatrix_tl(ORACLE_MGO / "calc/output/tmatrix.tl")

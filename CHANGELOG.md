@@ -2,6 +2,14 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.12
+- Verified all `42/42` tests pass under `ASan + UBSan` (`-DMSSPEC_SANITIZERS=ON`, zero memory errors or UB).
+- Added `test_seteqs_noproto_false_preserves_cu001_symmetry` verifying `noproto=False` preserves exact 4-fold `Cu(001)` T-matrix symmetry (`< 1e-12`) under `1e-14 Å` coordinate jitter while keeping legacy `grpnei` parity (`tl-sr.dat` `7.4e-7`).
+- Added real experimental validation ([evals/validate_experimental.py](evals/validate_experimental.py), `v0.0.12_experimental_validation.png`):
+  - `Ag(001)` `Ag 3d5/2` 2D XPD (Liang et al., *J. Appl. Cryst.* 51, 935, 2018; `1,924` pixels, `RA order=1`, `R = 5.5 Å`): `R_a = 0.5696`, `r = 0.4661`, `φ₀ = 38.0°` (`r = 0.945` vs `Conv_EYE` reference).
+  - `Sb/Ag(111)` `Sb 4d` LEPD (Cruguel, Natoli et al., *PRB* 55, R16061, 1997; `MI`, `N = 53`): `80 eV` `R_a = 0.1708, r = 0.6964`; `90 eV` `R_a = 0.0048, r = 0.9907`.
+- Added GitHub Pages deployment workflow (`.github/workflows/docs.yml`) for `MkDocs Material` documentation.
+
 ## v0.0.11
 - Added permanent 5-pillar Tier `E7` evaluation suite (`evals/e7_differential_matrix.py`, `evals/e7_precision_and_analytic.py`, `evals/matrix/`, `evals/KNOWN_LEGACY_BUGS.json`) and metamorphic/Hypothesis fuzz suite (`tests/test_metamorphic.py`).
 - Fixed 4 real bugs uncovered by `E7` and `Hypothesis`:

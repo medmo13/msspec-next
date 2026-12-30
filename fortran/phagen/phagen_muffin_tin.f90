@@ -254,7 +254,7 @@ contains
       end if
     end do
 
-    ! Sort ascending by distance
+    ! Sort ascending by distance (matches phagen_scf.f grpnei ordering for legacy parity)
     do i = 1_i32, ngbr
       dismin = huge(1.0_wp)
       idismi = i

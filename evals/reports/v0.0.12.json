@@ -1,0 +1,1162 @@
+{
+  "version": "0.0.12",
+  "mode": "full",
+  "all_passed": true,
+  "oracles": {
+    "passed": true,
+    "n_materials": 20
+  },
+  "tiers": [
+    {
+      "tier": "E0",
+      "name": "input_equivalence_schema",
+      "passed": true,
+      "roundtrip_diffs": 0,
+      "vint_mismatch_caught": true
+    },
+    {
+      "tier": "E1",
+      "name": "math_kernels",
+      "passed": true,
+      "checks": [
+        {
+          "kernel": "ylm_all",
+          "lmax": 60,
+          "all_finite": true,
+          "max_abs_err": 1.0524914273446484e-13,
+          "max_rel_err": 3.696804375212143e-14,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "sph_hankel1",
+          "lmax": 30,
+          "all_finite": true,
+          "max_rel_err": 4.955240764961058e-14,
+          "tol": 1e-12,
+          "passed": true
+        },
+        {
+          "kernel": "wigner_d",
+          "lmax": 20,
+          "max_identity_err": 1.5543122344752192e-15,
+          "max_unitarity_err": 2.4424906541753444e-15,
+          "max_group_err": 9.992007221626409e-16,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "gaunt",
+          "lmax": 30,
+          "max_abs_err": 2.831068712794149e-15,
+          "wigner_3j_err": 0.0,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "snell_refract",
+          "max_abs_err": 1.1102230246251565e-16,
+          "tol": 1e-15,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E2",
+      "name": "phagen_and_end_to_end",
+      "passed": true,
+      "f2008_radial_solver": {
+        "zero_potential_max_err": 9.900524844397296e-12,
+        "optical_theorem_max_err": 4.440892098500626e-16,
+        "square_well_analytic_err": 1.228595780666808e-08,
+        "passed": true
+      },
+      "phagen_oracles": [
+        {
+          "material": "MgO",
+          "tl_l2_rel_err": 7.816986174652133e-07,
+          "rad_l2_rel_err": 7.395805871077333e-06,
+          "b7_nan_free": true,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "tl_l2_rel_err": 2.4820254645757378e-06,
+          "rad_l2_rel_err": 3.0798670433746697e-06,
+          "b7_nan_free": true,
+          "passed": true
+        },
+        {
+          "material": "Ag",
+          "tl_l2_rel_err": 8.502058924859008e-07,
+          "rad_l2_rel_err": 5.16224654265358e-06,
+          "b7_nan_free": true,
+          "passed": true
+        },
+        {
+          "material": "Al",
+          "tl_l2_rel_err": 7.079328301607975e-07,
+          "rad_l2_rel_err": 8.868573357953799e-06,
+          "b7_nan_free": true,
+          "passed": true
+        }
+      ],
+      "scalar_relativistic_mgo": {
+        "material": "MgO",
+        "tl_sr_l2_rel_err": 7.390021035159175e-07,
+        "passed": true
+      },
+      "end_to_end_all_20": {
+        "n_materials": 20,
+        "max_tl_l2_rel_err": 2.4820254645757378e-06,
+        "max_rad_l2_rel_err": 2.812791886217001e-05,
+        "max_crs_l2": 9.490664694049842e-05,
+        "min_crs_corr": 0.9999999860607331,
+        "passed": true
+      },
+      "end_to_end_materials": [
+        {
+          "material": "Ag",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 8.502058924859008e-07,
+          "rad_l2_rel_err": 5.16224654265358e-06,
+          "crs_l2": 2.6405902879388602e-05,
+          "crs_corr": 0.9999999994914882,
+          "passed": true
+        },
+        {
+          "material": "Al",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 7.079328301607975e-07,
+          "rad_l2_rel_err": 8.868573357953799e-06,
+          "crs_l2": 6.5851899254975775e-06,
+          "crs_corr": 0.9999999999729857,
+          "passed": true
+        },
+        {
+          "material": "AlN",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 7.880763611975346e-07,
+          "rad_l2_rel_err": 8.34189644289812e-06,
+          "crs_l2": 4.521774556232188e-05,
+          "crs_corr": 0.9999999910114175,
+          "passed": true
+        },
+        {
+          "material": "Bi",
+          "level": "4f5/2",
+          "tl_l2_rel_err": 9.886070270127022e-07,
+          "rad_l2_rel_err": 7.82799866842925e-06,
+          "crs_l2": 2.004596174263682e-05,
+          "crs_corr": 0.9999999869708703,
+          "passed": true
+        },
+        {
+          "material": "Co",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 1.15114054452313e-06,
+          "rad_l2_rel_err": 8.548647120963906e-06,
+          "crs_l2": 3.9631151479637984e-05,
+          "crs_corr": 0.9999999983030564,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "level": "2p3/2",
+          "tl_l2_rel_err": 2.4820254645757378e-06,
+          "rad_l2_rel_err": 3.0798670433746697e-06,
+          "crs_l2": 9.490664694049842e-05,
+          "crs_corr": 0.9999999860607331,
+          "passed": true
+        },
+        {
+          "material": "Cu3Au-L12",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 6.839511496069282e-07,
+          "rad_l2_rel_err": 2.2784194953832524e-05,
+          "crs_l2": 5.609127869767072e-05,
+          "crs_corr": 0.9999999997347087,
+          "passed": true
+        },
+        {
+          "material": "Fe",
+          "level": "2p3/2",
+          "tl_l2_rel_err": 6.95285467195364e-07,
+          "rad_l2_rel_err": 9.7514804693432e-06,
+          "crs_l2": 2.41135893070747e-05,
+          "crs_corr": 0.99999999986402,
+          "passed": true
+        },
+        {
+          "material": "GaAs",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 6.493705532237028e-07,
+          "rad_l2_rel_err": 1.7173008151711558e-05,
+          "crs_l2": 3.963176232571891e-05,
+          "crs_corr": 0.9999999962358276,
+          "passed": true
+        },
+        {
+          "material": "Mg",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 7.728482218549377e-07,
+          "rad_l2_rel_err": 7.263639848462333e-06,
+          "crs_l2": 4.036048560686433e-05,
+          "crs_corr": 0.9999999959180268,
+          "passed": true
+        },
+        {
+          "material": "MgO",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 7.816986174652133e-07,
+          "rad_l2_rel_err": 7.395805871077333e-06,
+          "crs_l2": 2.102495425160277e-05,
+          "crs_corr": 0.9999999999609214,
+          "passed": true
+        },
+        {
+          "material": "Mo",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 6.674847076331067e-07,
+          "rad_l2_rel_err": 8.110641378289251e-06,
+          "crs_l2": 2.2448346729051777e-05,
+          "crs_corr": 0.9999999998289556,
+          "passed": true
+        },
+        {
+          "material": "MoS2-2H",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 7.851430670621441e-07,
+          "rad_l2_rel_err": 2.6307265446996876e-05,
+          "crs_l2": 5.227328707668293e-05,
+          "crs_corr": 0.9999999960954522,
+          "passed": true
+        },
+        {
+          "material": "Ni",
+          "level": "2p3/2",
+          "tl_l2_rel_err": 1.7879931921954183e-06,
+          "rad_l2_rel_err": 7.049653501733195e-06,
+          "crs_l2": 2.6424511080871136e-05,
+          "crs_corr": 0.9999999997064286,
+          "passed": true
+        },
+        {
+          "material": "NiAl-B2",
+          "level": "3p1/2",
+          "tl_l2_rel_err": 7.685073123834445e-07,
+          "rad_l2_rel_err": 2.7999091976657147e-05,
+          "crs_l2": 1.4647051511134529e-05,
+          "crs_corr": 0.9999999999002429,
+          "passed": true
+        },
+        {
+          "material": "Pd",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 7.402592606077428e-07,
+          "rad_l2_rel_err": 1.44906009629266e-05,
+          "crs_l2": 2.7040277682113423e-05,
+          "crs_corr": 0.9999999995336616,
+          "passed": true
+        },
+        {
+          "material": "Pt",
+          "level": "4f5/2",
+          "tl_l2_rel_err": 6.973360409155404e-07,
+          "rad_l2_rel_err": 9.57432704337092e-06,
+          "crs_l2": 6.030521066855826e-05,
+          "crs_corr": 0.9999999960171662,
+          "passed": true
+        },
+        {
+          "material": "Rh",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 7.716683941331855e-07,
+          "rad_l2_rel_err": 1.182812614484504e-05,
+          "crs_l2": 4.808242299448881e-05,
+          "crs_corr": 0.9999999984870958,
+          "passed": true
+        },
+        {
+          "material": "SiC",
+          "level": "2p1/2",
+          "tl_l2_rel_err": 7.791210553291267e-07,
+          "rad_l2_rel_err": 9.350118842222508e-06,
+          "crs_l2": 2.142771190531499e-05,
+          "crs_corr": 0.99999999973696,
+          "passed": true
+        },
+        {
+          "material": "SrTiO3",
+          "level": "3d3/2",
+          "tl_l2_rel_err": 7.410808641294215e-07,
+          "rad_l2_rel_err": 2.812791886217001e-05,
+          "crs_l2": 6.336307974715233e-05,
+          "crs_corr": 0.9999999998874137,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E3",
+      "name": "physics_invariants",
+      "passed": true,
+      "checks": {
+        "p1_determinism_0ulp": true,
+        "positivity_and_finite": true,
+        "p2_mi_vs_sm35": true,
+        "p2_mi_vs_se35": true,
+        "p2_re1_vs_se35": true,
+        "p2_re08_vs_mi": true,
+        "p2_ce5_vs_mi": true,
+        "eig_spectral_radius": true,
+        "snell_refraction_shift": true,
+        "debye_waller_damping": true,
+        "c4_azimuthal_symmetry": true
+      },
+      "metrics": {
+        "mi_vs_sm35_max_rel": 2.429629848673925e-15,
+        "mi_vs_sm35_l2": 6.045061605968466e-16,
+        "mi_vs_se35_max_rel": 2.429629848673925e-15,
+        "re1_vs_se35_max_rel": 0.0,
+        "re08_vs_mi_max_rel": 8.815830776714341e-14,
+        "ce5_vs_mi_max_rel": 0.0,
+        "mgo_spectral_radius": 0.378122398349044,
+        "mgo_eig_iters": 200,
+        "snell_vint10_l2_shift": 0.030667910647046773,
+        "debye_waller_l2_shift": 0.02743738492583612,
+        "c4_max_rel_err": 2.8470020746399475e-16
+      }
+    },
+    {
+      "tier": "E4",
+      "name": "materials_differential_parity",
+      "passed": true,
+      "n_materials": 20,
+      "max_legacy_dir_l2": 3.987979834323382e-06,
+      "max_legacy_crs_l2": 6.789113677170693e-06,
+      "min_legacy_corr": 0.9999999997214243,
+      "high_lmax_dynamic": {
+        "lmax": 25,
+        "n_atoms": 5,
+        "elapsed_s": 2.610309546987992,
+        "passed": true
+      },
+      "codata_sentinels": [
+        {
+          "material": "AlN",
+          "crs_l2": 7.824711927189459e-05,
+          "crs_corr": 0.9999999817926852,
+          "passed": true
+        },
+        {
+          "material": "Bi",
+          "crs_l2": 6.133447118177768e-05,
+          "crs_corr": 0.9999999820638042,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "crs_l2": 9.767748812761318e-05,
+          "crs_corr": 0.9999999891159118,
+          "passed": true
+        },
+        {
+          "material": "MgO",
+          "crs_l2": 0.00010565691065146912,
+          "crs_corr": 0.9999999881812407,
+          "passed": true
+        }
+      ],
+      "legacy_results": [
+        {
+          "material": "Ag",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 875.1,
+          "dir_l2": 3.371390689992932e-06,
+          "crs_l2": 6.007081502355718e-06,
+          "crs_corr": 0.9999999999454698,
+          "r2": 2.4335932585486965e-11,
+          "elapsed_s": 0.5882656119938474,
+          "passed": true
+        },
+        {
+          "material": "Al",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 1176.15,
+          "dir_l2": 3.2706851656545165e-06,
+          "crs_l2": 5.019482275412191e-06,
+          "crs_corr": 0.9999999999734203,
+          "r2": 1.9809279117118026e-11,
+          "elapsed_s": 0.5806467589864042,
+          "passed": true
+        },
+        {
+          "material": "AlN",
+          "n_atoms": 37,
+          "level": "2p",
+          "energy_ev": 1176.15,
+          "dir_l2": 2.404909246010653e-06,
+          "crs_l2": 3.4993606107604636e-06,
+          "crs_corr": 0.9999999999709009,
+          "r2": 6.9652579869711474e-12,
+          "elapsed_s": 8.751394895021804,
+          "passed": true
+        },
+        {
+          "material": "Bi",
+          "n_atoms": 7,
+          "level": "4f",
+          "energy_ev": 1086.8,
+          "dir_l2": 3.973822178337134e-06,
+          "crs_l2": 3.5909880321621626e-06,
+          "crs_corr": 0.9999999997214243,
+          "r2": 8.847103260414657e-12,
+          "elapsed_s": 0.08885315299266949,
+          "passed": true
+        },
+        {
+          "material": "Co",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 455.9,
+          "dir_l2": 3.5639822202163487e-06,
+          "crs_l2": 4.886925836219484e-06,
+          "crs_corr": 0.9999999999803539,
+          "r2": 1.099401539975258e-11,
+          "elapsed_s": 0.5942709899973124,
+          "passed": true
+        },
+        {
+          "material": "Cu",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 316.4,
+          "dir_l2": 3.6594350234814046e-06,
+          "crs_l2": 5.662863189000123e-06,
+          "crs_corr": 0.9999999999641599,
+          "r2": 2.0338679446694085e-11,
+          "elapsed_s": 0.5916402889997698,
+          "passed": true
+        },
+        {
+          "material": "Cu3Au-L12",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 296.8,
+          "dir_l2": 3.7515402649532364e-06,
+          "crs_l2": 4.06161943194566e-06,
+          "crs_corr": 0.999999999984084,
+          "r2": 1.108290608095599e-11,
+          "elapsed_s": 0.589917251985753,
+          "passed": true
+        },
+        {
+          "material": "Fe",
+          "n_atoms": 10,
+          "level": "2p",
+          "energy_ev": 542.3,
+          "dir_l2": 3.293160088239824e-06,
+          "crs_l2": 5.875298236214747e-06,
+          "crs_corr": 0.999999999978249,
+          "r2": 1.509165956795359e-11,
+          "elapsed_s": 0.23400915702222846,
+          "passed": true
+        },
+        {
+          "material": "GaAs",
+          "n_atoms": 7,
+          "level": "3d",
+          "energy_ev": 1230.4,
+          "dir_l2": 2.7426706144493937e-06,
+          "crs_l2": 4.763773455616631e-06,
+          "crs_corr": 0.9999999999804091,
+          "r2": 7.406124125263282e-12,
+          "elapsed_s": 0.09731230000033975,
+          "passed": true
+        },
+        {
+          "material": "Mg",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 1199.32,
+          "dir_l2": 3.476921221535602e-06,
+          "crs_l2": 5.1664612640864224e-06,
+          "crs_corr": 0.9999999999753577,
+          "r2": 1.121638781866613e-11,
+          "elapsed_s": 0.5805991019879002,
+          "passed": true
+        },
+        {
+          "material": "MgO",
+          "n_atoms": 23,
+          "level": "2p",
+          "energy_ev": 1199.32,
+          "dir_l2": 3.494312503808377e-06,
+          "crs_l2": 5.209181475667901e-06,
+          "crs_corr": 0.9999999999676314,
+          "r2": 2.287891509117034e-11,
+          "elapsed_s": 2.243943659996148,
+          "passed": true
+        },
+        {
+          "material": "Mo",
+          "n_atoms": 10,
+          "level": "3d",
+          "energy_ev": 1018.0,
+          "dir_l2": 3.525163860542231e-06,
+          "crs_l2": 6.789113677170693e-06,
+          "crs_corr": 0.9999999999262015,
+          "r2": 3.5156950128479536e-11,
+          "elapsed_s": 0.231607752997661,
+          "passed": true
+        },
+        {
+          "material": "MoS2-2H",
+          "n_atoms": 11,
+          "level": "3d",
+          "energy_ev": 1018.0,
+          "dir_l2": 3.5111083911744225e-06,
+          "crs_l2": 4.8648228343263246e-06,
+          "crs_corr": 0.9999999999646327,
+          "r2": 1.586361238813426e-11,
+          "elapsed_s": 0.3176774120074697,
+          "passed": true
+        },
+        {
+          "material": "Ni",
+          "n_atoms": 14,
+          "level": "2p",
+          "energy_ev": 396.4,
+          "dir_l2": 3.7805233709649233e-06,
+          "crs_l2": 5.6474277128460056e-06,
+          "crs_corr": 0.9999999999621175,
+          "r2": 2.2410491521482914e-11,
+          "elapsed_s": 0.6040967410081066,
+          "passed": true
+        },
+        {
+          "material": "NiAl-B2",
+          "n_atoms": 10,
+          "level": "3p",
+          "energy_ev": 1181.1,
+          "dir_l2": 3.7662022602942683e-06,
+          "crs_l2": 5.197764587843022e-06,
+          "crs_corr": 0.9999999999492916,
+          "r2": 2.196132023309964e-11,
+          "elapsed_s": 0.2398949800117407,
+          "passed": true
+        },
+        {
+          "material": "Pd",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 908.6,
+          "dir_l2": 3.5297403435583207e-06,
+          "crs_l2": 6.636023847582119e-06,
+          "crs_corr": 0.999999999949184,
+          "r2": 2.1059687479770012e-11,
+          "elapsed_s": 0.5841248059878126,
+          "passed": true
+        },
+        {
+          "material": "Pt",
+          "n_atoms": 14,
+          "level": "4f",
+          "energy_ev": 1174.6,
+          "dir_l2": 3.987979834323382e-06,
+          "crs_l2": 6.414512281574726e-06,
+          "crs_corr": 0.9999999999149561,
+          "r2": 2.753635192110251e-11,
+          "elapsed_s": 0.5914991640020162,
+          "passed": true
+        },
+        {
+          "material": "Rh",
+          "n_atoms": 14,
+          "level": "3d",
+          "energy_ev": 937.2,
+          "dir_l2": 3.3797454658616084e-06,
+          "crs_l2": 6.4170776931577804e-06,
+          "crs_corr": 0.9999999999623168,
+          "r2": 1.8044537363523812e-11,
+          "elapsed_s": 0.5914793529955205,
+          "passed": true
+        },
+        {
+          "material": "SiC",
+          "n_atoms": 7,
+          "level": "2p",
+          "energy_ev": 1149.28,
+          "dir_l2": 3.7535480074807703e-06,
+          "crs_l2": 3.0987664005904395e-06,
+          "crs_corr": 0.9999999999804078,
+          "r2": 9.214341867493791e-12,
+          "elapsed_s": 0.09322376700583845,
+          "passed": true
+        },
+        {
+          "material": "SrTiO3",
+          "n_atoms": 18,
+          "level": "3d",
+          "energy_ev": 1113.1,
+          "dir_l2": 3.5107349172244587e-06,
+          "crs_l2": 5.514518350330682e-06,
+          "crs_corr": 0.9999999999588814,
+          "r2": 2.6033266902119804e-11,
+          "elapsed_s": 1.1546873610059265,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E5",
+      "name": "perf_and_memory",
+      "passed": true,
+      "static_bss_bytes": 8,
+      "peak_rss_mb": 1022.328125,
+      "rss_growth_100x_mb": 0.0,
+      "leak_ok": true,
+      "benchmarks": [
+        {
+          "material": "MgO",
+          "n_atoms": 23,
+          "lmax": 11,
+          "elapsed_s": 2.2496790470031556
+        },
+        {
+          "material": "AlN",
+          "n_atoms": 37,
+          "lmax": 11,
+          "elapsed_s": 8.597089271002915
+        }
+      ]
+    },
+    {
+      "tier": "E6",
+      "name": "engineering_gates",
+      "passed": true,
+      "version": "0.0.12",
+      "version_locked_below_0_1_0": true,
+      "library_path": "/home/mohammed/Desktop/REAL-WORK/MsSpec_dev_2.0.0/msspec-next/.venv/lib/python3.11/site-packages/msspec/_libs/libmsspec_spec.so",
+      "library_exists": true,
+      "static_bss_bytes": 8,
+      "bss_limit_bytes": 10485760,
+      "bss_ok": true,
+      "fortran_stop_symbols": [],
+      "zero_stop_ok": true,
+      "f77_files": [],
+      "legacy_compiler_flags": [],
+      "zero_f77_ok": true
+    },
+    {
+      "tier": "E7",
+      "name": "differential_matrix_and_precision",
+      "passed": true,
+      "precision_and_analytic": {
+        "name": "mpmath_precision_and_independent_oracle",
+        "passed": true,
+        "mpmath_checks": [
+          {
+            "kernel": "ylm_all_mpmath",
+            "max_rel_err": 3.477673302299327e-14,
+            "passed": true
+          },
+          {
+            "kernel": "sph_hankel1_mpmath",
+            "max_rel_err": 2.057915535036397e-15,
+            "passed": true
+          },
+          {
+            "kernel": "snell_grazing_mpmath",
+            "max_abs_err": 2.220446049250313e-16,
+            "passed": true
+          },
+          {
+            "kernel": "gaunt_l15_exact",
+            "max_abs_err": 3.885780586188048e-16,
+            "passed": true
+          }
+        ],
+        "independent_2atom_oracle": {
+          "aed_2atom_rel_err": 3.7401356423421247e-16,
+          "leed_2atom_rel_err": 2.9123217150074213e-13,
+          "xas_positive_finite": true,
+          "passed": true
+        }
+      },
+      "n_matrix_cases": 37,
+      "n_matrix_pass": 30,
+      "n_known_legacy_bugs": 7,
+      "n_matrix_diff": 0,
+      "matrix_results": [
+        {
+          "name": "mgo_001_p2",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 0.0002818369078459909,
+          "crs_l2": 0.0009750814597746401,
+          "crs_r": 0.9999989020061115,
+          "passed": true,
+          "old_dir_mean": 0.0002243088888888889,
+          "new_dir_mean": 0.00022424565063684776,
+          "old_crs_mean": 0.00027732299999999995,
+          "new_crs_mean": 0.0002772524726807506
+        },
+        {
+          "name": "mgo_001_p1",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 0.0002818369078459909,
+          "crs_l2": 0.002623998555273085,
+          "crs_r": 0.9999962500469803,
+          "passed": true,
+          "old_dir_mean": 0.0002243088888888889,
+          "new_dir_mean": 0.00022424565063684776,
+          "old_crs_mean": 0.0002779524444444445,
+          "new_crs_mean": 0.00027805823690934346
+        },
+        {
+          "name": "mgo_001_p0",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 0.0011856018436572089,
+          "crs_l2": 0.001288090193380778,
+          "crs_r": 0.0,
+          "passed": true,
+          "old_dir_mean": 0.0,
+          "new_dir_mean": 0.00039520061455240296,
+          "old_crs_mean": 0.0,
+          "new_crs_mean": 0.00042897075170864426
+        },
+        {
+          "name": "cu_001",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 2.787266173567265e-05,
+          "crs_l2": 9.32230290701136e-05,
+          "crs_r": 0.9999999963114647,
+          "passed": true,
+          "old_dir_mean": 0.062201,
+          "new_dir_mean": 0.062199257975659394,
+          "old_crs_mean": 0.06151234444444445,
+          "new_crs_mean": 0.061516786019920514
+        },
+        {
+          "name": "cu_110",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 9.53059466641998e-06,
+          "crs_l2": 6.93803485390913e-05,
+          "crs_r": 0.9999999990899209,
+          "passed": true,
+          "old_dir_mean": 0.07206324444444444,
+          "new_dir_mean": 0.07206256280540095,
+          "old_crs_mean": 0.08250773333333333,
+          "new_crs_mean": 0.0825136917466741
+        },
+        {
+          "name": "cu_111",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 3.712718719230383e-05,
+          "crs_l2": 9.272159280698766e-05,
+          "crs_r": 0.9999999552298989,
+          "passed": true,
+          "old_dir_mean": 0.07775064444444445,
+          "new_dir_mean": 0.07774775131508233,
+          "old_crs_mean": 0.06106282222222222,
+          "new_crs_mean": 0.06105812641034293
+        },
+        {
+          "name": "cu_211",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 3.155755119557786e-05,
+          "crs_l2": 9.776093164858972e-05,
+          "crs_r": 0.9999999729674143,
+          "passed": true,
+          "old_dir_mean": 0.07638215555555555,
+          "new_dir_mean": 0.07638456051540247,
+          "old_crs_mean": 0.07513956666666666,
+          "new_crs_mean": 0.07514330705402011
+        },
+        {
+          "name": "o_on_cu001",
+          "category": "surface",
+          "status": "KNOWN_LEGACY_BUG",
+          "dir_l2": 0.05425152212412556,
+          "crs_l2": 0.055760180372721874,
+          "crs_r": 0.0,
+          "passed": true,
+          "old_dir_mean": 0.0,
+          "new_dir_mean": 0.01808384070804185,
+          "old_crs_mean": 0.0,
+          "new_crs_mean": 0.018329185363103143,
+          "known_legacy_bug": "LEG-012"
+        },
+        {
+          "name": "cu3au_l12",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 3.2981163603411805e-05,
+          "crs_l2": 4.239122655497283e-05,
+          "crs_r": 0.9999999971147882,
+          "passed": true,
+          "old_dir_mean": 0.05946616666666666,
+          "new_dir_mean": 0.05946810839966817,
+          "old_crs_mean": 0.06619068888888889,
+          "new_crs_mean": 0.06619255032961972
+        },
+        {
+          "name": "pt_111_4f",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 5.285306743494275e-06,
+          "crs_l2": 3.8299891098726844e-05,
+          "crs_r": 0.9999999770142404,
+          "passed": true,
+          "old_dir_mean": 0.11168833333333333,
+          "new_dir_mean": 0.11168853096827996,
+          "old_crs_mean": 0.1036799111111111,
+          "new_crs_mean": 0.1036809086595854
+        },
+        {
+          "name": "sic_001",
+          "category": "surface",
+          "status": "PASS",
+          "dir_l2": 0.00019836227397810571,
+          "crs_l2": 0.0012191298293363693,
+          "crs_r": 0.9995438188615866,
+          "passed": true,
+          "old_dir_mean": 0.014074244444444446,
+          "new_dir_mean": 0.01407145263021722,
+          "old_crs_mean": 0.014534822222222223,
+          "new_crs_mean": 0.014538447908441875
+        },
+        {
+          "name": "mgo_phi_scan",
+          "category": "scan",
+          "status": "PASS",
+          "dir_l2": 5.100523511669303e-05,
+          "crs_l2": 5.363968025811634e-05,
+          "crs_r": 0.9999999999521062,
+          "passed": true,
+          "old_dir_mean": 0.0333743,
+          "new_dir_mean": 0.03337259773598165,
+          "old_crs_mean": 0.029879012499999996,
+          "new_crs_mean": 0.02987740839864067
+        },
+        {
+          "name": "mgo_rot_detector",
+          "category": "scan",
+          "status": "PASS",
+          "dir_l2": 4.9719950324920824e-05,
+          "crs_l2": 5.238775259937797e-05,
+          "crs_r": 0.9999999999479376,
+          "passed": true,
+          "old_dir_mean": 0.0343364,
+          "new_dir_mean": 0.03433469031427513,
+          "old_crs_mean": 0.035458155555555565,
+          "new_crs_mean": 0.035456254657794936
+        },
+        {
+          "name": "mgo_grazing",
+          "category": "scan",
+          "status": "PASS",
+          "dir_l2": 5.109890104239875e-05,
+          "crs_l2": 4.903475213465247e-05,
+          "crs_r": 0.9999999999806773,
+          "passed": true,
+          "old_dir_mean": 0.02971046666666666,
+          "new_dir_mean": 0.029708943591993137,
+          "old_crs_mean": 0.03378511666666666,
+          "new_crs_mean": 0.03378344837970117
+        },
+        {
+          "name": "mgo_offnormal_src",
+          "category": "scan",
+          "status": "KNOWN_LEGACY_BUG",
+          "dir_l2": 4.795491999563286e-05,
+          "crs_l2": 0.013998224640542048,
+          "crs_r": 0.9994775815417379,
+          "passed": true,
+          "old_dir_mean": 0.035841755555555556,
+          "new_dir_mean": 0.03584003566104117,
+          "old_crs_mean": 0.036735922222222224,
+          "new_crs_mean": 0.03668432931668644,
+          "known_legacy_bug": "LEG-001"
+        },
+        {
+          "name": "mgo_neg_theta",
+          "category": "scan",
+          "status": "PASS",
+          "dir_l2": 5.082324647260588e-05,
+          "crs_l2": 4.6693636265369705e-05,
+          "crs_r": 0.9999999999646413,
+          "passed": true,
+          "old_dir_mean": 0.033010333333333336,
+          "new_dir_mean": 0.033008653461951136,
+          "old_crs_mean": 0.04246638333333334,
+          "new_crs_mean": 0.042464421412373256
+        },
+        {
+          "name": "mgo_lin_p",
+          "category": "polarization",
+          "status": "PASS",
+          "dir_l2": 5.5168506986750024e-05,
+          "crs_l2": 5.290528969502057e-05,
+          "crs_r": 0.999999999943052,
+          "passed": true,
+          "old_dir_mean": 0.015248877777777777,
+          "new_dir_mean": 0.01524803495510564,
+          "old_crs_mean": 0.016481377777777778,
+          "new_crs_mean": 0.016480507179723887
+        },
+        {
+          "name": "mgo_lin_s",
+          "category": "polarization",
+          "status": "PASS",
+          "dir_l2": 4.696689681141844e-05,
+          "crs_l2": 4.961856586701083e-05,
+          "crs_r": 0.9999999999405222,
+          "passed": true,
+          "old_dir_mean": 0.018532588888888892,
+          "new_dir_mean": 0.018531718322789156,
+          "old_crs_mean": 0.01895275555555555,
+          "new_crs_mean": 0.01895178875918497
+        },
+        {
+          "name": "mgo_1s",
+          "category": "polarization",
+          "status": "PASS",
+          "dir_l2": 5.3325531465175886e-05,
+          "crs_l2": 5.521478066923759e-05,
+          "crs_r": 0.9999999999865898,
+          "passed": true,
+          "old_dir_mean": 0.01785457777777778,
+          "new_dir_mean": 0.017855528544390153,
+          "old_crs_mean": 0.01866967777777778,
+          "new_crs_mean": 0.018670706699604002
+        },
+        {
+          "name": "mgo_2p32",
+          "category": "polarization",
+          "status": "PASS",
+          "dir_l2": 2.231966324478372e-05,
+          "crs_l2": 2.7566265573739872e-05,
+          "crs_r": 0.999999999963616,
+          "passed": true,
+          "old_dir_mean": 0.033513288888888895,
+          "new_dir_mean": 0.0335140344399296,
+          "old_crs_mean": 0.03505228888888889,
+          "new_crs_mean": 0.03505323747992267
+        },
+        {
+          "name": "mgo_2p_high_e",
+          "category": "solvers",
+          "status": "PASS",
+          "dir_l2": 4.8481733062135395e-06,
+          "crs_l2": 7.479441085403606e-06,
+          "crs_r": 0.9999999999895494,
+          "passed": true,
+          "old_dir_mean": 0.005758975555555556,
+          "new_dir_mean": 0.005759002706520798,
+          "old_crs_mean": 0.005941253333333334,
+          "new_crs_mean": 0.005941285529072394
+        },
+        {
+          "name": "mgo_algo_se",
+          "category": "solvers",
+          "status": "PASS",
+          "dir_l2": 5.065152804247221e-05,
+          "crs_l2": 0.021984653858708444,
+          "crs_r": 0.9998887072070708,
+          "passed": true,
+          "old_dir_mean": 0.03378146666666667,
+          "new_dir_mean": 0.03377975327789479,
+          "old_crs_mean": 0.03565776666666667,
+          "new_crs_mean": 0.035437651326904976
+        },
+        {
+          "name": "mgo_xc_hdrel",
+          "category": "phagen",
+          "status": "KNOWN_LEGACY_BUG",
+          "known_legacy_bug": "LEG-004",
+          "passed": true
+        },
+        {
+          "name": "mgo_xc_dh",
+          "category": "phagen",
+          "status": "KNOWN_LEGACY_BUG",
+          "known_legacy_bug": "LEG-005",
+          "passed": true
+        },
+        {
+          "name": "mgo_xc_xalpha",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 6.834280568997561e-06,
+          "crs_l2": 5.2542675405581085e-06,
+          "crs_r": 0.99999999999881,
+          "passed": true,
+          "old_dir_mean": 0.029730288888888887,
+          "new_dir_mean": 0.029730090224474634,
+          "old_crs_mean": 0.03422162222222222,
+          "new_crs_mean": 0.034221416901828165
+        },
+        {
+          "name": "mgo_no_charelx",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 2.168329833145371e-05,
+          "crs_l2": 2.0857889614372403e-05,
+          "crs_r": 0.9999999999433113,
+          "passed": true,
+          "old_dir_mean": 0.08004282222222221,
+          "new_dir_mean": 0.08004454509549676,
+          "old_crs_mean": 0.08639582222222222,
+          "new_crs_mean": 0.08639745246026484
+        },
+        {
+          "name": "mgo_sr",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 3.461804924242113e-05,
+          "crs_l2": 4.016639233773803e-05,
+          "crs_r": 0.9999999999562742,
+          "passed": true,
+          "old_dir_mean": 0.03333168888888889,
+          "new_dir_mean": 0.03333053411874632,
+          "old_crs_mean": 0.03497377777777778,
+          "new_crs_mean": 0.03497231008763667
+        },
+        {
+          "name": "mgo_ovlp_010",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 1.2646757487359498e-05,
+          "crs_l2": 5.821793000792626e-06,
+          "crs_r": 0.999999999896586,
+          "passed": true,
+          "old_dir_mean": 0.011091434444444444,
+          "new_dir_mean": 0.011091298881204683,
+          "old_crs_mean": 0.012758388888888889,
+          "new_crs_mean": 0.012758350692384174
+        },
+        {
+          "name": "mgo_vint_10",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 5.051682361202887e-05,
+          "crs_l2": 5.091469699513058e-05,
+          "crs_r": 0.999999999954024,
+          "passed": true,
+          "old_dir_mean": 0.03394805555555555,
+          "new_dir_mean": 0.03394633923296867,
+          "old_crs_mean": 0.03607991111111111,
+          "new_crs_mean": 0.03607804329018612
+        },
+        {
+          "name": "mgo_vint_15",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 5.079846173235353e-05,
+          "crs_l2": 5.092165430968986e-05,
+          "crs_r": 0.9999999999508793,
+          "passed": true,
+          "old_dir_mean": 0.03402704444444444,
+          "new_dir_mean": 0.03402531389201619,
+          "old_crs_mean": 0.036414744444444445,
+          "new_crs_mean": 0.036412867042009155
+        },
+        {
+          "name": "mgo_ionicity",
+          "category": "phagen",
+          "error": "msspec_phagen_compute failed with ierr=3",
+          "dir_l2": NaN,
+          "crs_l2": NaN,
+          "crs_r": NaN,
+          "known_legacy_bug": "LEG-003",
+          "passed": true,
+          "status": "KNOWN_LEGACY_BUG"
+        },
+        {
+          "name": "mgo_noproto_false",
+          "category": "phagen",
+          "status": "PASS",
+          "dir_l2": 5.065152804247221e-05,
+          "crs_l2": 5.1800820342794886e-05,
+          "crs_r": 0.9999999999576793,
+          "passed": true,
+          "old_dir_mean": 0.03378146666666667,
+          "new_dir_mean": 0.03377975327789479,
+          "old_crs_mean": 0.03543416666666667,
+          "new_crs_mean": 0.035432295938908856
+        },
+        {
+          "name": "mgo_gamma_2",
+          "category": "phagen",
+          "status": "KNOWN_LEGACY_BUG",
+          "dir_l2": 0.1363495075777928,
+          "crs_l2": 0.12207626811928682,
+          "crs_r": 0.9991202180907766,
+          "passed": true,
+          "old_dir_mean": 0.03937415555555556,
+          "new_dir_mean": 0.034005507916602645,
+          "old_crs_mean": 0.040631711111111114,
+          "new_crs_mean": 0.035614191538772745,
+          "known_legacy_bug": "LEG-002"
+        },
+        {
+          "name": "mgo_dw_on",
+          "category": "vibrations",
+          "status": "PASS",
+          "dir_l2": 5.065152804247221e-05,
+          "crs_l2": 0.0004734371948291581,
+          "crs_r": 0.9999997186258062,
+          "passed": true,
+          "old_dir_mean": 0.03378146666666667,
+          "new_dir_mean": 0.03377975327789479,
+          "old_crs_mean": 0.03534414444444445,
+          "new_crs_mean": 0.03533082950701316
+        },
+        {
+          "name": "mgo_mfp_numeric",
+          "category": "vibrations",
+          "status": "PASS",
+          "dir_l2": 5.045512429248306e-05,
+          "crs_l2": 5.192359822177788e-05,
+          "crs_r": 0.9999999999695456,
+          "passed": true,
+          "old_dir_mean": 0.032190611111111114,
+          "new_dir_mean": 0.03218898422139881,
+          "old_crs_mean": 0.033952922222222216,
+          "new_crs_mean": 0.0339511196196871
+        },
+        {
+          "name": "mgo_mfp_off",
+          "category": "vibrations",
+          "status": "KNOWN_LEGACY_BUG",
+          "known_legacy_bug": "LEG-006",
+          "passed": true
+        },
+        {
+          "name": "mgo_low_e",
+          "category": "solvers",
+          "status": "PASS",
+          "dir_l2": 5.9681751777768916e-05,
+          "crs_l2": 6.945048008286792e-05,
+          "crs_r": 0.9999999998509694,
+          "passed": true,
+          "old_dir_mean": 0.14024566666666663,
+          "new_dir_mean": 0.14023727696720126,
+          "old_crs_mean": 0.15147131111111112,
+          "new_crs_mean": 0.15146078420099757
+        }
+      ]
+    }
+  ]
+}

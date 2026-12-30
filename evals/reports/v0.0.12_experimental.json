@@ -1,0 +1,52 @@
+{
+  "ag001": {
+    "dataset": "Ag(001) Ag 3d5/2 2D XPD (Liang et al., J. Appl. Cryst. 51, 935, 2018)",
+    "source_file": "/home/mohammed/Desktop/REAL-WORK/Conv_EYE/results/exp_ag001/exp_ag001_processed.npz",
+    "source_sha256_prefix": "6112523bac58167c",
+    "n_exp_pixels": 1924,
+    "radius_ang": 5.5,
+    "planes": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "plane_atom_counts": [
+      26,
+      38,
+      43,
+      43
+    ],
+    "solver": "SE + Rehr-Albers (order=1, ra_cutoff=2, lmax_mode=max_ke, lmaxt=24)",
+    "uj2_ang2": 0.0027063183471508997,
+    "sigma_deg": 2.5,
+    "phi0_deg": 38.0,
+    "R_a": 0.5695665118958569,
+    "pearson_r": 0.4661443298852631
+  },
+  "sbag111": {
+    "dataset": "Sb/Ag(111) Sb 4d LEPD (Cruguel, Natoli et al., PRB 55, R16061, 1997)",
+    "source_file": "/home/mohammed/Desktop/REAL-WORK/Conv_EYE/results/exp_sbag111/exp_cruguel1997_digitized.csv",
+    "source_sha256_prefix": "a67a987362799143",
+    "n_atoms": 53,
+    "radius_ang": 7.5,
+    "theta_deg": 40.0,
+    "solver": "MI (lmaxt=8, linear_qOz, theta_light=45 deg)",
+    "scans": {
+      "hv80": {
+        "hv_ev": 80.0,
+        "ke_ev": 47.0,
+        "vint_ev": 10.0,
+        "R_a": 0.1707977834442333,
+        "pearson_r": 0.6963749317209306
+      },
+      "hv90": {
+        "hv_ev": 90.0,
+        "ke_ev": 57.0,
+        "vint_ev": 10.0,
+        "R_a": 0.004753747824037599,
+        "pearson_r": 0.9907186736847652
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.11`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.12`).
 
 ## Key Capabilities
 
@@ -12,7 +12,7 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
 - **CI & Docs:** GitHub Actions workflow (`.github/workflows/ci.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
 
-## Verified Evaluation Summary (`v0.0.11`)
+## Verified Evaluation Summary (`v0.0.12`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
@@ -22,8 +22,10 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 | `E3` | Physics invariants & 5 solvers | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
 | `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
-| `E6` | Engineering & zero-F77 gates | `version = 0.0.11 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.12 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
 | `E7` | 37-case differential matrix, `mpmath` 128-bit & 2-atom analytic | 30 PASS, 7 confirmed legacy bugs (`KNOWN_LEGACY_BUGS.json`), 0 DIFF; `ylm_all(60)` `3.5e-14`; `AED` `3.7e-16`, `LEED` `2.9e-13` |
+| `Exp` | Real experimental validation (`evals/validate_experimental.py`) | `Ag(001)` 2D XPD `R_a = 0.570, r = 0.466` (`φ₀ = 38.0°`); `Sb/Ag(111)` `90 eV` `R_a = 0.0048, r = 0.991` |
+| `San` | Runtime sanitizers | `42/42` pass under `ASan + UBSan` and `-finit-real=snan -fcheck=all -ffpe-trap` |
 
 ## Quickstart
 

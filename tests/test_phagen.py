@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 from ase import Atoms
 
 from msspec.cluster import Cluster
@@ -84,6 +85,8 @@ def test_write_phagen_input_and_end_to_end_tiny(tmp_path: Path) -> None:
 
 def test_scalar_relativistic_and_dynamic_lmax_mode() -> None:
     oracle_mgo = Path(__file__).resolve().parents[2] / "rebuild_MI" / "old_lmax11" / "MgO"
+    if not oracle_mgo.exists():
+        pytest.skip("local rebuild_MI MgO oracle not present")
     lines = (oracle_mgo / "calc/input/input.ms").read_text(encoding="utf-8").splitlines()
     start = next(i for i, ln in enumerate(lines) if "Computes the T-matrix" in ln) + 1
     syms: list[str] = []
@@ -126,3 +129,33 @@ def test_scalar_relativistic_and_dynamic_lmax_mode() -> None:
     assert np.all(np.isfinite(b_dyn.tmatrix.tl))
     assert int(b_dyn.tmatrix.lmax_type.min()) >= 1
     assert int(b_dyn.tmatrix.lmax_type.max()) <= 25
+
+
+def test_seteqs_noproto_false_preserves_cu001_symmetry() -> None:
+    """1e-14 A jitter on Cu(001) with noproto=False preserves exact 4-fold T-matrix symmetry."""
+    from evals.matrix.cases import build_case_cluster
+
+    clu = build_case_cluster("cu_001")
+    rng = np.random.default_rng(42)
+    pos_j = clu.atoms.positions + rng.uniform(-1e-14, 1e-14, size=clu.atoms.positions.shape)
+    clu_j = Cluster(
+        atoms=Atoms(numbers=clu.atoms.numbers, positions=pos_j),
+        absorber=clu.absorber,
+        mean_square_vibration=np.zeros(len(clu)),
+    )
+    cfg = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=316.4,
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
+    )
+    b = compute_potential_and_tmatrix(clu_j, cfg, noproto=False, lmaxt_override=11)
+    # 4 symmetry-equivalent second-layer Cu atoms above the emitter share one class & T-matrix
+    pos = b.cluster.atoms.positions
+    eq_idx = np.flatnonzero(np.abs(pos[:, 2] - 1.805) < 0.05)
+    assert eq_idx.size == 4
+    types_eq = b.atom_types_1based[eq_idx]
+    assert np.all(types_eq == types_eq[0])
+    ref_tl = b.tmatrix.tl[:, types_eq[0] - 1]
+    for typ in types_eq[1:]:
+        err = float(np.linalg.norm(b.tmatrix.tl[:, typ - 1] - ref_tl) / np.linalg.norm(ref_tl))
+        assert err < 1e-12, f"4-fold symmetry broken on Cu(001) type {typ}: err={err:.3e}"

@@ -70,7 +70,7 @@ def run_e5() -> dict[str, object]:
             bss_bytes = int(lines[1].split()[2])
     bss_ok = 0 <= bss_bytes < 10 * 1024 * 1024
 
-    benches = [_bench_material("MgO"), _bench_material("AlN")]
+    benches = [_bench_material(m) for m in ("MgO", "AlN") if (ORACLE_ROOT / m).exists()]
 
     # 100-iteration in-process leak check on 5-atom cluster
     atoms = Atoms(

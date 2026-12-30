@@ -41,10 +41,31 @@ def _array_sha256(arr: np.ndarray) -> str:
 
 def _load_mgo() -> tuple[Cluster, np.ndarray, TMatrixData, RadialData]:
     base = ORACLE_ROOT / "MgO"
-    clu, atypes = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
-    tmat = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
-    rad = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
-    return clu, atypes, tmat, rad
+    if base.exists():
+        clu, atypes = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
+        tmat = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
+        rad = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
+        return clu, atypes, tmat, rad
+    from ase.build import bulk
+
+    from msspec.cluster import hemispherical_cluster
+    from msspec.config import TMatrixConfig
+    from msspec.phagen import compute_potential_and_tmatrix
+
+    clu_raw = hemispherical_cluster(
+        bulk("MgO", "rocksalt", a=4.21, cubic=True),
+        planes=3,
+        radius=4.3,
+        emitter_symbol="Mg",
+        emitter_plane=2,
+    )
+    cfg = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=1199.32,
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
+    )
+    bundle = compute_potential_and_tmatrix(clu_raw, cfg, lmaxt_override=11)
+    return bundle.cluster, bundle.atom_types_1based, bundle.tmatrix, bundle.radial
 
 
 def run_e3() -> dict[str, object]:

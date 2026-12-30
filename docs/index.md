@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.11`)
+# msspec-next (`v0.0.12`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`PhD`, `XAS`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
