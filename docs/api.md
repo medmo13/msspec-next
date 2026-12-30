@@ -1,7 +1,13 @@
 # API Reference
 
-## PED & EIG Solvers
+## PED, XAS, LEED, AED & EIG Solvers
 ::: msspec.ped
+
+::: msspec.xas
+
+::: msspec.leed
+
+::: msspec.aed
 
 ::: msspec.eig
 

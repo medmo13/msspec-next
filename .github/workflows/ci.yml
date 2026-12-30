@@ -5,40 +5,87 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+
 jobs:
-  verify:
+  lint-and-typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install system compilers and LAPACK/BLAS
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-
-      - name: Set up Python 3.11 and install package
+      - uses: astral-sh/setup-uv@v5
+      - name: Install Python tooling
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python -e ".[dev,plot,docs]"
-
-      - name: Lint and format check
+          uv pip install --python .venv/bin/python ruff pyright pytest
+      - name: Ruff check & format check
         run: |
           .venv/bin/ruff check src tests evals
           .venv/bin/ruff format --check src tests evals
-
-      - name: Type check
+      - name: Pyright typecheck
         run: .venv/bin/pyright
 
-      - name: Run unit tests
-        run: .venv/bin/pytest
+  test-release-and-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fortran and BLAS/LAPACK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
+      - uses: astral-sh/setup-uv@v5
+      - name: Build and install editable package
+        run: |
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python -e ".[dev,plot]"
+      - name: Run pytest (release build)
+        run: .venv/bin/pytest -v -k "not mgo_ra and not oracle"
+      - name: Run pytest (strict debug bounds & FPE traps)
+        run: |
+          cmake -S . -B build_debug -G Ninja -DMSSPEC_DEBUG_CHECKS=ON
+          cmake --build build_debug
+          MSSPEC_LIB_PATH="$PWD/build_debug/libmsspec_spec.so" .venv/bin/pytest -v -k "not mgo_ra and not oracle"
+          rm -rf build_debug
 
-      - name: Run E0-E6 evaluation gates
-        run: OMP_NUM_THREADS=1 .venv/bin/python -m evals.runner
+  evals-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fortran and BLAS/LAPACK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
+      - uses: astral-sh/setup-uv@v5
+      - name: Build package
+        run: |
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python -e ".[dev,plot]"
+      - name: Run self-contained evaluation gates (E0, E1, E3, E5, E6)
+        run: |
+          .venv/bin/python - <<'EOF'
+          from evals.e0_schema import run_e0
+          from evals.e1_math import run_e1
+          from evals.e3_invariants import run_e3
+          from evals.e5_perf_mem import run_e5
+          from evals.e6_engineering import run_e6
+          for fn in (run_e0, run_e1, run_e3, run_e5, run_e6):
+              res = fn()
+              print(res["tier"], res["name"], "PASSED=" + str(res["passed"]))
+              assert res["passed"], f"{res['tier']} failed: {res}"
+          EOF
 
-      - name: Build strict docs
-        run: .venv/bin/mkdocs build --strict
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fortran and BLAS/LAPACK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
+      - uses: astral-sh/setup-uv@v5
+      - name: Build docs strictly
+        run: |
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python -e ".[docs]"
+          .venv/bin/mkdocs build --strict

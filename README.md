@@ -1,27 +1,28 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron spectroscopy engine (`v0.0.7`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.10`).
 
 ## Key Capabilities
 
 - **Zero Fortran 77 (`E6`-enforced):** Every Fortran module compiles under `-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`, with zero `.f`/`.for`/`.f77`/`.inc` files, zero `COMMON`, zero `EQUIVALENCE`, zero `STOP`, zero static BSS bloat (`8 B`), and zero `-std=legacy` flags.
 - **In-memory pure Fortran 2008+ `phagen` engine:** Desclaux single-configuration Dirac–Fock atomic solver (`phagen_atomic.f90`), Mattheiss superposition + Norman muffin-tin radii + linear-log mesh (`phagen_muffin_tin.f90`), Hedin–Lundqvist / Dirac–Hara / Xα exchange-correlation + scalar-relativistic correction (`phagen_xc.f90`), NR and SR linear-log Numerov scattering with dynamic per-type `lmax_mode` and dipole/quadrupole radial integrals (`phagen_scatter_f90.f90`, `phagen_driver.f90`) — zero subprocesses, zero temp files.
-- **All five PED multiple-scattering solvers:** matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with renormalization modes `0..5`), and general recursive Möbius cluster expansion (`CE`), with OpenMP propagator loops.
+- **Multiple spectroscopies:** `PED` / `XPD` / `PhD`, dipole `XAS` / `XANES` / `EXAFS` (`msspec.xas`), elastic `LEED` & `I(V)` (`msspec.leed`), and Auger electron diffraction `AED` (`msspec.aed`).
+- **All five PED multiple-scattering solvers + matrix-free Rehr–Albers:** matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with modes `0..5`), general recursive Möbius cluster expansion (`CE`), and **matrix-free Rehr–Albers (`ra_cutoff >= 1`)** enabling `N = 181, lmax = 11` (`10.4 GB` dense `TG`) and `N = 50, lmax = 25` (`17.4 GB` dense `TG`) in `< 30 s` with flat memory.
 - **High-level spectroscopy workflows:** `scan_theta`, `scan_phi`, `scan_energy` (PhD `EnergyScanResult`), `scan_stereogram`, `run_ped_multi_emitter`, spherical-distance Gaussian analyzer broadening (`PEDResult.broaden` / `DetectorConfig.angular_acceptance_deg`), and Delaunay empty-sphere packing (`add_empty_spheres`).
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
-- **Typed Python/ASE layer:** frozen configuration dataclasses (`msspec.config`), zero ASE monkey-patching (`msspec.cluster`), exact finite-cluster `seteqs_cluster()`, HDF5 result persistence, and true stereographic (`r = tan(θ/2)`) plotting (`msspec.results`).
+- **CI & Docs:** GitHub Actions workflow (`.github/workflows/ci.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
 
-## Verified Evaluation Summary (`v0.0.7`)
+## Verified Evaluation Summary (`v0.0.10`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
 | `E0` | Input equivalence schema | 0 round-trip diffs; `VINT` mismatch caught |
 | `E1` | Math kernels (`L ≤ 60`) | `Y_lm` rel `3.7e-14`; `h_l^(1)` `5.0e-14`; Wigner-d `2.4e-15`; Gaunt `2.8e-15` |
 | `E2` | Pure F2008+ `phagen` (NR + SR) + 20-mat e2e | Numerov optical thm `4.4e-16`; `MgO` SR `tl = 7.4e-7`; all 20 e2e PASS (`tl ≤ 2.5e-6`, `rad ≤ 2.8e-5`, `crs_L2 ≤ 9.5e-5`, `r ≥ 0.999999986`) |
-| `E3` | Physics invariants & solver parity | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
+| `E3` | Physics invariants & 5 solvers | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
 | `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
-| `E6` | Engineering & zero-F77 gates | `version = 0.0.7 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.10 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
 
 ## Quickstart
 
@@ -30,12 +31,12 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -e ".[dev,plot,docs]"
 .venv/bin/ruff check src tests evals
 .venv/bin/pyright
-.venv/bin/pytest
-OMP_NUM_THREADS=1 .venv/bin/python -m evals.runner
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/pytest -v
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m evals.runner
 .venv/bin/mkdocs build --strict
 ```
 
-See [docs/tutorial.md](docs/tutorial.md) for a complete worked example (`Atoms → Cluster → run_ped_from_atoms → HDF5/plot`, `EIG`, `RFACTOR`, and `run_sweep`).
+See [docs/tutorial.md](docs/tutorial.md) and [examples/quickstart.ipynb](examples/quickstart.ipynb) for complete worked examples covering `PED`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, `RFACTOR`, and `add_empty_spheres`.
 
 ## Versioning
 

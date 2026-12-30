@@ -198,3 +198,34 @@ multi_res = run_ped_multi_emitter([clu, clu], [0.4, 0.6], cfg, theta, phi, lmaxt
 si_clu = hemispherical_cluster(bulk("Si", "diamond", a=5.43), planes=4, radius=6.0)
 si_packed = add_empty_spheres(si_clu, min_radius_ang=0.8, max_spheres=16)
 ```
+
+## 8. Matrix-Free Rehr–Albers (`ra_cutoff >= 1`) for Large Clusters
+
+```python
+from msspec.config import MSAlgorithm, PEDConfig, SolverConfig
+from msspec.ped import run_ped_from_atoms
+
+cfg_ra = PEDConfig(
+    level="2p",
+    kinetic_energy_ev=1199.32,
+    solver=SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=4, ra_cutoff=2),
+)
+res_ra = run_ped_from_atoms(clu, cfg_ra, theta, phi, lmaxt_override=11)
+```
+
+## 9. `XAS`, `LEED`, and `AED`
+
+```python
+from msspec import AEDConfig, LEEDConfig, XASConfig, run_xas, scan_aed_theta, scan_leed_iv
+
+# Dipole X-ray absorption spectrum (sigma, sigma0, chi_xafs)
+xas_res = run_xas(clu, XASConfig(level="2p", polarization="isotropic"), [200.0, 240.0], lmaxt_override=6)
+
+# Elastic LEED I(V) curve
+energies, iv_intensity = scan_leed_iv(clu, LEEDConfig(), [150.0, 200.0], theta_out_deg=180.0, lmaxt_override=6)
+
+# Auger electron diffraction polar scan
+aed_res = scan_aed_theta(clu, AEDConfig(kinetic_energy_ev=300.0, l_emit=0), np.linspace(0.0, 60.0, 13), lmaxt_override=6)
+```
+
+See `examples/quickstart.ipynb` for an executable notebook running all of the above end-to-end.

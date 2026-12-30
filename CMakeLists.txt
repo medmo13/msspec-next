@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.9 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.10 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds and FPE trap checks" OFF)
 option(MSSPEC_OPENMP "Enable OpenMP parallelization when available" ON)
