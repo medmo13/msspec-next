@@ -1,14 +1,14 @@
-# msspec-next (`v0.0.15`)
+# msspec-next (`v0.0.18`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
-spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
+spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
 
 - **Zero Fortran 77** — zero `.f`/`.for`/`.f77`/`.inc` files and zero `-std=legacy` flags, enforced automatically by the `E6` engineering gate.
 - **Zero global mutable state** and **100% `ALLOCATABLE`** runtime-sized Fortran modules (`8 B` static BSS).
 - **Zero Fortran `STOP` calls**; every C ABI call returns an explicit `int32` status code.
 - **Deterministic IEEE-754 builds** (`-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`) paired with `cffi` ABI mode.
 - **All five MS solvers + matrix-free Rehr–Albers**: `MI`, `SM`, `SE`, `RE` (renormalization modes `0..5`), general recursive Möbius `CE`, and factored Wigner-`d` Rehr–Albers (`ra_cutoff >= 1`) for large clusters (`N = 181, lmax = 11` and `N = 50, lmax = 25` in `< 30 s`).
-- **Non-magnetic full Dirac (spin-orbit) scattering**: coupled 2×2 radial Dirac RK4 solver, exact `(κ, μ)` Clebsch–Gordan transformation, spin-resolved `PED` / `SP-PED` (`spin_up`, `spin_down`, 3D `P = (Px, Py, Pz)`), and `j_i`-resolved Dirac dipole `XAS` (`MuffinTinConfig(relativistic_mode="dirac")`).
+- **Full Dirac (spin-orbit & magnetic `B_xc`) scattering**: continuous `(P, Q)`-matched 1- and 2-channel coupled radial Dirac RK4 solver, non-collinear Wigner-`d` + `SU(2)` rotations, `MI`/`SE`/`RE`/`GMRES` over 4×-smaller scalar `G_sc`, spin-resolved `PED` / `SP-PED` (`spin_up`, `spin_down`, 3D `P = (Px, Py, Pz)`), and `j_i`-resolved Dirac dipole `XAS` & `XMCD` (`run_xmcd`).
 - **Four spectroscopies**: `PED`/`XPD`/`SP-PED`/`PhD`, dipole `XAS`/`XANES`/`EXAFS`, elastic `LEED` & `I(V)`, and Auger electron diffraction `AED`.
 - **In-memory pure Fortran 2008+ `phagen` engine** (Desclaux Dirac–Fock atom, Mattheiss muffin-tin superposition, Hedin–Lundqvist/Dirac–Hara/Xα XC, non-relativistic, scalar-relativistic & full Dirac scattering, dynamic per-type `lmax_mode`, dipole + quadrupole radial integrals) — zero subprocesses and zero temp files.
 - **High-level spectroscopy workflows**: `scan_theta`, `scan_phi`, `scan_energy` (PhD), `scan_stereogram`, `run_ped_multi_emitter`, spherical-distance Gaussian analyzer broadening (`angular_acceptance_deg`), and Delaunay empty-sphere packing (`add_empty_spheres`).
@@ -26,7 +26,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XANES`/`EXAFS`, `LEED`, `AED`, 
 | Layer 4: Solvers | `fortran/solvers/` | `spec_tau_mi`, `spec_tau_sm`, `spec_tau_se_re`, `spec_tau_ce`, `spec_eig` |
 | Layer 5: Coupling | `fortran/coupling/` | `spec_dipole_scalar`, `spec_dipole_dirac` |
 | Layer 6: Spectroscopies | `fortran/spectroscopies/` | `spec_ped`, `spec_ped_dirac`, `spec_xas`, `spec_xas_dirac`, `spec_leed`, `spec_aed` |
-| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | `ISO_C_BINDING` ABI (`v10`) for `cffi` |
+| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | `ISO_C_BINDING` ABI (`v12`) for `cffi` |
 | Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
 | Evaluation Suite | `evals/` | `E0–E8` gates + 20 frozen material oracles + scaling & parity audit figures |
 

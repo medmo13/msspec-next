@@ -2,6 +2,20 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.18
+- Added relativistic validation benchmark suite and 4-panel figure (`evals/validate_dirac_experimental.py`, `evals/reports/v0.0.18_dirac_validation.{json,png}`): `Au(001)` `4f7/2`/`4f5/2` `SP-PED` Fano polarization & helicity reversal, ferromagnetic bcc `Fe(001)` `L2,3` `XMCD` opposite-sign dichroism, and `Au(001)` Dirac `MI`/`GMRES`/`SE` scaling (`N = 5, 13, 25`).
+- Verified all `52/52` tests pass across release, strict debug (`-fcheck=all -finit-real=snan -ffpe-trap`), and `ASan + UBSan`; full `E0–E8` + 20 oracles PASS.
+
+## v0.0.17
+- Added spin-polarized / magnetic Dirac scattering with local exchange field `B_xc` and arbitrary non-collinear magnetization directions `(theta_m, phi_m)`: `sigma_z_matrix_element`, 1- and 2-channel coupled radial Dirac RK4 (`solve_dirac_mag_1ch`, `solve_dirac_mag_2ch`, `solve_dirac_magnetic_site`), unitary Wigner-`d` + `SU(2)` rotation (`rotate_dirac_tmatrix`), and `phagen_compute_dirac_magnetic`.
+- Upgraded radial Dirac matching across all channels to continuous Dirac spinor `(P, Q)` matching on the external (`B_xc = 0, V = V_con`) side: generalized matrix optical theorem `1.33e-15` even for hard step potentials.
+- Extended `spec_propagator_dirac.f90`, `spec_ped_dirac.f90`, and `spec_xas_dirac.f90` for full site-block magnetic T-matrices across `MI`, `SE`, `RE`, and `GMRES`.
+- Bumped C ABI to `v12` (`msspec_dirac_magnetic_tmatrix`, `msspec_phagen_compute_dirac_magnetic`, `msspec_ped_dirac_mag_scan`, `msspec_xas_dirac_mag_point`); added `MuffinTinConfig.{b_xc_ev, mag_direction_deg}`, `XMCDResult`, `run_xmcd`, `tests/test_dirac_magnetic.py`, and magnetic Tier `E8` checks.
+
+## v0.0.16
+- Added iterative relativistic solvers in `spec_propagator_dirac.f90` using the sparse orthogonal Clebsch–Gordan transform over the 4×-smaller scalar propagator `G_sc`: `apply_td_gd_batch`, `solve_tau_dirac_se_re` (`SE`/`RE` modes `0..5`), and restarted `GMRES(m)` with two-pass Kahan–Parlett MGS (`solve_tau_dirac_gmres`).
+- Added `MSAlgorithm.GMRES` (`gmres_restart`, `gmres_tol`), bumped C ABI to `v11`, and verified `Dirac-GMRES ↔ MI` (`2.84e-14`) and `Dirac-SE ↔ MI` (`1.87e-15`) plus `Au(001)` `N = 25, lmax = 5` scaling.
+
 ## v0.0.15
 - Added Layer 3–6 non-magnetic full Dirac (spin-orbit) multiple-scattering propagator (`fortran/propagator/spec_propagator_dirac.f90`), relativistic E1 coupling (`fortran/coupling/spec_dipole_dirac.f90`), spin-resolved `PED`/`SP-PED` returning `spin_up`, `spin_down`, and 3D spin polarization `P = (Px, Py, Pz)` (`fortran/spectroscopies/spec_ped_dirac.f90`), and `j_i`-resolved Dirac dipole `XAS` (`fortran/spectroscopies/spec_xas_dirac.f90`).
 - Bumped C ABI to `v10` with `msspec_ped_dirac_scan` and `msspec_xas_dirac_point`.
