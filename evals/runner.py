@@ -1,4 +1,4 @@
-"""Evaluation runner: executes E0-E7 + oracle manifest and writes JSON report."""
+"""Evaluation runner: executes E0-E8 + oracle manifest and writes JSON report."""
 
 from __future__ import annotations
 
@@ -15,21 +15,25 @@ from evals.e4_materials import run_e4
 from evals.e5_perf_mem import run_e5
 from evals.e6_engineering import run_e6
 from evals.e7_differential_matrix import run_e7
+from evals.e8_dirac_spin_orbit import run_e8
 from evals.oracle import verify_oracle_manifest
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run msspec-next evaluation tiers E0-E7.")
+    parser = argparse.ArgumentParser(description="Run msspec-next evaluation tiers E0-E8.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--fast",
         action="store_true",
-        help="Run self-contained tiers (E0, E1, E3, E5, E6, E7-precision) without legacy oracles.",
+        help=(
+            "Run self-contained tiers (E0, E1, E3, E5, E6, E7-precision, E8) "
+            "without legacy oracles."
+        ),
     )
     mode.add_argument(
         "--full",
         action="store_true",
-        help="Run all tiers E0-E7 including 20-material and 34-case differential matrix (default).",
+        help="Run all tiers E0-E8 including 20-material and 34-case differential matrix (default).",
     )
     args = parser.parse_args(argv)
     fast = bool(args.fast)
@@ -42,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
             run_e5(),
             run_e6(),
             run_e7(include_matrix=False),
+            run_e8(),
         ]
         oracle_status: dict[str, object] = {"passed": True, "skipped": True}
     else:
@@ -54,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
             run_e5(),
             run_e6(),
             run_e7(include_matrix=True),
+            run_e8(),
         ]
         oracle_status = verify_oracle_manifest()
 

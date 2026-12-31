@@ -65,6 +65,8 @@ class MuffinTinConfig:
     ionicity: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.relativistic_mode not in {"non_relativistic", "scalar_relativistic", "dirac"}:
+            raise ValueError(f"Unsupported relativistic_mode: {self.relativistic_mode!r}")
         if self.hydrogen_radius_ang <= 0.0:
             raise ValueError("hydrogen_radius_ang must be > 0")
         if self.radius_overlapping < 0.0:

@@ -19,8 +19,8 @@ from msspec.config import (
     PEDConfig,
 )
 from msspec.data import parse_level
-from msspec.phagen import compute_potential_and_tmatrix
-from msspec.phagen_bridge import RadialData, TMatrixData
+from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_potential_and_tmatrix
+from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 from msspec.results import EnergyScanResult, PEDResult
 
 _ALGO_CODE = {
@@ -190,6 +190,202 @@ _REAL_XC_SET = frozenset(
 )
 
 
+def _level_to_kappa_sel(level: str) -> int:
+    """Return Dirac ``kappa`` for an explicit ``j`` notation, or ``0`` for a full shell."""
+    if "/" not in level:
+        return 0
+    _, li, ji, _ = parse_level(level)
+    return -(li + 1) if ji > li else li
+
+
+def run_ped_dirac(
+    cluster: Cluster,
+    atom_types_1based: NDArray[np.int32],
+    dtmatrix: DiracTMatrixData,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: ArrayLike,
+    *,
+    kappa_i_sel: int | None = None,
+    initl: int = 2,
+    ipotc: int = 1,
+    z_surf: float | None = None,
+    idwsph: int = 0,
+    iatts: int = 1,
+    scan_is_theta: bool = True,
+) -> PEDResult:
+    """Run a full relativistic Dirac spin-resolved PED (SP-PED) scan."""
+    th = np.ascontiguousarray(theta_deg, dtype=np.float64)
+    ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
+    if th.shape != ph.shape or th.ndim != 1 or th.size == 0:
+        raise ValueError("theta_deg and phi_deg must be non-empty 1D arrays of matching length")
+
+    n_atoms = len(cluster)
+    coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
+    atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
+    if atypes.shape != (n_atoms,):
+        raise ValueError(f"atom_types_1based must have shape ({n_atoms},)")
+    uj2 = (
+        np.zeros(n_atoms, dtype=np.float64)
+        if cluster.mean_square_vibration is None
+        else np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
+    )
+    if z_surf is None:
+        z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
+
+    _, li, _, _ = parse_level(config.level)
+    kap_sel = _level_to_kappa_sel(config.level) if kappa_i_sel is None else int(kappa_i_sel)
+    istep_lf = abs(int(initl))
+    if initl == -1:
+        lf1, lf2 = max(0, li - 1), max(0, li - 1)
+    elif initl == 1:
+        lf1, lf2 = li + 1, li + 1
+    else:
+        lf1, lf2 = max(0, li - 1), li + 1
+        istep_lf = 2 if li > 0 else 1
+
+    rad_minus = complex(dtmatrix.rad_minus) if li > 0 else 0.0j
+    rad_plus = complex(dtmatrix.rad_plus)
+    tl_f = np.asfortranarray(dtmatrix.tl_kappa, dtype=np.complex128)
+    lmax_t = np.ascontiguousarray(dtmatrix.lmax_type, dtype=np.int32)
+
+    direct = np.empty(th.size, dtype=np.float64)
+    cross = np.empty(th.size, dtype=np.float64)
+    spin_up = np.empty(th.size, dtype=np.float64)
+    spin_dn = np.empty(th.size, dtype=np.float64)
+    spin_pol = np.empty((3, th.size), dtype=np.float64, order="F")
+
+    capi = get_capi()
+    ipol_map = {
+        "none": 0,
+        "linear_qoz": 1,
+        "linear_xoy": -1,
+        "circular_left": 2,
+        "circular_right": -2,
+    }
+    ipol = ipol_map.get(config.source.polarization.value, 0)
+    imod = 1 if config.detector.rotate_sample else 0
+    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
+    legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
+
+    ierr = int(
+        capi.lib.msspec_ped_dirac_scan(
+            n_atoms,
+            cluster.absorber + 1,
+            capi.ffi.cast("double *", coords_f.ctypes.data),
+            capi.ffi.cast("int32_t *", atypes.ctypes.data),
+            capi.ffi.cast("double *", uj2.ctypes.data),
+            float(z_surf),
+            dtmatrix.n_types,
+            dtmatrix.lmax_global,
+            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+            float(dtmatrix.k_wave.real),
+            float(dtmatrix.k_wave.imag),
+            int(ipotc),
+            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+            int(li),
+            int(lf1),
+            int(lf2),
+            int(istep_lf),
+            int(kap_sel),
+            int(ipol),
+            int(imod),
+            int(imfp),
+            int(legacy_flag),
+            int(idwsph),
+            int(iatts),
+            float(config.kinetic_energy_ev),
+            float(config.source.photon_energy_ev),
+            float(config.muffin_tin.interstitial_potential_ev),
+            float(xmfp0),
+            float(config.source.theta_deg),
+            float(config.source.phi_deg),
+            float(th[0]),
+            float(ph[0]),
+            1 if scan_is_theta else 0,
+            float(rad_minus.real),
+            float(rad_minus.imag),
+            float(rad_plus.real),
+            float(rad_plus.imag),
+            int(th.size),
+            capi.ffi.cast("double *", th.ctypes.data),
+            capi.ffi.cast("double *", ph.ctypes.data),
+            capi.ffi.cast("double *", direct.ctypes.data),
+            capi.ffi.cast("double *", cross.ctypes.data),
+            capi.ffi.cast("double *", spin_up.ctypes.data),
+            capi.ffi.cast("double *", spin_dn.ctypes.data),
+            capi.ffi.cast("double *", spin_pol.ctypes.data),
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_ped_dirac_scan failed with ierr={ierr}")
+
+    meta = config.to_canonical_dict()
+    meta["relativistic_mode"] = "dirac"
+    meta["kappa_i_sel"] = kap_sel
+    result = PEDResult(
+        theta_deg=th,
+        phi_deg=ph,
+        energy_ev=config.kinetic_energy_ev,
+        direct_signal=direct,
+        cross_section=cross,
+        algorithm="Dirac-MI",
+        metadata=meta,
+        spin_up=spin_up,
+        spin_down=spin_dn,
+        spin_polarization=np.ascontiguousarray(spin_pol),
+    )
+    if config.detector.angular_acceptance_deg > 0.0:
+        return result.broaden(config.detector.angular_acceptance_deg)
+    return result
+
+
+def run_ped_dirac_from_atoms(
+    cluster: Cluster,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: ArrayLike,
+    *,
+    kappa_i_sel: int | None = None,
+    initl: int = 2,
+    ipotc: int | None = None,
+    idwsph: int = 0,
+    iatts: int = 1,
+    scan_is_theta: bool = True,
+    lmaxt_override: int | None = None,
+    nr_limit: bool = False,
+) -> PEDResult:
+    """End-to-end full relativistic Dirac SP-PED scan from a ``Cluster``."""
+    clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
+        cluster,
+        config,
+        lmaxt_override=lmaxt_override,
+        nr_limit=nr_limit,
+    )
+    ipotc_use = (
+        (0 if config.tmatrix.exchange_correlation in _REAL_XC_SET else 1)
+        if ipotc is None
+        else int(ipotc)
+    )
+    z_surf = float(np.max(clu_out.atoms.positions[:, 2]))
+    return run_ped_dirac(
+        clu_out,
+        grp_arr,
+        dmat,
+        config,
+        theta_deg,
+        phi_deg,
+        kappa_i_sel=kappa_i_sel,
+        initl=initl,
+        ipotc=ipotc_use,
+        z_surf=z_surf,
+        idwsph=idwsph,
+        iatts=iatts,
+        scan_is_theta=scan_is_theta,
+    )
+
+
 def run_ped_from_atoms(
     cluster: Cluster,
     config: PEDConfig,
@@ -207,14 +403,28 @@ def run_ped_from_atoms(
 ) -> PEDResult:
     """End-to-end PED calculation from a ``Cluster`` (ASE ``Atoms``) in pure Fortran 2008+.
 
-    Calls ``msspec_phagen_compute`` directly in memory (zero subprocesses, zero temp files,
-    zero legacy Fortran 77) and passes the resulting ``TMatrixData`` and ``RadialData``
-    straight into ``run_ped`` backed by ``libmsspec_spec``.
+    Dispatches to ``run_ped_dirac_from_atoms`` when
+    ``config.muffin_tin.relativistic_mode == "dirac"``. Otherwise calls
+    ``msspec_phagen_compute`` directly in memory and passes the resulting
+    ``TMatrixData`` and ``RadialData`` straight into ``run_ped``.
 
     When ``ipotc`` is ``None``, it is selected automatically from
     ``config.tmatrix.exchange_correlation``: ``0`` for real potentials (so Seah-Dench
     inelastic damping is applied in ``libspec``) and ``1`` for complex potentials.
     """
+    if config.muffin_tin.relativistic_mode == "dirac":
+        return run_ped_dirac_from_atoms(
+            cluster,
+            config,
+            theta_deg,
+            phi_deg,
+            initl=initl,
+            ipotc=ipotc,
+            idwsph=idwsph,
+            iatts=iatts,
+            scan_is_theta=scan_is_theta,
+            lmaxt_override=lmaxt_override,
+        )
     bundle = compute_potential_and_tmatrix(
         cluster,
         config,

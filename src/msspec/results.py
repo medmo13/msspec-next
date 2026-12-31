@@ -25,12 +25,21 @@ class PEDResult:
     cross_section: NDArray[np.float64]
     algorithm: str
     metadata: dict[str, Any] = field(default_factory=dict)
+    spin_up: NDArray[np.float64] | None = None
+    spin_down: NDArray[np.float64] | None = None
+    spin_polarization: NDArray[np.float64] | None = None  # shape (3, n_pts): Px, Py, Pz
 
     def __post_init__(self) -> None:
         if not np.all(np.isfinite(self.direct_signal)):
             raise ValueError("Non-finite values detected in direct_signal")
         if not np.all(np.isfinite(self.cross_section)):
             raise ValueError("Non-finite values detected in cross_section")
+        if self.spin_up is not None and not np.all(np.isfinite(self.spin_up)):
+            raise ValueError("Non-finite values detected in spin_up")
+        if self.spin_down is not None and not np.all(np.isfinite(self.spin_down)):
+            raise ValueError("Non-finite values detected in spin_down")
+        if self.spin_polarization is not None and not np.all(np.isfinite(self.spin_polarization)):
+            raise ValueError("Non-finite values detected in spin_polarization")
 
     @property
     def modulation(self) -> NDArray[np.float64]:
@@ -64,6 +73,15 @@ class PEDResult:
 
         meta = dict(self.metadata)
         meta["angular_acceptance_fwhm_deg"] = float(angular_acceptance_deg)
+        s_up = None if self.spin_up is None else weights @ self.spin_up
+        s_dn = None if self.spin_down is None else weights @ self.spin_down
+        s_pol: NDArray[np.float64] | None = None
+        if s_up is not None and s_dn is not None and self.spin_polarization is not None:
+            tot_raw = self.spin_up + self.spin_down  # type: ignore[operator]
+            tot_b = s_up + s_dn
+            num_b = (self.spin_polarization * tot_raw) @ weights.T
+            with np.errstate(divide="ignore", invalid="ignore"):
+                s_pol = np.where(tot_b > 1e-30, num_b / tot_b, 0.0)
         return PEDResult(
             theta_deg=self.theta_deg.copy(),
             phi_deg=self.phi_deg.copy(),
@@ -72,6 +90,9 @@ class PEDResult:
             cross_section=weights @ self.cross_section,
             algorithm=self.algorithm,
             metadata=meta,
+            spin_up=s_up,
+            spin_down=s_dn,
+            spin_polarization=s_pol,
         )
 
     def to_hdf5(self, path: Path | str) -> Path:
@@ -83,6 +104,12 @@ class PEDResult:
             h5.create_dataset("phi_deg", data=self.phi_deg)
             h5.create_dataset("direct_signal", data=self.direct_signal)
             h5.create_dataset("cross_section", data=self.cross_section)
+            if self.spin_up is not None:
+                h5.create_dataset("spin_up", data=self.spin_up)
+            if self.spin_down is not None:
+                h5.create_dataset("spin_down", data=self.spin_down)
+            if self.spin_polarization is not None:
+                h5.create_dataset("spin_polarization", data=self.spin_polarization)
             h5.attrs["energy_ev"] = float(self.energy_ev)
             h5.attrs["algorithm"] = self.algorithm
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
@@ -96,6 +123,13 @@ class PEDResult:
             phi = np.asarray(h5["phi_deg"], dtype=np.float64)
             direct = np.asarray(h5["direct_signal"], dtype=np.float64)
             cross = np.asarray(h5["cross_section"], dtype=np.float64)
+            spin_up = np.asarray(h5["spin_up"], dtype=np.float64) if "spin_up" in h5 else None
+            spin_dn = np.asarray(h5["spin_down"], dtype=np.float64) if "spin_down" in h5 else None
+            spin_pol = (
+                np.asarray(h5["spin_polarization"], dtype=np.float64)
+                if "spin_polarization" in h5
+                else None
+            )
             energy_ev = float(h5.attrs["energy_ev"])  # type: ignore[arg-type]
             algorithm = str(h5.attrs["algorithm"])
             meta_raw = str(h5.attrs.get("metadata_json", "{}"))
@@ -107,6 +141,9 @@ class PEDResult:
             cross_section=cross,
             algorithm=algorithm,
             metadata=json.loads(meta_raw),
+            spin_up=spin_up,
+            spin_down=spin_dn,
+            spin_polarization=spin_pol,
         )
 
     def plot(self, output_path: Path | str | None = None) -> Any:
@@ -154,12 +191,21 @@ class EnergyScanResult:
     cross_section: NDArray[np.float64]
     algorithm: str
     metadata: dict[str, Any] = field(default_factory=dict)
+    spin_up: NDArray[np.float64] | None = None
+    spin_down: NDArray[np.float64] | None = None
+    spin_polarization: NDArray[np.float64] | None = None  # shape (3, n_pts): Px, Py, Pz
 
     def __post_init__(self) -> None:
         if not np.all(np.isfinite(self.direct_signal)):
             raise ValueError("Non-finite values detected in direct_signal")
         if not np.all(np.isfinite(self.cross_section)):
             raise ValueError("Non-finite values detected in cross_section")
+        if self.spin_up is not None and not np.all(np.isfinite(self.spin_up)):
+            raise ValueError("Non-finite values detected in spin_up")
+        if self.spin_down is not None and not np.all(np.isfinite(self.spin_down)):
+            raise ValueError("Non-finite values detected in spin_down")
+        if self.spin_polarization is not None and not np.all(np.isfinite(self.spin_polarization)):
+            raise ValueError("Non-finite values detected in spin_polarization")
         if (
             self.energies_ev.shape != self.direct_signal.shape
             or self.energies_ev.shape != self.cross_section.shape

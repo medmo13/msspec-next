@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.14 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.15 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -72,6 +72,7 @@ set(MSSPEC_SINGLE_SITE_SRCS
 # Layer 3: Free-electron & factored propagators
 set(MSSPEC_PROPAGATOR_SRCS
     fortran/propagator/spec_propagator.f90
+    fortran/propagator/spec_propagator_dirac.f90
     fortran/propagator/spec_rehr_albers.f90
 )
 
@@ -87,12 +88,15 @@ set(MSSPEC_SOLVER_SRCS
 # Layer 5: Light-matter & source excitation vertices
 set(MSSPEC_COUPLING_SRCS
     fortran/coupling/spec_dipole_scalar.f90
+    fortran/coupling/spec_dipole_dirac.f90
 )
 
 # Layer 6: Spectroscopy observable drivers
 set(MSSPEC_SPECTRO_SRCS
     fortran/spectroscopies/spec_ped.f90
+    fortran/spectroscopies/spec_ped_dirac.f90
     fortran/spectroscopies/spec_xas.f90
+    fortran/spectroscopies/spec_xas_dirac.f90
     fortran/spectroscopies/spec_leed.f90
     fortran/spectroscopies/spec_aed.f90
 )

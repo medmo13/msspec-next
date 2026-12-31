@@ -23,6 +23,8 @@ from msspec.cluster import Cluster, EmptySphere, add_empty_spheres, hemispherica
 from msspec.leed import LEEDConfig, LEEDResult, run_leed, scan_leed_iv
 from msspec.ped import (
     run_ped,
+    run_ped_dirac,
+    run_ped_dirac_from_atoms,
     run_ped_from_atoms,
     run_ped_multi_emitter,
     scan_energy,
@@ -31,9 +33,9 @@ from msspec.ped import (
     scan_theta,
 )
 from msspec.results import EIGResult, EnergyScanResult, PEDResult
-from msspec.xas import XASConfig, XASResult, run_xas, run_xas_point
+from msspec.xas import XASConfig, XASResult, run_xas, run_xas_dirac_point, run_xas_point
 
-__version__ = "0.0.14"
+__version__ = "0.0.15"
 
 __all__ = [
     "__version__",
@@ -65,9 +67,12 @@ __all__ = [
     "run_aed_from_atoms",
     "run_leed",
     "run_ped",
+    "run_ped_dirac",
+    "run_ped_dirac_from_atoms",
     "run_ped_from_atoms",
     "run_ped_multi_emitter",
     "run_xas",
+    "run_xas_dirac_point",
     "run_xas_point",
     "scan_aed_stereogram",
     "scan_aed_theta",

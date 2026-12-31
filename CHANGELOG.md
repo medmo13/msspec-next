@@ -2,6 +2,18 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.15
+- Added Layer 3–6 non-magnetic full Dirac (spin-orbit) multiple-scattering propagator (`fortran/propagator/spec_propagator_dirac.f90`), relativistic E1 coupling (`fortran/coupling/spec_dipole_dirac.f90`), spin-resolved `PED`/`SP-PED` returning `spin_up`, `spin_down`, and 3D spin polarization `P = (Px, Py, Pz)` (`fortran/spectroscopies/spec_ped_dirac.f90`), and `j_i`-resolved Dirac dipole `XAS` (`fortran/spectroscopies/spec_xas_dirac.f90`).
+- Bumped C ABI to `v10` with `msspec_ped_dirac_scan` and `msspec_xas_dirac_point`.
+- Extended `MuffinTinConfig.relativistic_mode` with `"dirac"`, added optional `spin_up`/`spin_down`/`spin_polarization` to `PEDResult` (backward-compatible, preserved in `broaden()` and HDF5 round-trips), and added `run_ped_dirac`, `run_ped_dirac_from_atoms`, `run_xas_dirac_point`, and auto-dispatch in `run_ped_from_atoms` and `run_xas`.
+- Added Tier `E8` (`evals/e8_dirac_spin_orbit.py`, wired into `evals/runner.py` and CI) and `tests/test_dirac_spectro.py` verifying CG unitarity, optical theorem per `κ`, exact `c → ∞` reduction and subshell additivity (`p1/2 + p3/2 = p`), heavy-atom `Au 2p3/2` Fano helicity reversal, and `C4` symmetry.
+
+## v0.0.14
+- Added Layer 0–2 relativistic core: exact `(κ, μ)` Clebsch–Gordan spin-angular algebra (`fortran/core/spec_spin_angular.f90`), `basis_t` descriptor (`fortran/basis/spec_basis.f90`), coupled 2×2 radial Dirac RK4 solver in Rydberg atomic units (`fortran/single_site/phagen_scatter_dirac.f90`), `phagen_compute_dirac`, `ABI v9` (`msspec_cg_matrix`, `msspec_dirac_phase_shifts`, `msspec_phagen_compute_dirac`), `DiracTMatrixData`, and `tests/test_dirac_core.py`.
+
+## v0.0.13
+- Reorganized `fortran/` into 7 orthogonal layers (`core/`, `basis/`, `potential/`, `single_site/`, `propagator/`, `solvers/`, `coupling/`, `spectroscopies/`, `c_api/`) and extracted `fortran/coupling/spec_dipole_scalar.f90` from `spec_ped.f90`.
+
 ## v0.0.12
 - Verified all `42/42` tests pass under `ASan + UBSan` (`-DMSSPEC_SANITIZERS=ON`, zero memory errors or UB).
 - Added `test_seteqs_noproto_false_preserves_cu001_symmetry` verifying `noproto=False` preserves exact 4-fold `Cu(001)` T-matrix symmetry (`< 1e-12`) under `1e-14 Å` coordinate jitter while keeping legacy `grpnei` parity (`tl-sr.dat` `7.4e-7`).

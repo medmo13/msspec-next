@@ -6,9 +6,12 @@ module spec_ped_capi
   use spec_propagator, only: build_tg_matrix
   use spec_eig, only: spectral_radius_power
   use spec_ped, only: compute_ped_scan
+  use spec_ped_dirac, only: compute_ped_dirac_scan
   use spec_xas, only: compute_xas_point
+  use spec_xas_dirac, only: compute_xas_dirac_point
   use spec_leed, only: compute_leed_scan
   use spec_aed, only: compute_aed_scan
+  use spec_propagator_dirac, only: dirac_tmatrix_t
   use phagen_scatter_f90, only: solve_radial_phase_shifts
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_phase_shifts_uniform
   use phagen_driver, only: phagen_compute, phagen_compute_dirac
@@ -16,7 +19,9 @@ module spec_ped_capi
   private
 
   public :: msspec_ped_scan
+  public :: msspec_ped_dirac_scan
   public :: msspec_xas_point
+  public :: msspec_xas_dirac_point
   public :: msspec_leed_scan
   public :: msspec_aed_scan
   public :: msspec_eig_spectral_radius
@@ -461,5 +466,160 @@ contains
     vcon_re_out = real(vcon, kind=c_double)
     vcon_im_out = aimag(vcon)
   end function msspec_phagen_compute_dirac
+
+  function msspec_ped_dirac_scan( &
+      n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
+      n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_kappa_flat, &
+      li, lf1, lf2, istep_lf, kappa_i_sel, ipol, imod, imfp, &
+      legacy_compat, idwsph, iatts, &
+      e_kin, e_photon, v_int, xmfp0, th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, &
+      scan_is_theta, rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
+      n_pts, theta_deg, phi_deg, direct_out, cross_out, &
+      spin_up_out, spin_dn_out, spin_pol_out) &
+      bind(C, name="msspec_ped_dirac_scan") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, absorber_idx
+    real(c_double), intent(in) :: coords(3, n_atoms), uj2(n_atoms)
+    integer(c_int32_t), intent(in) :: atom_type(n_atoms)
+    real(c_double), value, intent(in) :: z_surf, k_re, k_im
+    integer(c_int32_t), value, intent(in) :: n_types, lmax_global, ipotc
+    integer(c_int32_t), intent(in) :: lmax_type(n_types)
+    complex(c_double_complex), intent(in) :: &
+        tl_kappa_flat(2_c_int32_t * lmax_global + 1_c_int32_t, n_types)
+    integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, kappa_i_sel
+    integer(c_int32_t), value, intent(in) :: ipol, imod, imfp, legacy_compat, idwsph, iatts
+    real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
+    real(c_double), value, intent(in) :: th_lum_deg, ph_lum_deg, th0_deg, ph0_deg
+    integer(c_int32_t), value, intent(in) :: scan_is_theta
+    real(c_double), value, intent(in) :: rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im
+    integer(c_int32_t), value, intent(in) :: n_pts
+    real(c_double), intent(in) :: theta_deg(n_pts), phi_deg(n_pts)
+    real(c_double), intent(out) :: direct_out(n_pts), cross_out(n_pts)
+    real(c_double), intent(out) :: spin_up_out(n_pts), spin_dn_out(n_pts)
+    real(c_double), intent(out) :: spin_pol_out(3, n_pts)
+    integer(c_int32_t) :: ierr
+
+    type(cluster_t) :: clu
+    type(dirac_tmatrix_t) :: dtmat
+    type(ped_request_t) :: req
+    integer(i32) :: nkap
+
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    nkap = 2_i32 * lmax_global + 1_i32
+    clu%n_atoms = n_atoms
+    clu%absorber_idx = absorber_idx
+    clu%z_surf = z_surf
+    allocate(clu%coords(3, n_atoms), clu%atom_type(n_atoms), clu%uj2(n_atoms))
+    clu%coords = coords
+    clu%atom_type = atom_type
+    clu%uj2 = uj2
+
+    dtmat%n_types = n_types
+    dtmat%lmax_global = lmax_global
+    dtmat%k_wave = cmplx(k_re, k_im, kind=wp)
+    dtmat%ipotc = ipotc
+    allocate(dtmat%lmax_type(n_types), dtmat%tl_kappa(nkap, n_types))
+    dtmat%lmax_type = lmax_type
+    dtmat%tl_kappa(1:nkap, 1:n_types) = tl_kappa_flat(1:nkap, 1:n_types)
+
+    req%li = li
+    req%lf1 = lf1
+    req%lf2 = lf2
+    req%istep_lf = istep_lf
+    req%ipol = ipol
+    req%imod = imod
+    req%imfp = imfp
+    req%legacy_compat = legacy_compat
+    req%idwsph = idwsph
+    req%iatts = iatts
+    req%e_kin = e_kin
+    req%e_photon = e_photon
+    req%v_int = v_int
+    req%xmfp0 = xmfp0
+    req%th_lum_deg = th_lum_deg
+    req%ph_lum_deg = ph_lum_deg
+    req%th0_deg = th0_deg
+    req%ph0_deg = ph0_deg
+    req%scan_is_theta = scan_is_theta
+    req%rad_minus = cmplx(rad_minus_re, rad_minus_im, kind=wp)
+    req%rad_plus = cmplx(rad_plus_re, rad_plus_im, kind=wp)
+
+    call compute_ped_dirac_scan(clu, dtmat, req, kappa_i_sel, theta_deg, phi_deg, &
+                                direct_out, cross_out, spin_up_out, spin_dn_out, &
+                                spin_pol_out, ierr)
+  end function msspec_ped_dirac_scan
+
+  function msspec_xas_dirac_point( &
+      n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
+      n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_kappa_flat, &
+      li, lf1, lf2, istep_lf, kappa_i_sel, imfp, legacy_compat, &
+      e_kin, e_photon, v_int, xmfp0, &
+      rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
+      pol_mode, pol_vec, sigma_out, sigma0_out) &
+      bind(C, name="msspec_xas_dirac_point") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, absorber_idx
+    real(c_double), intent(in) :: coords(3, n_atoms), uj2(n_atoms)
+    integer(c_int32_t), intent(in) :: atom_type(n_atoms)
+    real(c_double), value, intent(in) :: z_surf, k_re, k_im
+    integer(c_int32_t), value, intent(in) :: n_types, lmax_global, ipotc
+    integer(c_int32_t), intent(in) :: lmax_type(n_types)
+    complex(c_double_complex), intent(in) :: &
+        tl_kappa_flat(2_c_int32_t * lmax_global + 1_c_int32_t, n_types)
+    integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, kappa_i_sel
+    integer(c_int32_t), value, intent(in) :: imfp, legacy_compat, pol_mode
+    real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
+    real(c_double), value, intent(in) :: rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im
+    complex(c_double_complex), intent(in) :: pol_vec(3)
+    real(c_double), intent(out) :: sigma_out, sigma0_out
+    integer(c_int32_t) :: ierr
+
+    type(cluster_t) :: clu
+    type(dirac_tmatrix_t) :: dtmat
+    type(ped_request_t) :: req
+    integer(i32) :: nkap
+
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. &
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    nkap = 2_i32 * lmax_global + 1_i32
+    clu%n_atoms = n_atoms
+    clu%absorber_idx = absorber_idx
+    clu%z_surf = z_surf
+    allocate(clu%coords(3, n_atoms), clu%atom_type(n_atoms), clu%uj2(n_atoms))
+    clu%coords = coords
+    clu%atom_type = atom_type
+    clu%uj2 = uj2
+
+    dtmat%n_types = n_types
+    dtmat%lmax_global = lmax_global
+    dtmat%k_wave = cmplx(k_re, k_im, kind=wp)
+    dtmat%ipotc = ipotc
+    allocate(dtmat%lmax_type(n_types), dtmat%tl_kappa(nkap, n_types))
+    dtmat%lmax_type = lmax_type
+    dtmat%tl_kappa(1:nkap, 1:n_types) = tl_kappa_flat(1:nkap, 1:n_types)
+
+    req%li = li
+    req%lf1 = lf1
+    req%lf2 = lf2
+    req%istep_lf = istep_lf
+    req%imfp = imfp
+    req%legacy_compat = legacy_compat
+    req%e_kin = e_kin
+    req%e_photon = e_photon
+    req%v_int = v_int
+    req%xmfp0 = xmfp0
+    req%rad_minus = cmplx(rad_minus_re, rad_minus_im, kind=wp)
+    req%rad_plus = cmplx(rad_plus_re, rad_plus_im, kind=wp)
+
+    call compute_xas_dirac_point(clu, dtmat, req, kappa_i_sel, pol_mode, pol_vec, &
+                                 sigma_out, sigma0_out, ierr)
+  end function msspec_xas_dirac_point
 
 end module spec_ped_capi

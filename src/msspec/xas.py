@@ -23,9 +23,9 @@ from msspec.config import (
     TMatrixConfig,
 )
 from msspec.data import parse_level
-from msspec.ped import _ALGO_CODE, _MFP_CODE
-from msspec.phagen import compute_potential_and_tmatrix
-from msspec.phagen_bridge import RadialData, TMatrixData
+from msspec.ped import _ALGO_CODE, _MFP_CODE, _level_to_kappa_sel
+from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_potential_and_tmatrix
+from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +231,95 @@ def run_xas_point(
     return float(sig_p[0]), float(sig0_p[0])
 
 
+def run_xas_dirac_point(
+    cluster: Cluster,
+    atom_types_1based: NDArray[np.int32],
+    dtmatrix: DiracTMatrixData,
+    config: XASConfig,
+    kinetic_energy_ev: float,
+    *,
+    kappa_i_sel: int | None = None,
+    initl: int = 2,
+    ipotc: int = 1,
+    z_surf: float | None = None,
+) -> tuple[float, float]:
+    """Evaluate full relativistic Dirac dipole XAS ``(sigma, sigma0)`` at a single energy."""
+    pol_mode, pol_vec = _resolve_pol(config.polarization)
+    pol_c = np.ascontiguousarray(pol_vec, dtype=np.complex128)
+    coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
+    atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
+    uj2 = (
+        np.zeros(len(cluster), dtype=np.float64)
+        if cluster.mean_square_vibration is None
+        else np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
+    )
+    if z_surf is None:
+        z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
+
+    _, li, _, _ = parse_level(config.level)
+    kap_sel = _level_to_kappa_sel(config.level) if kappa_i_sel is None else int(kappa_i_sel)
+    istep_lf = abs(int(initl))
+    if initl == -1:
+        lf1, lf2 = max(0, li - 1), max(0, li - 1)
+    elif initl == 1:
+        lf1, lf2 = li + 1, li + 1
+    else:
+        lf1, lf2 = max(0, li - 1), li + 1
+        istep_lf = 2 if li > 0 else 1
+
+    rad_minus = complex(dtmatrix.rad_minus) if li > 0 else 0.0j
+    rad_plus = complex(dtmatrix.rad_plus)
+    tl_f = np.asfortranarray(dtmatrix.tl_kappa, dtype=np.complex128)
+    lmax_t = np.ascontiguousarray(dtmatrix.lmax_type, dtype=np.int32)
+    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
+    legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
+    e_ph = float(kinetic_energy_ev if config.photon_energy_ev is None else config.photon_energy_ev)
+
+    capi = get_capi()
+    sig_p = capi.ffi.new("double *")
+    sig0_p = capi.ffi.new("double *")
+    ierr = int(
+        capi.lib.msspec_xas_dirac_point(
+            len(cluster),
+            cluster.absorber + 1,
+            capi.ffi.cast("double *", coords_f.ctypes.data),
+            capi.ffi.cast("int32_t *", atypes.ctypes.data),
+            capi.ffi.cast("double *", uj2.ctypes.data),
+            float(z_surf),
+            dtmatrix.n_types,
+            dtmatrix.lmax_global,
+            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+            float(dtmatrix.k_wave.real),
+            float(dtmatrix.k_wave.imag),
+            int(ipotc),
+            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+            int(li),
+            int(lf1),
+            int(lf2),
+            int(istep_lf),
+            int(kap_sel),
+            int(imfp),
+            int(legacy_flag),
+            float(kinetic_energy_ev),
+            e_ph,
+            float(config.muffin_tin.interstitial_potential_ev),
+            float(xmfp0),
+            float(rad_minus.real),
+            float(rad_minus.imag),
+            float(rad_plus.real),
+            float(rad_plus.imag),
+            int(pol_mode),
+            capi.ffi.cast("double _Complex *", pol_c.ctypes.data),
+            sig_p,
+            sig0_p,
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_xas_dirac_point failed with ierr={ierr}")
+    return float(sig_p[0]), float(sig0_p[0])
+
+
 def run_xas(
     cluster: Cluster,
     config: XASConfig,
@@ -245,6 +334,7 @@ def run_xas(
     if en.ndim != 1 or en.size == 0 or np.any(en <= 0.0):
         raise ValueError("energies_ev must be a non-empty 1D array of positive values")
 
+    use_dirac = config.muffin_tin.relativistic_mode == "dirac"
     sigma = np.empty(en.size, dtype=np.float64)
     sigma0 = np.empty(en.size, dtype=np.float64)
     for idx, ke_ev in enumerate(en):
@@ -255,17 +345,31 @@ def run_xas(
             tmatrix=config.tmatrix,
             solver=config.solver,
         )
-        bundle = compute_potential_and_tmatrix(cluster, ped_cfg, lmaxt_override=lmaxt_override)
-        s_t, s_0 = run_xas_point(
-            bundle.cluster,
-            bundle.atom_types_1based,
-            bundle.tmatrix,
-            bundle.radial,
-            config,
-            float(ke_ev),
-            initl=initl,
-            ipotc=ipotc,
-        )
+        if use_dirac:
+            clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
+                cluster, ped_cfg, lmaxt_override=lmaxt_override
+            )
+            s_t, s_0 = run_xas_dirac_point(
+                clu_out,
+                grp_arr,
+                dmat,
+                config,
+                float(ke_ev),
+                initl=initl,
+                ipotc=ipotc,
+            )
+        else:
+            bundle = compute_potential_and_tmatrix(cluster, ped_cfg, lmaxt_override=lmaxt_override)
+            s_t, s_0 = run_xas_point(
+                bundle.cluster,
+                bundle.atom_types_1based,
+                bundle.tmatrix,
+                bundle.radial,
+                config,
+                float(ke_ev),
+                initl=initl,
+                ipotc=ipotc,
+            )
         sigma[idx] = s_t
         sigma0[idx] = s_0
 
@@ -273,11 +377,12 @@ def run_xas(
         energies_ev=en,
         sigma=sigma,
         sigma0=sigma0,
-        algorithm=config.solver.algorithm.value,
+        algorithm="Dirac-MI" if use_dirac else config.solver.algorithm.value,
         metadata={
             "level": config.level,
             "polarization": str(config.polarization),
             "mean_free_path": MeanFreePathModel(config.solver.mean_free_path).value,
             "ms_algorithm": MSAlgorithm(config.solver.algorithm).value,
+            "relativistic_mode": config.muffin_tin.relativistic_mode,
         },
     )

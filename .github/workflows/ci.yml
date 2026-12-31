@@ -61,7 +61,7 @@ jobs:
         run: |
           uv venv --python 3.11 .venv
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
-      - name: Run self-contained evaluation gates (E0, E1, E3, E5, E6, E7-precision)
+      - name: Run self-contained evaluation gates (E0, E1, E3, E5, E6, E7-precision, E8)
         run: .venv/bin/python -m evals.runner --fast
 
   docs:
