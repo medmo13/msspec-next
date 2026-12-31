@@ -1,8 +1,8 @@
-"""Experimental benchmark validation for v0.0.20:
+"""Experimental benchmark validation for v0.0.22:
 - Au(001) subsurface 4f7/2 and 4f5/2 SP-PED ([101] forward focusing at 45.0 deg)
-- Pt(111) subsurface 4f7/2 and 4f5/2 SP-PED ([011] forward focusing at 35.3 deg)
-- bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) XMCD (vs. Chen et al., PRL 75, 152 (1995))
-- Dirac solver scaling (MI vs GMRES vs SE on Au(001) shells)
+- Pt(111) subsurface 4f7/2 and 4f5/2 SP-PED ([110] forward focusing at 35.3 deg)
+- bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) radial LSDA XMCD & sum rules (Chen et al., PRL 75, 152 (1995))
+- Dirac solver scaling (MI vs Block-GMRES vs SE on Au(001), N = 9..38)
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from msspec.config import (
 )
 from msspec.ped import run_ped_dirac
 from msspec.phagen import compute_dirac_potential_and_tmatrix
-from msspec.xas import XASConfig, run_xmcd
+from msspec.xas import XASConfig, run_xmcd, xmcd_sum_rules
 
 
 def _make_fcc_au_hemisphere(n_shells: int, a_fcc: float = 4.08) -> Cluster:
@@ -218,7 +218,7 @@ def main() -> None:
     clu_pt = _make_fcc_pt111_subsurface(n_shells=4)
     pt_res = _run_fano_pair(clu_pt, e_kin_pt, lmax_pt, thetas, phis)
 
-    # 3. Ferromagnetic bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) XMCD
+    # 3. Ferromagnetic bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) radial LSDA XMCD + sum rules
     clu_fe = _make_bcc_fe_cluster()
     energies_fe = np.linspace(40.0, 140.0, 11)
     tm_fe = TMatrixConfig(lmax_mode="imposed", lmaxt=3)
@@ -226,7 +226,9 @@ def main() -> None:
         clu_fe,
         XASConfig(
             level="2p3/2",
-            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": 1.5}),
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
+            ),
             tmatrix=tm_fe,
         ),
         energies_fe,
@@ -236,7 +238,9 @@ def main() -> None:
         clu_fe,
         XASConfig(
             level="2p3/2",
-            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": -1.5}),
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": -2.2}
+            ),
             tmatrix=tm_fe,
         ),
         energies_fe,
@@ -246,7 +250,9 @@ def main() -> None:
         clu_fe,
         XASConfig(
             level="2p1/2",
-            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": 1.5}),
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
+            ),
             tmatrix=tm_fe,
         ),
         energies_fe,
@@ -256,8 +262,9 @@ def main() -> None:
         np.max(np.abs(xmcd_l3_p.xmcd + xmcd_l3_m.xmcd)) / np.max(np.abs(xmcd_l3_p.xas_avg))
     )
     assert xmcd_flip_err < 1e-12, f"XMCD flip antisymmetry violated: {xmcd_flip_err:.3e}"
+    lsda_sr = xmcd_sum_rules(xmcd_l3_p, xmcd_l2_p, n_holes=3.39, step_edge_subtract=False)
 
-    # 4. Dirac MI vs GMRES vs SE scaling on complete Au(001) hemispheres (N = 9, 14, 26)
+    # 4. Dirac MI vs Block-GMRES vs SE scaling on Au(001) (N = 9, 14, 26, 34, 38)
     base_mt = MuffinTinConfig(relativistic_mode="dirac")
     base_tm = TMatrixConfig(lmax_mode="imposed", lmaxt=lmax_sp)
     cfg_scale_ref = PEDConfig(
@@ -277,8 +284,14 @@ def main() -> None:
     th_s = np.array([0.0, 20.0, 45.0])
     ph_s = np.zeros(3)
 
-    for n_sh in (2, 3, 4):
-        c_s = _make_fcc_au_hemisphere(n_sh)
+    scale_clusters = [
+        _make_fcc_au_hemisphere(2),
+        _make_fcc_au_hemisphere(3),
+        _make_fcc_au_hemisphere(4),
+        _make_fcc_au_hemisphere(5),
+        clu_au,
+    ]
+    for c_s in scale_clusters:
         n_at = len(c_s)
         sizes.append(n_at)
         c_sd, g_sd, dm_s = compute_dirac_potential_and_tmatrix(
@@ -345,13 +358,23 @@ def main() -> None:
         "fe_l23_xmcd": {
             "n_atoms": 9,
             "lmax": 3,
-            "b_xc_ev": 1.5,
+            "mode": "radial_lsda",
+            "mag_moment_mu_b": 2.2,
             "energies_ev": energies_fe.tolist(),
             "l3_xmcd": xmcd_l3_p.xmcd.tolist(),
             "l2_xmcd": xmcd_l2_p.xmcd.tolist(),
             "l3_max_asymmetry": float(np.max(np.abs(xmcd_l3_p.asymmetry))),
             "l2_max_asymmetry": float(np.max(np.abs(xmcd_l2_p.asymmetry))),
             "flip_antisymmetry_max_err": xmcd_flip_err,
+            "lsda_sum_rules": {
+                "p": lsda_sr.p,
+                "q": lsda_sr.q,
+                "r": lsda_sr.r,
+                "n_holes": lsda_sr.n_holes,
+                "m_orb_mu_b": lsda_sr.m_orb_mu_b,
+                "m_spin_eff_mu_b": lsda_sr.m_spin_eff_mu_b,
+                "m_orb_over_m_spin": lsda_sr.m_orb_over_m_spin,
+            },
             "chen1995_reference": {
                 "l3_edge_ev": 706.8,
                 "l2_edge_ev": 719.9,
@@ -371,7 +394,7 @@ def main() -> None:
             "matrix_mb_gsc": mem_it_mb,
         },
     }
-    json_path = report_dir / "v0.0.20_dirac_validation.json"
+    json_path = report_dir / "v0.0.22_dirac_validation.json"
     json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     # 4-panel publication-grade figure
@@ -447,7 +470,7 @@ def main() -> None:
         color="#1f4e79",
         lw=1.7,
         ms=4,
-        label=r"$L_3\ (2p_{3/2}),\ +B_{\mathrm{xc}}$",
+        label=r"$L_3\ (2p_{3/2}),\ +m$",
     )
     ax.plot(
         energies_fe,
@@ -456,7 +479,7 @@ def main() -> None:
         color="#5b9bd5",
         lw=1.3,
         ms=3.5,
-        label=r"$L_3\ (2p_{3/2}),\ -B_{\mathrm{xc}}$",
+        label=r"$L_3\ (2p_{3/2}),\ -m$",
     )
     ax.plot(
         energies_fe,
@@ -465,19 +488,19 @@ def main() -> None:
         color="#c0392b",
         lw=1.7,
         ms=4,
-        label=r"$L_2\ (2p_{1/2}),\ +B_{\mathrm{xc}}$",
+        label=r"$L_2\ (2p_{1/2}),\ +m$",
     )
     ax.axhline(0.0, color="k", lw=0.7)
     ax.set_xlabel("Kinetic energy (eV)")
     ax.set_ylabel(r"XMCD ($\times 10^{-3}$ a.u.)")
-    ax.set_title(r"(c) bcc Fe(001) $L_{2,3}$ XMCD ($B_{\mathrm{xc}} = 1.5$ eV)")
+    ax.set_title(r"(c) bcc Fe(001) $L_{2,3}$ radial LSDA XMCD ($2.2\,\mu_B$)")
     ax.legend(frameon=False, fontsize=8.5)
     ax.grid(alpha=0.25, lw=0.6)
 
     # (d) Dirac solver scaling (memory & wall time)
     ax = axes[1, 1]
     ax.plot(sizes, times_mi, "o-", color="#2c3e50", lw=1.8, ms=5, label="Dirac MI (LU)")
-    ax.plot(sizes, times_gm, "s--", color="#1f77b4", lw=1.7, ms=5, label="Dirac GMRES(30)")
+    ax.plot(sizes, times_gm, "s--", color="#1f77b4", lw=1.7, ms=5, label="Dirac Block-GMRES(30)")
     ax.plot(sizes, times_se, "^:", color="#d95f02", lw=1.7, ms=5, label="Dirac SE ($n=12$)")
     ax.set_xlabel(r"Cluster size $N$ (Au atoms, $\ell_{\max} = 5$)")
     ax.set_ylabel("Wall time (s)")
@@ -487,7 +510,7 @@ def main() -> None:
     ax.grid(alpha=0.25, lw=0.6)
 
     fig.tight_layout(pad=1.5)
-    fig_path = report_dir / "v0.0.20_dirac_validation.png"
+    fig_path = report_dir / "v0.0.22_dirac_validation.png"
     fig.savefig(fig_path, dpi=220)
     plt.close(fig)
 

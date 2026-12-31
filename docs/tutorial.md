@@ -266,19 +266,29 @@ theta = np.linspace(-40.0, 40.0, 17)
 sp_res = run_ped_from_atoms(au_clu, cfg_sp, theta, np.zeros_like(theta), lmaxt_override=4)
 # sp_res.spin_up, sp_res.spin_down, sp_res.spin_polarization (shape (3, n_pts))
 
-# X-ray magnetic circular dichroism (XMCD) on ferromagnetic bcc Fe(001)
+# X-ray magnetic circular dichroism (XMCD) on ferromagnetic bcc Fe(001) using radial LSDA B_xc(r)
 fe_clu = hemispherical_cluster(bulk("Fe", "bcc", a=2.866, cubic=True), planes=2, radius=3.2)
-xmcd_cfg = XASConfig(
-    level="2p",
+xmcd_cfg_l3 = XASConfig(
+    level="2p3/2",
     muffin_tin=MuffinTinConfig(
         relativistic_mode="dirac",
-        b_xc_ev={"Fe": 1.5},
+        magnetic_moments_mu_b={"Fe": 2.2},  # or uniform b_xc_ev={"Fe": 1.5}
         mag_direction_deg=(0.0, 0.0),
     ),
     solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
 )
-xmcd_res = run_xmcd(fe_clu, xmcd_cfg, [50.0, 70.0], lmaxt_override=4)
-# xmcd_res.sigma_plus, xmcd_res.sigma_minus, xmcd_res.xmcd
+xmcd_cfg_l2 = XASConfig(
+    level="2p1/2",
+    muffin_tin=xmcd_cfg_l3.muffin_tin,
+    solver=xmcd_cfg_l3.solver,
+)
+xmcd_l3 = run_xmcd(fe_clu, xmcd_cfg_l3, [50.0, 70.0], lmaxt_override=4)
+xmcd_l2 = run_xmcd(fe_clu, xmcd_cfg_l2, [50.0, 70.0], lmaxt_override=4)
+
+# Extract orbital and effective spin moments via Thole-Carra-Chen L2,3 sum rules
+from msspec.xas import xmcd_sum_rules
+moments = xmcd_sum_rules(xmcd_l3, xmcd_l2, n_holes=3.39)
+# moments.m_orb_mu_b, moments.m_spin_eff_mu_b, moments.m_orb_over_m_spin
 ```
 
 ### Error Handling & Unsupported Options

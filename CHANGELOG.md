@@ -2,6 +2,24 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.22
+- Replaced single-vector Dirac `GMRES(m)` with true restarted **Block-`GMRES`** in `fortran/propagator/spec_propagator_dirac.f90`: cache-friendly column-major `apply_td_gd_batch`, dipole-active RHS column filtering (`lf1`, `istep_lf`), two-pass Kahan–Parlett block MGS via BLAS-3 `zgemm` with rank-revealing column deflation, and periodic LAPACK `zgels` least-squares solves.
+- Beats dense Dirac `MI` wall time on large clusters (`N = 34`: `0.695 s` vs `0.764 s`, `1.10×`; `N = 38`: `0.866 s` vs `1.017 s`, `1.17×`) with `4.0×` less propagator memory and `< 3.2e-11` relative error (`7.2e-16` on radial LSDA `Fe`).
+- Added `tests/test_dirac_scaling.py` and upgraded `evals/validate_dirac_experimental.py` to `v0.0.22_dirac_validation.{json,png}` (radial LSDA `Fe L2,3` XMCD + sum rules, `N = 9..38` Block-`GMRES` scaling).
+
+## v0.0.21
+- Added radial LSDA exchange-correlation magnetic field `B_xc(r)` (`compute_lsda_bxc_radial` in `fortran/potential/phagen_xc.f90`): spin-polarized Dirac–Slater exchange + Gunnarsson–Lundqvist (1976) correlation with smooth valence-localized spin density, `|zeta| <= 0.99` clamping, exact odd symmetry in site moment `m`, and zero field outside `R_MT`.
+- Wired `b_xc_mode` (`0 = uniform`, `1 = radial_lsda`) into `phagen_compute_dirac_magnetic`, exported `msspec_lsda_bxc_profile`, and bumped C ABI to **`v13`**.
+- Added `MuffinTinConfig.magnetic_moments_mu_b` (mutually exclusive with `b_xc_ev`), `compute_lsda_bxc_profile()`, `XMCDSumRuleResult`, and `xmcd_sum_rules()` (Thole–Carra–Chen `L2,3` sum rules) in `src/msspec/xas.py` (exported in `src/msspec/__init__.py`).
+- Added `tests/test_lsda_and_sum_rules.py` (verifying analytical Lorentzian recovery of Chen et al. 1995 `Fe`: `1.98 μ_B`, `0.085 μ_B`, `m_orb/m_spin = 0.043`) and extended Tier `E8` with radial LSDA `Fe` XMCD + sum-rule checks (`lsda_xmcd_flip_rel_err = 4.27e-16`).
+
+## v0.0.20
+- Upgraded `evals/validate_dirac_experimental.py` with symmetric subsurface `Au(001)` (`N = 38`, `C4v`) and `Pt(111)` (`N = 40`, `C3v`) clusters and published literature references (Heinzmann & Dil, *J. Phys.: Condens. Matter* **24**, 173001 (2012); Chen et al., *Phys. Rev. Lett.* **75**, 152 (1995)).
+- Verified forward-focusing peak alignment and Fano spin polarization:
+  - `Au(001)` `4f` (`E_k = 800 eV`, `lmax = 10`, `[100]` azimuth): peak at `46.0°` vs `[101]` at `45.0°`, Fano ratio `-0.6945`, helicity reversal `2.98e-15`.
+  - `Pt(111)` `4f` (`E_k = 600 eV`, `lmax = 9`, `[11-2]` azimuth): peak at `35.0°` vs `[110]` at `35.26°`, Fano ratio `-0.8326`, helicity reversal `3.86e-15`.
+- Added `tests/test_dirac_validation.py`.
+
 ## v0.0.19
 - Deep swarm audit remediation across Fortran kernels, C ABI, Python API, evaluation gates, docs, and CI:
   - **Fortran physics & numerical safety:** Fixed Dirac `atan2` branch handling, `pol_c` `kind=wp` precision, continuous grazing-angle and `z_surf` attenuation guards, `zgemv` `intent(inout)` annotations, `phagen_atom_core_wf` array indexing, spherical Bessel `sin(x)=0` / `cshf2` edge cases, empty-sphere (`Z=0`) and XC potential guards, and explicit `GMRES` non-convergence error reporting.

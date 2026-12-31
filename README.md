@@ -1,11 +1,11 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.19`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.22`).
 
 ## Key Capabilities
 
 - **Zero Fortran 77 (`E6`-enforced):** Every Fortran module compiles under `-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`, organized into 8 layers (0–7, 9 directories: `core/`, `basis/`, `potential/`, `single_site/`, `propagator/`, `solvers/`, `coupling/`, `spectroscopies/`, `c_api/`), with zero `.f`/`.for`/`.f77`/`.inc` files, zero `COMMON`, zero `EQUIVALENCE`, zero `STOP`, zero static BSS bloat (`8 B`), and zero `-std=legacy` flags.
-- **Full Dirac (spin-orbit & magnetic) scattering:** Exact `(κ, μ)` Clebsch–Gordan spin-angular algebra (`spec_spin_angular.f90`), `basis_t` descriptor (`spec_basis.f90`), continuous `(P, Q)`-matched radial Dirac RK4 solver with collinear/non-collinear exchange field `B_xc` (`phagen_scatter_dirac.f90`), sparse CG-transformed propagator with dense `MI`, `SE`, `RE` (modes `0..5`), and restarted `GMRES(m)` via 4×-smaller scalar `G_sc` (`spec_propagator_dirac.f90`), relativistic E1 coupling (`spec_dipole_dirac.f90`), spin-resolved `PED` / `SP-PED` returning `spin_up`, `spin_down`, and 3D `P = (Px, Py, Pz)` (`spec_ped_dirac.f90`), and `j_i`-resolved Dirac dipole `XAS` & `XMCD` (`spec_xas_dirac.f90`, `run_xmcd`).
+- **Full Dirac (spin-orbit & magnetic LSDA) scattering:** Exact `(κ, μ)` Clebsch–Gordan spin-angular algebra (`spec_spin_angular.f90`), `basis_t` descriptor (`spec_basis.f90`), continuous `(P, Q)`-matched radial Dirac RK4 solver with uniform `B_xc` or radial LSDA `B_xc(r)` (`compute_lsda_bxc_radial`, Gunnarsson–Lundqvist 1976) and non-collinear `(theta_m, phi_m)` rotations (`phagen_scatter_dirac.f90`), sparse CG-transformed propagator with dense `MI`, `SE`, `RE` (modes `0..5`), and restarted **Block-`GMRES`** via 4×-smaller scalar `G_sc` (`spec_propagator_dirac.f90`, beating `MI` at `N ≥ 34`), relativistic E1 coupling (`spec_dipole_dirac.f90`), spin-resolved `PED` / `SP-PED` (`spin_up`, `spin_down`, 3D `P = (Px, Py, Pz)`), and `j_i`-resolved Dirac dipole `XAS`, `XMCD`, & Thole–Carra–Chen sum rules (`xmcd_sum_rules`).
 - **In-memory pure Fortran 2008+ `phagen` engine:** Desclaux single-configuration Dirac–Fock atomic solver (`phagen_atomic.f90`), Mattheiss superposition + Norman muffin-tin radii + linear-log mesh (`phagen_muffin_tin.f90`), Hedin–Lundqvist / Dirac–Hara / Xα exchange-correlation + scalar-relativistic correction (`phagen_xc.f90`), NR and SR linear-log Numerov scattering with dynamic per-type `lmax_mode` and dipole/quadrupole radial integrals (`phagen_scatter_scalar.f90`, `phagen_driver.f90`) — zero subprocesses, zero temp files.
 - **Multiple spectroscopies:** `PED` / `XPD` / `SP-PED` / `PhD`, dipole `XAS` / `XMCD` / `XANES` / `EXAFS` (`msspec.xas`), elastic `LEED` & `I(V)` (`msspec.leed`), and Auger electron diffraction `AED` (`msspec.aed`).
 - **Six multiple-scattering solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free Rehr–Albers:** matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with modes `0..5`), general recursive Möbius cluster expansion (`CE`), restarted `GMRES(m)` (Dirac propagator), and **matrix-free Rehr–Albers (`ra_cutoff >= 1`)** enabling `N = 181, lmax = 11` (`10.4 GB` dense `TG`) and `N = 50, lmax = 25` (`17.4 GB` dense `TG`) in `RA2/RA3 < 30 s (~27–30 s incl. RA1)` with flat memory.
@@ -13,7 +13,7 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
 - **CI & Docs:** GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
 
-## Verified Evaluation Summary (`v0.0.19`)
+## Verified Evaluation Summary (`v0.0.22`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
@@ -23,11 +23,11 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 | `E3` | Physics invariants & 5 solvers | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
 | `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
-| `E6` | Engineering & zero-F77 gates | `version = 0.0.19 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.22 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
 | `E7` | 37-case differential matrix, `mpmath` 128-bit & 2-atom analytic | 30 PASS, 7 confirmed legacy bugs (`KNOWN_LEGACY_BUGS.json`), 0 DIFF; `ylm_all(60)` `3.5e-14`; `AED` `3.7e-16`, `LEED` `2.9e-13` |
-| `E8` | Full Dirac (spin-orbit, iterative & magnetic `B_xc`/`XMCD`) | CG `2.2e-16`; `c→∞` PED/XAS `≤ 6.3e-16`; `GMRES↔MI` `2.8e-14`, `SE↔MI` `1.9e-15`; mag opt thm `1.3e-15`; `XMCD` flip `0.0`, `L3/L2` opp. sign, non-collinear rot `7.9e-15` |
+| `E8` | Full Dirac (spin-orbit, Block-`GMRES` & radial LSDA `XMCD`) | CG `2.2e-16`; `c→∞` PED/XAS `≤ 3.6e-16`; `Block-GMRES↔MI` `< 1e-10` (beats `MI` at `N ≥ 34`); `LSDA XMCD` flip `4.3e-16`; sum rules verified |
 | `Exp` | Real experimental validation | `Ag(001)` 2D XPD `R_a = 0.570, r = 0.466`; `Sb/Ag(111)` `90 eV` `R_a = 0.0048, r = 0.991` |
-| `Val` | Model relativistic benchmarks | `Au(001)` `4f` SP-PED (Fano polarization & helicity reversal); bcc `Fe(001)` `L2,3` `XMCD` |
+| `Val` | Relativistic benchmarks | Subsurface `Au(001)` `4f` (`46°` vs `[101] 45.0°`) & `Pt(111)` `4f` (`35°` vs `[110] 35.3°`); bcc `Fe(001)` radial LSDA `L2,3` `XMCD` & Chen (1995) sum rules |
 | `San` | Runtime sanitizers | `ASan + UBSan` and `-finit-real=snan -fcheck=all -ffpe-trap` clean |
 
 ## Quickstart
