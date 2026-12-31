@@ -35,6 +35,18 @@ ORACLE_ROOT = Path(__file__).resolve().parents[2] / "rebuild_MI" / "old_lmax11"
 
 
 def _rss_mb() -> float:
+    """Return current resident set size (VmRSS on Linux, ru_maxrss fallback elsewhere)."""
+    status_path = Path("/proc/self/status")
+    if status_path.exists():
+        for line in status_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                parts = line.split()
+                if len(parts) >= 2:
+                    return float(parts[1]) / 1024.0
+    return float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
+
+
+def _peak_rss_mb() -> float:
     return float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
 
 
@@ -109,7 +121,7 @@ def run_e5() -> dict[str, object]:
     for _ in range(100):
         _ = run_ped(clu, atypes, tmat, rad, cfg, th, ph, z_surf=1.8)
     rss_after = _rss_mb()
-    rss_growth_mb = max(0.0, rss_after - rss_before)
+    rss_growth_mb = rss_after - rss_before
     leak_ok = rss_growth_mb < 20.0
 
     return {
@@ -117,7 +129,9 @@ def run_e5() -> dict[str, object]:
         "name": "perf_and_memory",
         "passed": bss_ok and leak_ok,
         "static_bss_bytes": bss_bytes,
-        "peak_rss_mb": float(rss_after),
+        "peak_rss_mb": _peak_rss_mb(),
+        "vm_rss_before_mb": float(rss_before),
+        "vm_rss_after_mb": float(rss_after),
         "rss_growth_100x_mb": float(rss_growth_mb),
         "leak_ok": leak_ok,
         "benchmarks": benches,

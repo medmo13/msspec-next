@@ -3,7 +3,7 @@ module phagen_xc
   ! cubic, ffq, f1, f2, f3, gauss) and scalar-relativistic potential (vrel).
   ! Zero COMMON, zero EQUIVALENCE, zero STOP, zero file I/O, 100% re-entrant.
   use spec_kinds, only: wp, i32
-  use spec_error, only: MSSPEC_OK
+  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_NUMERIC
   use phagen_atomic, only: phagen_nearest
   use phagen_muffin_tin, only: muffin_tin_t, HS_RD
   implicit none
@@ -214,17 +214,18 @@ contains
       end if
 
       if (xk > xkl) then
-        xm2 = -2.0_wp * OT + sqrt(4.0_wp / 9.0_wp - 4.0_wp * wp2 + (xk2 - 1.0_wp)**2)
+        xm2 = -2.0_wp * OT + sqrt(max(0.0_wp, 4.0_wp / 9.0_wp - 4.0_wp * wp2 + (xk2 - 1.0_wp)**2))
         c1 = 27.0_wp * xk2 * wp2 / (2.0_wp * (xk2 - OT)**3)
         phi = acos(max(-1.0_wp, min(1.0_wp, 1.0_wp - c1)))
         phit = OT * phi
         xk1 = (1.0_wp - cos(phit) + sqr3 * sin(phit)) * (xk2 - OT) / (3.0_wp * xk)
         xk12 = xk1 * xk1
-        an = xm2 * (xk12 * (1.0_wp - 3.0_wp * wp2) + 6.0_wp * wp_val * (wp_val + xk * xk1))
         ! Match phagen_core.f formula with wp (not wp2) in numerator term 1-3*wp:
         an = xm2 * (xk12 * (1.0_wp - 3.0_wp * wp_val) + 6.0_wp * wp_val * (wp_val + xk * xk1))
         ad = xk12 * (xm2 + 3.0_wp * wp_val * (xk2 - 1.0_wp + 2.0_wp * wp_val))
-        vim = ef * (3.0_wp * PI / 8.0_wp * wp_val**3 / xk * log(an / ad)) + gamma
+        if (abs(ad) > tiny(1.0_wp) .and. an / ad > 0.0_wp) then
+          vim = ef * (3.0_wp * PI / 8.0_wp * wp_val**3 / xk * log(an / ad)) + gamma
+        end if
       end if
     end if
     v_out = cmplx(vre, vim, kind=wp)
@@ -260,12 +261,20 @@ contains
       end do
     else
       eken = e_ry - mt%eftr
+      if (mt%rhoint <= 0.0_wp) then
+        ierr = MSSPEC_ERR_NUMERIC
+        return
+      end if
       rsint = (3.0_wp / (4.0_wp * PI * mt%rhoint))**OT
       vcon_out = eval_hl_point(rsint, mt%vcoulint, eken, gamma_ry, nedhlp, imvhl)
       do n = 1_i32, mt%n_types
         do k = 1_i32, mt%kmax(n)
-          rsp = ((3.0_wp * mt%r_hs(k, n)**2) / mt%rho_tot(k, n))**OT
-          v_hs(k, n) = eval_hl_point(rsp, mt%v_coul(k, n), eken, gamma_ry, nedhlp, imvhl)
+          if (mt%rho_tot(k, n) <= 0.0_wp .or. mt%r_hs(k, n) <= 0.0_wp) then
+            v_hs(k, n) = cmplx(mt%v_coul(k, n), gamma_ry, kind=wp)
+          else
+            rsp = ((3.0_wp * mt%r_hs(k, n)**2) / mt%rho_tot(k, n))**OT
+            v_hs(k, n) = eval_hl_point(rsp, mt%v_coul(k, n), eken, gamma_ry, nedhlp, imvhl)
+          end if
         end do
       end do
     end if

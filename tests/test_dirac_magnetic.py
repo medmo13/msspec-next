@@ -103,7 +103,22 @@ def test_magnetic_dirac_zero_field_matches_nonmagnetic() -> None:
         clu, cfg_b0, lmaxt_override=3
     )
     assert d_b0.t_mat_mag is not None
-    # Verify t_mat_mag diagonal equals tl_kappa
+    # Verify t_mat_mag is strictly diagonal and matches tl_kappa for every (kappa, mu) channel
+    for ityp in range(d_b0.n_types):
+        expected_diag = np.zeros(2 * (d_b0.lmax_global + 1) ** 2, dtype=np.complex128)
+        idx = 0
+        for ell in range(d_b0.lmax_global + 1):
+            if ell == 0:
+                expected_diag[idx : idx + 2] = d_b0.tl_kappa[0, ityp]
+                idx += 2
+            else:
+                expected_diag[idx : idx + 2 * ell] = d_b0.tl_kappa[2 * ell - 1, ityp]
+                idx += 2 * ell
+                expected_diag[idx : idx + 2 * (ell + 1)] = d_b0.tl_kappa[2 * ell, ityp]
+                idx += 2 * (ell + 1)
+        np.testing.assert_allclose(
+            d_b0.t_mat_mag[:, :, ityp], np.diag(expected_diag), atol=1e-12, rtol=1e-12
+        )
     th = np.array([0.0, 25.0, 45.0])
     ph = np.zeros(3)
     r_nm = run_ped_dirac(clu_nm, grp_nm, d_nm, cfg_nm, th, ph)

@@ -713,7 +713,7 @@ contains
                                     p_buf, q_buf, ramf_tmp, tl_tmp, ierr)
       if (ierr /= MSSPEC_OK) return
       tl_out(ik) = tl_tmp
-      delta_out(ik) = atan2(real(tl_tmp, wp), max(tiny(1.0_wp), 1.0_wp - aimag(tl_tmp)))
+      delta_out(ik) = 0.5_wp * atan2(2.0_wp * real(tl_tmp, wp), 1.0_wp + 2.0_wp * aimag(tl_tmp))
     end do
     ierr = MSSPEC_OK
   end subroutine solve_dirac_phase_shifts_uniform

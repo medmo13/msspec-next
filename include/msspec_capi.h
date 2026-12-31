@@ -419,6 +419,7 @@ int32_t msspec_xas_dirac_point(
     double *sigma0_out
 );
 
+/* Uses +phi_m_rad directly (no azimuthal negation or caller conjugation). */
 int32_t msspec_dirac_magnetic_tmatrix(
     int32_t nr,
     const double *r_mesh,
@@ -433,6 +434,9 @@ int32_t msspec_dirac_magnetic_tmatrix(
     double _Complex *t_mat_out
 );
 
+/* Note: rotates with -phi_m_rad internally; callers expecting +phi_m_rad
+ * in the MsSpec convention must take the complex conjugate of t_mat_mag_out.
+ */
 int32_t msspec_phagen_compute_dirac_magnetic(
     int32_t n_atoms,
     int32_t n_types,

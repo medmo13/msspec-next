@@ -20,10 +20,12 @@ from msspec.config import (
     PEDConfig,
     SolverConfig,
     TMatrixConfig,
+    resolve_ipotc,
 )
-from msspec.ped import _ALGO_CODE, _MFP_CODE
+from msspec.ped import _ALGO_CODE, _mfp_code
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import TMatrixData
+from msspec.results import _h5_float_attr
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +53,21 @@ class LEEDResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not np.all(np.isfinite(self.intensity)) or not np.all(np.isfinite(self.amplitude)):
+        if (
+            self.theta_out_deg.ndim != 1
+            or self.phi_out_deg.shape != self.theta_out_deg.shape
+            or self.amplitude.shape != self.theta_out_deg.shape
+            or self.intensity.shape != self.theta_out_deg.shape
+        ):
+            raise ValueError(
+                "theta_out_deg, phi_out_deg, amplitude, and intensity must be 1D matching arrays"
+            )
+        if (
+            not np.all(np.isfinite(self.theta_out_deg))
+            or not np.all(np.isfinite(self.phi_out_deg))
+            or not np.all(np.isfinite(self.intensity))
+            or not np.all(np.isfinite(self.amplitude))
+        ):
             raise ValueError("Non-finite values detected in LEEDResult")
 
     def to_hdf5(self, path: Path | str) -> Path:
@@ -75,7 +91,7 @@ class LEEDResult:
             return cls(
                 theta_out_deg=np.asarray(h5["theta_out_deg"], dtype=np.float64),
                 phi_out_deg=np.asarray(h5["phi_out_deg"], dtype=np.float64),
-                energy_ev=float(h5.attrs["energy_ev"]),  # type: ignore[arg-type]
+                energy_ev=_h5_float_attr(h5.attrs, "energy_ev"),
                 amplitude=np.asarray(h5["amplitude"], dtype=np.complex128),
                 intensity=np.asarray(h5["intensity"], dtype=np.float64),
                 algorithm=str(h5.attrs["algorithm"]),
@@ -109,7 +125,7 @@ def run_leed(
     theta_out_deg: ArrayLike,
     phi_out_deg: ArrayLike,
     *,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
 ) -> LEEDResult:
     """Compute elastic LEED scattering amplitude and intensity from precomputed T-matrix."""
@@ -117,6 +133,7 @@ def run_leed(
         raise ValueError(
             f"LEED currently supports MI, SM, or SE; got {config.solver.algorithm.value!r}"
         )
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
 
     th = np.ascontiguousarray(theta_out_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_out_deg, dtype=np.float64)
@@ -134,7 +151,7 @@ def run_leed(
     amp_im = np.empty(th.size, dtype=np.float64)
     intensity = np.empty(th.size, dtype=np.float64)
 
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
     iatts = 1 if config.surface_attenuation else 0
@@ -151,7 +168,7 @@ def run_leed(
             capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
             float(tmatrix.k_wave.real),
             float(tmatrix.k_wave.imag),
-            int(ipotc),
+            int(ipotc_use),
             capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
             float(config.theta_in_deg),
             float(config.phi_in_deg),
@@ -197,6 +214,7 @@ def scan_leed_iv(
     phi_out_deg: float = 0.0,
     *,
     level: str = "2p",
+    ipotc: int | None = None,
     lmaxt_override: int | None = None,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Compute a LEED I(V) curve at fixed outgoing direction using pure F2008+ ``phagen``."""
@@ -224,6 +242,7 @@ def scan_leed_iv(
             float(e_ev),
             th,
             ph,
+            ipotc=ipotc,
         )
         intens[idx] = float(res.intensity[0])
     return en, intens

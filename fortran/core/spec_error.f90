@@ -7,6 +7,7 @@ module spec_error
   integer(i32), parameter, public :: MSSPEC_ERR_INVALID_ARG = 1_i32
   integer(i32), parameter, public :: MSSPEC_ERR_ALLOC = 2_i32
   integer(i32), parameter, public :: MSSPEC_ERR_NUMERIC = 3_i32
+  integer(i32), parameter, public :: MSSPEC_ERR_NOT_CONVERGED = 4_i32
 
   type, public :: error_t
     integer(i32) :: code = MSSPEC_OK

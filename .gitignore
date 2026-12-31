@@ -8,6 +8,8 @@ __pycache__/
 
 # Build & install artifacts
 build/
+build_debug/
+build_asan/
 dist/
 *.so
 *.so.*

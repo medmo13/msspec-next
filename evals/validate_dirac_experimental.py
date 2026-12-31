@@ -28,12 +28,13 @@ from msspec.phagen import compute_dirac_potential_and_tmatrix
 from msspec.xas import XASConfig, run_xmcd
 
 
-def _make_fcc_au_hemisphere(n_atoms: int, a_fcc: float = 4.08) -> Cluster:
-    """Build a compact fcc Au(001) hemisphere cluster with emitter at origin."""
-    pts: list[list[float]] = []
-    for ix in range(-2, 3):
-        for iy in range(-2, 3):
-            for iz in range(-2, 1):
+def _make_fcc_au_hemisphere(n_shells: int, a_fcc: float = 4.08) -> Cluster:
+    """Build a C4v-symmetric fcc Au(001) hemisphere from complete radial shells."""
+    shell_map: dict[float, list[list[float]]] = {}
+    lim = max(2, n_shells)
+    for ix in range(-lim, lim + 1):
+        for iy in range(-lim, lim + 1):
+            for iz in range(-lim, 1):
                 base = [ix * a_fcc, iy * a_fcc, iz * a_fcc]
                 for fx, fy, fz in (
                     (0.0, 0.0, 0.0),
@@ -42,10 +43,14 @@ def _make_fcc_au_hemisphere(n_atoms: int, a_fcc: float = 4.08) -> Cluster:
                     (0.0, 0.5, 0.5),
                 ):
                     p = [base[0] + fx * a_fcc, base[1] + fy * a_fcc, base[2] + fz * a_fcc]
-                    if p[2] <= 0.1 and float(np.linalg.norm(p)) <= 7.0:
-                        pts.append(p)
-    pts.sort(key=lambda p: (round(float(np.linalg.norm(p)), 6), -p[2], p[0], p[1]))
-    chosen = pts[:n_atoms]
+                    if p[2] <= 1e-6:
+                        r_key = round(float(np.linalg.norm(p)), 6)
+                        shell_map.setdefault(r_key, []).append(p)
+    radii = sorted(shell_map.keys())
+    chosen: list[list[float]] = []
+    for r_key in radii[:n_shells]:
+        shell_pts = sorted(shell_map[r_key], key=lambda p: (-p[2], p[0], p[1]))
+        chosen.extend(shell_pts)
     return Cluster(atoms=Atoms(symbols=["Au"] * len(chosen), positions=chosen), absorber=0)
 
 
@@ -70,8 +75,9 @@ def main() -> None:
     report_dir = Path(__file__).resolve().parent / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Au(001) 4f7/2 and 4f5/2 SP-PED (N = 25, E_kin = 400 eV, lmax = 5)
-    clu_au = _make_fcc_au_hemisphere(25)
+    # 1. Au(001) 4f7/2 and 4f5/2 SP-PED (4 complete C4v shells -> N = 26, E_kin = 400 eV, lmax = 5)
+    clu_au = _make_fcc_au_hemisphere(4)
+    n_au_sp = len(clu_au)
     thetas = np.linspace(0.0, 70.0, 36)
     phis = np.zeros_like(thetas)
     base_mt = MuffinTinConfig(relativistic_mode="dirac")
@@ -132,6 +138,7 @@ def main() -> None:
     pz_52_l = res_52_l.spin_polarization[2]
     fano_ratio_0 = float(pz_72_l[0] / pz_52_l[0]) if abs(pz_52_l[0]) > 1e-12 else 0.0
     helicity_err = float(np.max(np.abs(pz_72_l + pz_72_r)))
+    assert helicity_err < 1e-12, f"Helicity reversal symmetry violated: {helicity_err:.3e}"
 
     # 2. Ferromagnetic bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) XMCD (B_xc = 1.5 eV)
     clu_fe = _make_bcc_fe_cluster()
@@ -170,9 +177,11 @@ def main() -> None:
     xmcd_flip_err = float(
         np.max(np.abs(xmcd_l3_p.xmcd + xmcd_l3_m.xmcd)) / np.max(np.abs(xmcd_l3_p.xas_avg))
     )
+    assert xmcd_flip_err < 1e-12, f"XMCD flip antisymmetry violated: {xmcd_flip_err:.3e}"
 
-    # 3. Dirac MI vs GMRES vs SE scaling on Au(001) (N = 5, 13, 25, lmax = 5)
-    sizes = [5, 13, 25]
+    # 3. Dirac MI vs GMRES vs SE scaling on complete Au(001) shells (N = 9, 14, 26, lmax = 5)
+    shell_counts = [2, 3, 4]
+    sizes: list[int] = []
     times_mi: list[float] = []
     times_gm: list[float] = []
     times_se: list[float] = []
@@ -181,8 +190,10 @@ def main() -> None:
     th_s = np.array([0.0, 20.0, 45.0])
     ph_s = np.zeros(3)
 
-    for n_at in sizes:
-        c_s = _make_fcc_au_hemisphere(n_at)
+    for n_sh in shell_counts:
+        c_s = _make_fcc_au_hemisphere(n_sh)
+        n_at = len(c_s)
+        sizes.append(n_at)
         c_sd, g_sd, dm_s = compute_dirac_potential_and_tmatrix(c_s, cfg_72_l, lmaxt_override=5)
         n_d = n_at * 2 * (5 + 1) ** 2
         n_sc = n_at * (5 + 1) ** 2
@@ -213,7 +224,7 @@ def main() -> None:
 
     summary = {
         "au_4f_sp_ped": {
-            "n_atoms": 25,
+            "n_atoms": n_au_sp,
             "lmax": 5,
             "kinetic_energy_ev": 400.0,
             "pz_4f72_theta0": float(pz_72_l[0]),
@@ -244,7 +255,7 @@ def main() -> None:
             "matrix_mb_gsc": mem_it_mb,
         },
     }
-    json_path = report_dir / "v0.0.18_dirac_validation.json"
+    json_path = report_dir / "v0.0.19_dirac_validation.json"
     json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     # 4-panel publication-grade figure (clean labels, zero workflow jargon)
@@ -324,7 +335,7 @@ def main() -> None:
     ax.grid(alpha=0.25, lw=0.6)
 
     fig.tight_layout(pad=1.5)
-    fig_path = report_dir / "v0.0.18_dirac_validation.png"
+    fig_path = report_dir / "v0.0.19_dirac_validation.png"
     fig.savefig(fig_path, dpi=220)
     plt.close(fig)
 

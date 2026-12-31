@@ -334,7 +334,7 @@ def add_empty_spheres(
     Useful for open lattices (e.g. ``SiC``, ``GaAs``, ``MoS2``, oxides) to improve
     muffin-tin space filling without overlapping real atoms.
     """
-    from scipy.spatial import Delaunay
+    from scipy.spatial import Delaunay, QhullError
 
     if min_radius_ang <= 0.0:
         raise ValueError("min_radius_ang must be > 0")
@@ -353,7 +353,7 @@ def add_empty_spheres(
 
     try:
         tri = Delaunay(pos)
-    except Exception:
+    except QhullError:
         return cluster.copy()
 
     candidates: list[tuple[float, NDArray[np.float64]]] = []

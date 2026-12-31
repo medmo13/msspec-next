@@ -62,10 +62,12 @@ reloaded = PEDResult.from_hdf5("mgo_2p_scan.h5")
 anisotropy = reloaded.modulation
 ```
 
-## 2. Comparing Multiple-Scattering Solvers (`MI`, `SM`, `SE`, `RE`, `CE`)
+## 2. Comparing Multiple-Scattering Solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`)
 
-When you already have a `PhagenBundle` (or loaded `tmatrix.tl` / `tmatrix.rad` / `cluster.clu`),
-call `run_ped` directly with any of the five solvers:
+`msspec-next` implements six multiple-scattering solvers (`MI`, `SM`, `SE`, `RE`, `CE`, and `GMRES`).
+The five scalar solvers (`MI`, `SM`, `SE`, `RE`, `CE`) run directly via `run_ped` when you already have
+a `PhagenBundle` (or loaded `tmatrix.tl` / `tmatrix.rad` / `cluster.clu`); restarted `GMRES(m)` is
+available on the full relativistic Dirac propagator (see §10):
 
 ```python
 from msspec.config import MSAlgorithm, PEDConfig, SolverConfig
@@ -228,4 +230,64 @@ energies, iv_intensity = scan_leed_iv(clu, LEEDConfig(), [150.0, 200.0], theta_o
 aed_res = scan_aed_theta(clu, AEDConfig(kinetic_energy_ev=300.0, l_emit=0), np.linspace(0.0, 60.0, 13), lmaxt_override=6)
 ```
 
-See `examples/quickstart.ipynb` for an executable notebook running all of the above end-to-end.
+## 10. Full Relativistic Dirac (`SP-PED`, `GMRES`, `XMCD`)
+
+Set `MuffinTinConfig(relativistic_mode="dirac")` to solve the coupled radial Dirac equations with
+spin-orbit coupling and optional local exchange field `b_xc_ev` along `mag_direction_deg = (theta_m, phi_m)`.
+Both `run_ped_from_atoms` and `run_xas` dispatch automatically to the Dirac drivers, and `MSAlgorithm.GMRES`
+solves the relativistic scattering equation iteratively over the 4×-smaller scalar propagator `G_sc`:
+
+```python
+import numpy as np
+from ase.build import bulk
+
+from msspec.cluster import hemispherical_cluster
+from msspec.config import (
+    MSAlgorithm,
+    MuffinTinConfig,
+    PEDConfig,
+    Polarization,
+    SolverConfig,
+    SourceConfig,
+)
+from msspec.ped import run_ped_from_atoms
+from msspec.xas import XASConfig, run_xmcd
+
+# Spin-polarized photoelectron diffraction (SP-PED) on Au(001) using Dirac-GMRES
+au_clu = hemispherical_cluster(bulk("Au", "fcc", a=4.078, cubic=True), planes=2, radius=3.5)
+cfg_sp = PEDConfig(
+    level="4f",
+    kinetic_energy_ev=120.0,
+    muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+    source=SourceConfig(photon_energy_ev=210.0, polarization=Polarization.CIRCULAR_LEFT),
+    solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+)
+theta = np.linspace(-40.0, 40.0, 17)
+sp_res = run_ped_from_atoms(au_clu, cfg_sp, theta, np.zeros_like(theta), lmaxt_override=4)
+# sp_res.spin_up, sp_res.spin_down, sp_res.spin_polarization (shape (3, n_pts))
+
+# X-ray magnetic circular dichroism (XMCD) on ferromagnetic bcc Fe(001)
+fe_clu = hemispherical_cluster(bulk("Fe", "bcc", a=2.866, cubic=True), planes=2, radius=3.2)
+xmcd_cfg = XASConfig(
+    level="2p",
+    muffin_tin=MuffinTinConfig(
+        relativistic_mode="dirac",
+        b_xc_ev={"Fe": 1.5},
+        mag_direction_deg=(0.0, 0.0),
+    ),
+    solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+)
+xmcd_res = run_xmcd(fe_clu, xmcd_cfg, [50.0, 70.0], lmaxt_override=4)
+# xmcd_res.sigma_plus, xmcd_res.sigma_minus, xmcd_res.xmcd
+```
+
+### Error Handling & Unsupported Options
+
+- **`MSAlgorithm.GMRES` is Dirac-only:** Passing `MSAlgorithm.GMRES` to non-relativistic/scalar
+  drivers (`run_ped`, `run_xas`, `scan_aed_theta`) raises an explicit error; use `MI`, `SM`, `SE`,
+  `RE`, or `CE` in scalar mode. If Dirac `GMRES(m)` fails to reach `gmres_tol`, it returns an explicit
+  non-convergence error.
+- **Unimplemented enum options:** `MeanFreePathModel.MONO` and `EIGConfig(method="arnoldi")` are
+  reserved placeholders that raise `NotImplementedError` rather than silently substituting another model.
+
+See `examples/quickstart.ipynb` for a complete walkthrough covering all of the above.

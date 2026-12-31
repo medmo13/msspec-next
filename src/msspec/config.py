@@ -35,6 +35,23 @@ class ExchangeCorrelation(StrEnum):
     VON_BARTH_HEDIN = "von_barth_hedin"
 
 
+_REAL_XC_SET = frozenset(
+    {
+        ExchangeCorrelation.XALPHA,
+        ExchangeCorrelation.DIRAC_HARA,
+        ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
+        ExchangeCorrelation.VON_BARTH_HEDIN,
+    }
+)
+
+
+def resolve_ipotc(ipotc: int | None, xc: ExchangeCorrelation) -> int:
+    """Resolve ``ipotc`` flag: ``0`` enables bulk ``Im(k)`` damping for real XC potentials."""
+    if ipotc is not None:
+        return int(ipotc)
+    return 0 if xc in _REAL_XC_SET else 1
+
+
 class Polarization(StrEnum):
     """Incident photon polarization state."""
 

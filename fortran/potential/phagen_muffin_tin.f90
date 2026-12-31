@@ -368,6 +368,19 @@ contains
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
+    do i = 1_i32, nat
+      if (z_atoms(i) < 0_i32 .or. z_atoms(i) > 100_i32 .or. &
+          groupn_1based(i) < 1_i32 .or. groupn_1based(i) > n_types) then
+        ierr = MSSPEC_ERR_INVALID_ARG
+        return
+      end if
+    end do
+    do i = 1_i32, n_types
+      if (rep_idx_1based(i) < 1_i32 .or. rep_idx_1based(i) > nat) then
+        ierr = MSSPEC_ERR_INVALID_ARG
+        return
+      end if
+    end do
     ovlf = ovlpfac
     chperc = 0.005_wp
     ndat_tot = n_types + 1_i32 ! index 1 = outer sphere, 2..n_types+1 = prototypical atoms
@@ -659,16 +672,24 @@ contains
     rs_all = 0.0_wp
     do m = 2_i32, ndat_tot
       nzat = z_atoms(rep_idx_1based(m - 1_i32))
+      if (ngbr_arr(m) <= 0_i32) then
+        ierr = MSSPEC_ERR_NUMERIC
+        return
+      end if
       if (nzat /= 0_i32) then
-        mn = 1_i32
+        mn = natan(1, m)
         ng = 1_i32
         do i = 1_i32, ngbr_arr(m)
-          mn = natan(i, m)
-          if (mn > 1_i32 .and. z_atoms(rep_idx_1based(mn - 1_i32)) /= 0_i32) then
+          if (natan(i, m) > 1_i32 .and. z_atoms(rep_idx_1based(natan(i, m) - 1_i32)) /= 0_i32) then
+            mn = natan(i, m)
             ng = i
             exit
           end if
         end do
+        if (rsc(m) <= 0.0_wp .or. (1.0_wp + rsc(mn) / rsc(m)) <= 0.0_wp) then
+          ierr = MSSPEC_ERR_NUMERIC
+          return
+        end if
         rs_all(m) = an_dist(ng, m) * (1.0_wp + ovlf) / (1.0_wp + rsc(mn) / rsc(m))
       else
         mn = natan(1, m)
@@ -679,6 +700,8 @@ contains
         end if
       end if
     end do
+    ! Keep legacy phagen_scf.f (molpot) outer-sphere definition for exact
+    ! multi-species / inequivalent-site E2 parity (MgO, Cu3Au-L12, Bi, Co, Mo).
     rs_all(1) = an_max + rs_all(ndat_tot)
 
     ! 3) Pack onto reduced MT arrays + compute interstitial potential/density (inpot)
@@ -782,8 +805,16 @@ contains
       rocon_sum = rocon_sum - chg_all(m)
     end do
     volume = (4.0_wp / 3.0_wp) * PI * volume
+    if (volume <= 0.0_wp) then
+      ierr = MSSPEC_ERR_NUMERIC
+      return
+    end if
     mt%vcoulint = vcon_sum / volume
     mt%rhoint = rocon_sum / volume
+    if (mt%rhoint <= 0.0_wp) then
+      ierr = MSSPEC_ERR_NUMERIC
+      return
+    end if
     mt%vcons_real = mt%vcoulint - 6.0_wp * exafco * (3.0_wp * mt%rhoint / (8.0_wp * PI))**THIRD
     if (irho == 0_i32) then
       mt%eftr = 0.5_wp * mt%vcons_real
@@ -804,6 +835,10 @@ contains
         x0_ll = 9.0_wp + log(z_at)
       end if
       rk_mx = mt%r_hs(mt%kmax(n), n)
+      if (mt%rs_type(n) <= 0.0_wp .or. rk_mx <= 0.0_wp) then
+        ierr = MSSPEC_ERR_NUMERIC
+        return
+      end if
       dpas = min(0.1_wp / rk_mx, 0.02_wp)
       xmax_ll = mt%ll_alpha * mt%rs_type(n) + mt%ll_beta * log(mt%rs_type(n))
       n_kmx = nint((xmax_ll + x0_ll + dpas) / dpas, i32)

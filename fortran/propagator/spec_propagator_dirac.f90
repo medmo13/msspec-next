@@ -10,7 +10,8 @@ module spec_propagator_dirac
   ! the dense (n_tot_d, n_tot_d) Dirac matrix (4x memory savings vs dense MI).
   use spec_kinds, only: wp, i32
   use spec_constants, only: C_ZERO, C_ONE
-  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, MSSPEC_ERR_NUMERIC
+  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, &
+                        MSSPEC_ERR_NUMERIC, MSSPEC_ERR_NOT_CONVERGED
   use spec_types, only: cluster_t, tmatrix_t, ped_request_t
   use spec_spin_angular, only: n_dirac_channels, n_dirac_kappa, index_to_kappa, &
                                kappa_to_l, kappa_to_two_j, dirac_channel_index, &
@@ -481,7 +482,7 @@ contains
     integer(i32), allocatable :: sc_offsets(:)
     integer(i32) :: nat, n_tot_d, abs_typ, nch_f, m_eff, max_cycles, alloc_stat
     integer(i32) :: col, cyc, j, i, k_end, total_iters
-    real(wp) :: b_norm, beta, h_norm, rho, target_tol
+    real(wp) :: b_norm, beta, h_norm, rho, target_tol, res_norm
     complex(wp) :: tmp, dh
 
     ierr = MSSPEC_OK
@@ -525,11 +526,13 @@ contains
       target_tol = tol * b_norm
       x_col(:, 1) = rhs(:, col)
       total_iters = 0_i32
+      res_norm = b_norm
 
       do cyc = 1_i32, max_cycles
         call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_col, ax_col)
         w_col(:, 1) = rhs(:, col) - (x_col(:, 1) - ax_col(:, 1))
         beta = sqrt(real(dot_product(w_col(:, 1), w_col(:, 1)), wp))
+        res_norm = beta
         if (beta <= target_tol) exit
 
         v_basis(:, 1) = w_col(:, 1) / beta
@@ -606,10 +609,14 @@ contains
           x_col(:, 1) = x_col(:, 1) + y_vec(i) * v_basis(:, i)
         end do
 
-        if (abs(g_vec(k_end + 1_i32)) <= target_tol .or. total_iters >= max_iter) exit
+        res_norm = abs(g_vec(k_end + 1_i32))
+        if (res_norm <= target_tol .or. total_iters >= max_iter) exit
       end do
 
       tau_dirac(:, col) = x_col(:, 1)
+      if (total_iters >= max_iter .and. res_norm > target_tol) then
+        ierr = MSSPEC_ERR_NOT_CONVERGED
+      end if
     end do
   end subroutine solve_tau_dirac_gmres
 

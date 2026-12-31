@@ -101,7 +101,7 @@ def test_ped_hdf5_roundtrip_and_plot(tmp_path: Path) -> None:
     assert fig_2d is not None
 
 
-def test_ped_vint_and_dw_and_unimplemented_algo() -> None:
+def test_ped_vint_dw_and_re() -> None:
     clu, atypes, tmat, rad, cfg = _tiny_system()
     th = np.array([30.0, 50.0])
     ph = np.zeros_like(th)

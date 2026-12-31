@@ -11,13 +11,15 @@ from msspec._capi import get_capi
 from msspec.cluster import Cluster
 from msspec.config import (
     DetectorConfig,
+    MSAlgorithm,
     MuffinTinConfig,
     ParityMode,
     PEDConfig,
     SolverConfig,
     TMatrixConfig,
+    resolve_ipotc,
 )
-from msspec.ped import _ALGO_CODE, _MFP_CODE
+from msspec.ped import _ALGO_CODE, _mfp_code
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import TMatrixData
 from msspec.results import PEDResult
@@ -51,14 +53,17 @@ def run_aed(
     theta_deg: ArrayLike,
     phi_deg: ArrayLike,
     *,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
     idwsph: int = 0,
     iatts: int = 1,
 ) -> PEDResult:
     """Run an AED scan from a precomputed T-matrix."""
+    if config.solver.algorithm == MSAlgorithm.GMRES:
+        raise ValueError("MSAlgorithm.GMRES is not supported for scalar AED")
     if config.solver.algorithm not in _ALGO_CODE:
         raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
 
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
@@ -80,7 +85,7 @@ def run_aed(
     direct = np.empty(th.size, dtype=np.float64)
     cross = np.empty(th.size, dtype=np.float64)
 
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
@@ -98,7 +103,7 @@ def run_aed(
             capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
             float(tmatrix.k_wave.real),
             float(tmatrix.k_wave.imag),
-            int(ipotc),
+            int(ipotc_use),
             capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
             int(config.l_emit),
             float(config.amp_emit.real),
@@ -148,7 +153,7 @@ def run_aed_from_atoms(
     theta_deg: ArrayLike,
     phi_deg: ArrayLike,
     *,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     lmaxt_override: int | None = None,
@@ -182,12 +187,13 @@ def scan_aed_theta(
     theta_deg: ArrayLike,
     phi_deg: float = 0.0,
     *,
+    ipotc: int | None = None,
     lmaxt_override: int | None = None,
 ) -> PEDResult:
     """Run a 1D polar AED scan at fixed azimuth ``phi_deg``."""
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.full_like(th, float(phi_deg))
-    return run_aed_from_atoms(cluster, config, th, ph, lmaxt_override=lmaxt_override)
+    return run_aed_from_atoms(cluster, config, th, ph, ipotc=ipotc, lmaxt_override=lmaxt_override)
 
 
 def scan_aed_stereogram(
@@ -197,6 +203,7 @@ def scan_aed_stereogram(
     dtheta_deg: float = 4.0,
     *,
     equal_solid_angle: bool = True,
+    ipotc: int | None = None,
     lmaxt_override: int | None = None,
 ) -> PEDResult:
     """Run a 2D hemisphere AED stereographic scan."""
@@ -222,5 +229,6 @@ def scan_aed_stereogram(
         config,
         np.asarray(th_list, dtype=np.float64),
         np.asarray(ph_list, dtype=np.float64),
+        ipotc=ipotc,
         lmaxt_override=lmaxt_override,
     )

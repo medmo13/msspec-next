@@ -1,6 +1,6 @@
 # API Reference
 
-## PED, XAS, LEED, AED & EIG Solvers
+## PED / SP-PED (Dirac), XAS / XMCD, LEED, AED & EIG Solvers
 ::: msspec.ped
 
 ::: msspec.xas
@@ -34,5 +34,5 @@
 ## R-Factors & Curve Metrics
 ::: msspec.rfactor
 
-## Phagen Subprocess Bridge
+## T-Matrix, Radial & Subprocess Data Types
 ::: msspec.phagen_bridge

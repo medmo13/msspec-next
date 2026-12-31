@@ -34,7 +34,8 @@ module spec_leed
       character(len=1), intent(in) :: trans
       integer(i32), intent(in) :: m, n, lda, incx, incy
       complex(wp), intent(in) :: alpha, beta
-      complex(wp), intent(in) :: a(lda, *), x(*), y(*)
+      complex(wp), intent(in) :: a(lda, *), x(*)
+      complex(wp), intent(inout) :: y(*)
     end subroutine zgemv
   end interface
 

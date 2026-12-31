@@ -21,9 +21,10 @@ from msspec.config import (
     PEDConfig,
     SolverConfig,
     TMatrixConfig,
+    resolve_ipotc,
 )
 from msspec.data import parse_level
-from msspec.ped import _ALGO_CODE, _MFP_CODE, _level_to_kappa_sel
+from msspec.ped import _ALGO_CODE, _level_to_kappa_sel, _mfp_code
 from msspec.phagen import (
     compute_dirac_magnetic_potential_and_tmatrix,
     compute_dirac_potential_and_tmatrix,
@@ -55,7 +56,17 @@ class XASResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not np.all(np.isfinite(self.sigma)) or not np.all(np.isfinite(self.sigma0)):
+        if (
+            self.energies_ev.ndim != 1
+            or self.sigma.shape != self.energies_ev.shape
+            or self.sigma0.shape != self.energies_ev.shape
+        ):
+            raise ValueError("energies_ev, sigma, and sigma0 must be 1D arrays of matching shape")
+        if (
+            not np.all(np.isfinite(self.energies_ev))
+            or not np.all(np.isfinite(self.sigma))
+            or not np.all(np.isfinite(self.sigma0))
+        ):
             raise ValueError("Non-finite values detected in XASResult")
 
     @property
@@ -146,12 +157,17 @@ def run_xas_point(
     kinetic_energy_ev: float,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
 ) -> tuple[float, float]:
     """Evaluate dipole XAS ``(sigma, sigma0)`` at a single energy from precomputed T-matrix."""
+    if config.solver.algorithm == MSAlgorithm.GMRES:
+        raise ValueError(
+            "MSAlgorithm.GMRES is only supported in relativistic Dirac mode (run_xas_dirac_point)"
+        )
     if config.solver.algorithm not in _ALGO_CODE:
         raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
 
     pol_mode, pol_vec = _resolve_pol(config.polarization)
     pol_c = np.ascontiguousarray(pol_vec, dtype=np.complex128)
@@ -179,7 +195,7 @@ def run_xas_point(
     rad_plus = complex(radial.regular[1])
     tl_f = np.asfortranarray(tmatrix.tl, dtype=np.complex128)
     lmax_t = np.ascontiguousarray(tmatrix.lmax_type, dtype=np.int32)
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
     e_ph = float(kinetic_energy_ev if config.photon_energy_ev is None else config.photon_energy_ev)
@@ -200,7 +216,7 @@ def run_xas_point(
             capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
             float(tmatrix.k_wave.real),
             float(tmatrix.k_wave.imag),
-            int(ipotc),
+            int(ipotc_use),
             capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
             int(li),
             int(lf1),
@@ -244,10 +260,11 @@ def run_xas_dirac_point(
     *,
     kappa_i_sel: int | None = None,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
 ) -> tuple[float, float]:
     """Evaluate full relativistic Dirac dipole XAS ``(sigma, sigma0)`` at a single energy."""
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     pol_mode, pol_vec = _resolve_pol(config.polarization)
     pol_c = np.ascontiguousarray(pol_vec, dtype=np.complex128)
     coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
@@ -275,7 +292,7 @@ def run_xas_dirac_point(
     rad_plus = complex(dtmatrix.rad_plus)
     tl_f = np.asfortranarray(dtmatrix.tl_kappa, dtype=np.complex128)
     lmax_t = np.ascontiguousarray(dtmatrix.lmax_type, dtype=np.int32)
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
     e_ph = float(kinetic_energy_ev if config.photon_energy_ev is None else config.photon_energy_ev)
@@ -304,7 +321,7 @@ def run_xas_dirac_point(
                 capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
                 float(dtmatrix.k_wave.real),
                 float(dtmatrix.k_wave.imag),
-                int(ipotc),
+                int(ipotc_use),
                 capi.ffi.cast("double _Complex *", t_mag_f.ctypes.data),
                 int(li),
                 int(lf1),
@@ -349,7 +366,7 @@ def run_xas_dirac_point(
                 capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
                 float(dtmatrix.k_wave.real),
                 float(dtmatrix.k_wave.imag),
-                int(ipotc),
+                int(ipotc_use),
                 capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
                 int(li),
                 int(lf1),
@@ -391,7 +408,7 @@ def run_xas(
     energies_ev: ArrayLike,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     lmaxt_override: int | None = None,
 ) -> XASResult:
     """Run an end-to-end pure Fortran 2008+ XAS / XANES / EXAFS energy scan."""
@@ -470,6 +487,22 @@ class XMCDResult:
     algorithm: str
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        if (
+            self.energies_ev.ndim != 1
+            or self.sigma_plus.shape != self.energies_ev.shape
+            or self.sigma_minus.shape != self.energies_ev.shape
+        ):
+            raise ValueError(
+                "energies_ev, sigma_plus, and sigma_minus must be 1D arrays of matching shape"
+            )
+        if (
+            not np.all(np.isfinite(self.energies_ev))
+            or not np.all(np.isfinite(self.sigma_plus))
+            or not np.all(np.isfinite(self.sigma_minus))
+        ):
+            raise ValueError("Non-finite values detected in XMCDResult")
+
     @property
     def xmcd(self) -> NDArray[np.float64]:
         """Return raw circular dichroism ``sigma_plus - sigma_minus``."""
@@ -545,7 +578,7 @@ def run_xmcd(
     energies_ev: ArrayLike,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     lmaxt_override: int | None = None,
 ) -> XMCDResult:
     """Compute X-ray magnetic circular dichroism (XMCD) via magnetic Dirac scattering."""

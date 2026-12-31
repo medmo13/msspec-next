@@ -62,7 +62,7 @@ _EDGE_TO_HOLE = {
 }
 
 _LMAX_MODE_MAP = {
-    "true_ke": 0,
+    "true_ke": 2,
     "max_ke": 1,
     "imposed": 0,
 }

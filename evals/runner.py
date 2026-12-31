@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--full",
         action="store_true",
-        help="Run all tiers E0-E8 including 20-material and 34-case differential matrix (default).",
+        help="Run all tiers E0-E8 including 20-material and 37-case differential matrix (default).",
     )
     args = parser.parse_args(argv)
     fast = bool(args.fast)

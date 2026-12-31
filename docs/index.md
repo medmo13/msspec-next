@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.18`)
+# msspec-next (`v0.0.19`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
@@ -7,12 +7,18 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 - **Zero global mutable state** and **100% `ALLOCATABLE`** runtime-sized Fortran modules (`8 B` static BSS).
 - **Zero Fortran `STOP` calls**; every C ABI call returns an explicit `int32` status code.
 - **Deterministic IEEE-754 builds** (`-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`) paired with `cffi` ABI mode.
-- **All five MS solvers + matrix-free Rehr–Albers**: `MI`, `SM`, `SE`, `RE` (renormalization modes `0..5`), general recursive Möbius `CE`, and factored Wigner-`d` Rehr–Albers (`ra_cutoff >= 1`) for large clusters (`N = 181, lmax = 11` and `N = 50, lmax = 25` in `< 30 s`).
+- **Six MS solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free Rehr–Albers**: `MI`, `SM`, `SE`, `RE` (renormalization modes `0..5`), general recursive Möbius `CE`, restarted `GMRES(m)` (Dirac propagator), and factored Wigner-`d` Rehr–Albers (`ra_cutoff >= 1`) for large clusters (`N = 181, lmax = 11` and `N = 50, lmax = 25` in `RA2/RA3 < 30 s (~27–30 s incl. RA1)`).
 - **Full Dirac (spin-orbit & magnetic `B_xc`) scattering**: continuous `(P, Q)`-matched 1- and 2-channel coupled radial Dirac RK4 solver, non-collinear Wigner-`d` + `SU(2)` rotations, `MI`/`SE`/`RE`/`GMRES` over 4×-smaller scalar `G_sc`, spin-resolved `PED` / `SP-PED` (`spin_up`, `spin_down`, 3D `P = (Px, Py, Pz)`), and `j_i`-resolved Dirac dipole `XAS` & `XMCD` (`run_xmcd`).
-- **Four spectroscopies**: `PED`/`XPD`/`SP-PED`/`PhD`, dipole `XAS`/`XANES`/`EXAFS`, elastic `LEED` & `I(V)`, and Auger electron diffraction `AED`.
+- **Five spectroscopies**: `PED`/`XPD`/`SP-PED`/`PhD`, dipole `XAS`/`XANES`/`EXAFS`, `XMCD`, elastic `LEED` & `I(V)`, and Auger electron diffraction `AED`.
 - **In-memory pure Fortran 2008+ `phagen` engine** (Desclaux Dirac–Fock atom, Mattheiss muffin-tin superposition, Hedin–Lundqvist/Dirac–Hara/Xα XC, non-relativistic, scalar-relativistic & full Dirac scattering, dynamic per-type `lmax_mode`, dipole + quadrupole radial integrals) — zero subprocesses and zero temp files.
 - **High-level spectroscopy workflows**: `scan_theta`, `scan_phi`, `scan_energy` (PhD), `scan_stereogram`, `run_ped_multi_emitter`, spherical-distance Gaussian analyzer broadening (`angular_acceptance_deg`), and Delaunay empty-sphere packing (`add_empty_spheres`).
-- **Nine-tier evaluation harness (`E0–E8`)** including 37-case differential matrix, `mpmath` 128-bit precision checks, exact 2-atom analytic references, `KNOWN_LEGACY_BUGS.json`, full Dirac & spin-orbit verification (`E8`), metamorphic/Hypothesis fuzzing, GitHub Actions CI (`.github/workflows/ci.yml`), and executable `examples/quickstart.ipynb`.
+- **Nine-tier evaluation harness (`E0–E8`)** including 37-case differential matrix, `mpmath` 128-bit precision checks, exact 2-atom analytic references, `KNOWN_LEGACY_BUGS.json`, full Dirac & spin-orbit verification (`E8`), metamorphic/Hypothesis fuzzing, GitHub Actions CI & Docs workflows (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`), and `examples/quickstart.ipynb`.
+
+## Quick Navigation
+
+- [Tutorial](tutorial.md) — end-to-end `PED`, `SP-PED`, `GMRES`, `XMCD`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, and `RFACTOR` walkthroughs.
+- [API Reference](api.md) — full module documentation generated via `mkdocstrings`.
+- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (updated for `v0.0.19`).
 
 ## Architecture Overview
 
@@ -27,7 +33,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 | Layer 5: Coupling | `fortran/coupling/` | `spec_dipole_scalar`, `spec_dipole_dirac` |
 | Layer 6: Spectroscopies | `fortran/spectroscopies/` | `spec_ped`, `spec_ped_dirac`, `spec_xas`, `spec_xas_dirac`, `spec_leed`, `spec_aed` |
 | Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | `ISO_C_BINDING` ABI (`v12`) for `cffi` |
-| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
+| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `phagen_bridge`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
 | Evaluation Suite | `evals/` | `E0–E8` gates + 20 frozen material oracles + scaling & parity audit figures |
 
 !!! note "Versioning"

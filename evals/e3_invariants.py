@@ -39,13 +39,13 @@ def _array_sha256(arr: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(arr).tobytes()).hexdigest()
 
 
-def _load_mgo() -> tuple[Cluster, np.ndarray, TMatrixData, RadialData]:
+def _load_mgo() -> tuple[Cluster, np.ndarray, TMatrixData, RadialData, str]:
     base = ORACLE_ROOT / "MgO"
     if base.exists():
         clu, atypes = load_cluster_clu(base / "calc/output/cluster.clu", absorber_idx=0, uj2=0.0)
         tmat = load_tmatrix_tl(base / "calc/output/tmatrix.tl")
         rad = load_tmatrix_rad(base / "calc/output/tmatrix.rad")
-        return clu, atypes, tmat, rad
+        return clu, atypes, tmat, rad, "rebuild_MI"
     from ase.build import bulk
 
     from msspec.cluster import hemispherical_cluster
@@ -65,12 +65,12 @@ def _load_mgo() -> tuple[Cluster, np.ndarray, TMatrixData, RadialData]:
         tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=11),
     )
     bundle = compute_potential_and_tmatrix(clu_raw, cfg, lmaxt_override=11)
-    return bundle.cluster, bundle.atom_types_1based, bundle.tmatrix, bundle.radial
+    return bundle.cluster, bundle.atom_types_1based, bundle.tmatrix, bundle.radial, "synthetic"
 
 
 def run_e3() -> dict[str, object]:
     """Run P1 determinism, P2 MI-vs-SM convergence, C4 symmetry, Snell, DW, and EIG invariants."""
-    clu, atypes, tmat, rad = _load_mgo()
+    clu, atypes, tmat, rad, cluster_source = _load_mgo()
     z_surf = float(np.max(clu.atoms.positions[:, 2]))
     th = np.linspace(-70.0, 70.0, 29)
     ph = np.zeros_like(th)
@@ -167,8 +167,8 @@ def run_e3() -> dict[str, object]:
     p2_re08_mi_ok = re08_mi_max_rel <= 1e-10
 
     # EIG spectral radius
-    eig_res = run_eig(clu, atypes, tmat, EIGConfig(max_iter=200, tol=1e-10))
-    eig_ok = 0.0 < eig_res.spectral_radius < 1.0
+    eig_res = run_eig(clu, atypes, tmat, EIGConfig(max_iter=500, tol=1e-10))
+    eig_ok = bool(eig_res.converged) and 0.0 < eig_res.spectral_radius < 1.0
 
     # Snell refraction shifts off-normal signal when VINT = 10 eV
     cfg_v10 = PEDConfig(
@@ -269,6 +269,7 @@ def run_e3() -> dict[str, object]:
         "tier": "E3",
         "name": "physics_invariants",
         "passed": all(checks.values()),
+        "cluster_source": cluster_source,
         "checks": checks,
         "metrics": {
             "mi_vs_sm35_max_rel": float(mi_sm_max_rel),
@@ -279,6 +280,7 @@ def run_e3() -> dict[str, object]:
             "ce5_vs_mi_max_rel": float(ce5_mi_err),
             "mgo_spectral_radius": float(eig_res.spectral_radius),
             "mgo_eig_iters": int(eig_res.n_iter),
+            "mgo_eig_converged": bool(eig_res.converged),
             "snell_vint10_l2_shift": float(snell_shift),
             "debye_waller_l2_shift": float(dw_diff),
             "c4_max_rel_err": float(c4_err),

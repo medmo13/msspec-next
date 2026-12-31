@@ -627,7 +627,9 @@ contains
                                      c_inv2, sbf, dsbf, shf, dshf, t_loc, ierr, &
                                      r_match=mt%rs_type(na), k_match=mt%kplx(na), v_con=vcon_out)
       if (ierr /= MSSPEC_OK) return
-      ! Negate phi_m so Python's np.conj(t_mat_mag_raw) matches +phi_m in MsSpec convention
+      ! Negate phi_m_rad internally so callers taking conjg(t_mat_mag_out) recover
+      ! +phi_m_rad in the MsSpec convention (unlike msspec_dirac_magnetic_tmatrix,
+      ! which passes +phi_m_rad directly with no conjugation required).
       call rotate_dirac_tmatrix(lmax_na, theta_m_rad(na), -phi_m_rad(na), t_loc, t_glob, ierr)
       if (ierr /= MSSPEC_OK) return
       t_mat_mag_out(1:nch_na, 1:nch_na, na) = t_glob(1:nch_na, 1:nch_na)

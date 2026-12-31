@@ -75,8 +75,15 @@ def load_tmatrix_tl(path: Path | str, conjugate: bool = True) -> TMatrixData:
     if not lines:
         raise ValueError(f"Empty tmatrix file: {path}")
 
-    header_nums = [int(t) for t in lines[0].split()]
-    n_types = header_nums[0]
+    header_tokens = lines[0].split()
+    if not header_tokens:
+        raise ValueError(f"Blank header line in tmatrix file: {path}")
+    try:
+        n_types = int(header_tokens[0])
+    except ValueError as exc:
+        raise ValueError(f"Invalid atom-type count in {path}: {lines[0]!r}") from exc
+    if n_types < 1:
+        raise ValueError(f"Invalid atom-type count {n_types} in {path}")
 
     lmax_list: list[int] = []
     idx = 1
@@ -99,10 +106,16 @@ def load_tmatrix_tl(path: Path | str, conjugate: bool = True) -> TMatrixData:
     for ityp in range(n_types):
         while idx < len(lines) and "ATOM" not in lines[idx].upper():
             idx += 1
+        if idx >= len(lines):
+            raise ValueError(f"Unexpected EOF waiting for ATOM {ityp + 1} header in {path}")
         idx += 1  # skip "---- ATOM n ----" line
         for l_val in range(int(lmax_arr[ityp]) + 1):
             while idx < len(lines) and not lines[idx].strip():
                 idx += 1
+            if idx >= len(lines):
+                raise ValueError(
+                    f"Unexpected EOF reading TL row (atom {ityp + 1}, l={l_val}) in {path}"
+                )
             nums = [_parse_float(t) for t in _FLOAT_RE.findall(lines[idx])]
             if len(nums) < 4:
                 raise ValueError(f"Malformed TL row at line {idx + 1} in {path}: {lines[idx]!r}")

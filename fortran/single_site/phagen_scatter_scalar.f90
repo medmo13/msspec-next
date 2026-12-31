@@ -28,7 +28,7 @@ contains
     real(wp), intent(out) :: jl(0:lmax), yl(0:lmax), djl(0:lmax), dyl(0:lmax)
 
     integer(i32) :: l, l_start
-    real(wp) :: f_prev, f_curr, f_next, j0_exact, norm, sx, cx
+    real(wp) :: f_prev, f_curr, f_next, j0_exact, j1_exact, norm, sx, cx
 
     sx = sin(x)
     cx = cos(x)
@@ -42,6 +42,14 @@ contains
     end do
 
     j0_exact = sx / x
+    if (lmax == 0_i32) then
+      jl(0) = j0_exact
+      djl(0) = cx / x - sx / (x * x)
+      dyl(0) = sx / x + cx / (x * x)
+      return
+    end if
+
+    j1_exact = sx / (x * x) - cx / x
     l_start = max(lmax + 25_i32, int(x, i32) + 30_i32)
     f_next = 0.0_wp
     f_curr = 1.0e-30_wp
@@ -57,20 +65,19 @@ contains
       f_next = f_curr
       f_curr = f_prev
     end do
-    norm = j0_exact / jl(0)
+    if (abs(j0_exact) >= abs(j1_exact) .and. abs(jl(0)) > 0.0_wp) then
+      norm = j0_exact / jl(0)
+    else
+      norm = j1_exact / jl(1)
+    end if
     jl = jl * norm
 
-    if (lmax == 0_i32) then
-      djl(0) = cx / x - sx / (x * x)
-      dyl(0) = sx / x + cx / (x * x)
-    else
-      djl(0) = -jl(1)
-      dyl(0) = -yl(1)
-      do l = 1_i32, lmax
-        djl(l) = jl(l - 1_i32) - real(l + 1_i32, wp) / x * jl(l)
-        dyl(l) = yl(l - 1_i32) - real(l + 1_i32, wp) / x * yl(l)
-      end do
-    end if
+    djl(0) = -jl(1)
+    dyl(0) = -yl(1)
+    do l = 1_i32, lmax
+      djl(l) = jl(l - 1_i32) - real(l + 1_i32, wp) / x * jl(l)
+      dyl(l) = yl(l - 1_i32) - real(l + 1_i32, wp) / x * yl(l)
+    end do
   end subroutine sph_jy
 
   subroutine solve_radial_phase_shifts(r_mesh, v_pot_ry, e_kin_ry, lmax, delta_l, tl_out, ierr)
@@ -157,7 +164,7 @@ contains
 
     integer(i32) :: j, k, i, jmin, kmax, mmx
     real(wp) :: xf1
-    complex(wp) :: sbf1, sbf2, sbfk, rat, dsbf1, z, a, b, sbfj
+    complex(wp) :: sbf1, sbf2, sbfk, rat, dsbf1, j0_ex, j1_ex, z, a, b, sbfj
 
     sbf = (0.0_wp, 0.0_wp)
     dsbf = (0.0_wp, 0.0_wp)
@@ -169,29 +176,42 @@ contains
     dsbf1 = (0.0_wp, 0.0_wp)
 
     if (abs(x) >= 0.5_wp) then
-      sbf2 = (0.0_wp, 0.0_wp)
-      if (abs(x) < 2.0_wp) then
-        sbf1 = 1.0e-38_wp * (0.5_wp, 0.5_wp)
+      j0_ex = sin(x) / x
+      j1_ex = sin(x) / (x * x) - cos(x) / x
+      if (max_n == 1_i32) then
+        sbf(1) = j0_ex
+        dsbf1 = -j1_ex
       else
-        sbf1 = 1.0e-25_wp * (0.5_wp, 0.5_wp)
-      end if
-      jmin = 10_i32 + int(abs(x), i32)
-      kmax = max_n + jmin - 1_i32
-      k = max_n
-      xf1 = real(2_i32 * kmax + 1_i32, wp)
-      do j = 1_i32, kmax
-        sbfk = xf1 * sbf1 / x - sbf2
-        sbf2 = sbf1
-        sbf1 = sbfk
-        xf1 = xf1 - 2.0_wp
-        if (j >= jmin) then
-          sbf(k) = sbfk
-          k = k - 1_i32
+        sbf2 = (0.0_wp, 0.0_wp)
+        if (abs(x) < 2.0_wp) then
+          sbf1 = 1.0e-38_wp * (0.5_wp, 0.5_wp)
+        else
+          sbf1 = 1.0e-25_wp * (0.5_wp, 0.5_wp)
         end if
-      end do
-      rat = sin(x) / (x * sbf(1))
-      sbf = rat * sbf
-      if (max_n >= 2_i32) dsbf1 = -sbf(2)
+        jmin = 10_i32 + int(abs(x), i32)
+        kmax = max_n + jmin - 1_i32
+        k = max_n
+        xf1 = real(2_i32 * kmax + 1_i32, wp)
+        do j = 1_i32, kmax
+          sbfk = xf1 * sbf1 / x - sbf2
+          sbf2 = sbf1
+          sbf1 = sbfk
+          xf1 = xf1 - 2.0_wp
+          if (j >= jmin) then
+            sbf(k) = sbfk
+            k = k - 1_i32
+          end if
+        end do
+        if (abs(j0_ex) >= abs(j1_ex) .and. abs(sbf(1)) > 0.0_wp) then
+          rat = j0_ex / sbf(1)
+        else if (abs(sbf(2)) > 0.0_wp) then
+          rat = j1_ex / sbf(2)
+        else
+          rat = (0.0_wp, 0.0_wp)
+        end if
+        sbf = rat * sbf
+        dsbf1 = -sbf(2)
+      end if
     else
       z = -0.5_wp * x * x
       a = (1.0_wp, 0.0_wp)
@@ -200,10 +220,10 @@ contains
       do j = 1_i32, mmx
         sbfj = a
         b = a
-        do i = 1_i32, 20_i32
+        do i = 1_i32, 40_i32
           b = b * z / real(i * (2_i32 * (j + i) - 1_i32), wp)
           sbfj = sbfj + b
-          if (abs(b) <= 1.0e-7_wp * abs(sbfj)) exit
+          if (abs(b) <= 1.0e-15_wp * abs(sbfj)) exit
         end do
         if (j == 2_i32) dsbf1 = -sbfj
         if (j <= max_n) sbf(j) = sbfj
@@ -227,7 +247,7 @@ contains
 
     integer(i32) :: j, k, i, jmin, kmax, mmx
     real(wp) :: xf1
-    complex(wp) :: sbf1, sbf2, sbfk, rat, z, a, b, sbfj
+    complex(wp) :: sbf1, sbf2, sbfk, rat, j0_ex, j1_ex, z, a, b, sbfj, shf1_next
 
     shf = (0.0_wp, 0.0_wp)
     dshf = (0.0_wp, 0.0_wp)
@@ -236,30 +256,43 @@ contains
       return
     end if
     ierr = MSSPEC_OK
+    j1_ex = (0.0_wp, 0.0_wp)
 
     if (abs(x) >= 0.5_wp) then
-      sbf2 = (0.0_wp, 0.0_wp)
-      if (abs(x) < 2.0_wp) then
-        sbf1 = 1.0e-38_wp * (0.5_wp, 0.5_wp)
+      j0_ex = sin(x) / x
+      j1_ex = sin(x) / (x * x) - cos(x) / x
+      if (max_n == 1_i32) then
+        shf(1) = j0_ex
       else
-        sbf1 = 1.0e-25_wp * (0.5_wp, 0.5_wp)
-      end if
-      jmin = 10_i32 + int(abs(x), i32)
-      kmax = max_n + jmin - 1_i32
-      k = max_n
-      xf1 = real(2_i32 * kmax + 1_i32, wp)
-      do j = 1_i32, kmax
-        sbfk = xf1 * sbf1 / x - sbf2
-        sbf2 = sbf1
-        sbf1 = sbfk
-        xf1 = xf1 - 2.0_wp
-        if (j >= jmin) then
-          shf(k) = sbfk
-          k = k - 1_i32
+        sbf2 = (0.0_wp, 0.0_wp)
+        if (abs(x) < 2.0_wp) then
+          sbf1 = 1.0e-38_wp * (0.5_wp, 0.5_wp)
+        else
+          sbf1 = 1.0e-25_wp * (0.5_wp, 0.5_wp)
         end if
-      end do
-      rat = sin(x) / (x * shf(1))
-      shf = rat * shf
+        jmin = 10_i32 + int(abs(x), i32)
+        kmax = max_n + jmin - 1_i32
+        k = max_n
+        xf1 = real(2_i32 * kmax + 1_i32, wp)
+        do j = 1_i32, kmax
+          sbfk = xf1 * sbf1 / x - sbf2
+          sbf2 = sbf1
+          sbf1 = sbfk
+          xf1 = xf1 - 2.0_wp
+          if (j >= jmin) then
+            shf(k) = sbfk
+            k = k - 1_i32
+          end if
+        end do
+        if (abs(j0_ex) >= abs(j1_ex) .and. abs(shf(1)) > 0.0_wp) then
+          rat = j0_ex / shf(1)
+        else if (abs(shf(2)) > 0.0_wp) then
+          rat = j1_ex / shf(2)
+        else
+          rat = (0.0_wp, 0.0_wp)
+        end if
+        shf = rat * shf
+      end if
     else
       z = -0.5_wp * x * x
       a = (1.0_wp, 0.0_wp)
@@ -268,11 +301,12 @@ contains
       do j = 1_i32, mmx
         sbfj = a
         b = a
-        do i = 1_i32, 20_i32
+        do i = 1_i32, 40_i32
           b = b * z / real(i * (2_i32 * (j + i) - 1_i32), wp)
           sbfj = sbfj + b
-          if (abs(b) <= 1.0e-7_wp * abs(sbfj)) exit
+          if (abs(b) <= 1.0e-15_wp * abs(sbfj)) exit
         end do
+        if (j == 2_i32) j1_ex = sbfj
         if (j <= max_n) shf(j) = sbfj
         a = a * x / cmplx(real(2_i32 * j + 1_i32, wp), 0.0_wp, kind=wp)
       end do
@@ -300,6 +334,9 @@ contains
       do i = 2_i32, max_n
         dshf(i) = y * (shf(i - 1_i32) - cmplx(real(i, wp), 0.0_wp, kind=wp) * shf(i) / x)
       end do
+    else
+      shf1_next = C_I * j1_ex + sbf1
+      dshf(1) = -y * shf1_next
     end if
   end subroutine cshf2_f90
 

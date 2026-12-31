@@ -2,6 +2,14 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.19
+- Deep swarm audit remediation across Fortran kernels, C ABI, Python API, evaluation gates, docs, and CI:
+  - **Fortran physics & numerical safety:** Fixed Dirac `atan2` branch handling, `pol_c` `kind=wp` precision, continuous grazing-angle and `z_surf` attenuation guards, `zgemv` `intent(inout)` annotations, `phagen_atom_core_wf` array indexing, spherical Bessel `sin(x)=0` / `cshf2` edge cases, empty-sphere (`Z=0`) and XC potential guards, and explicit `GMRES` non-convergence error reporting.
+  - **C ABI validation:** Hardened `spec_ped_capi.f90` / `spec_math_capi.f90` output zeroing on early error returns, `ierr /= MSSPEC_OK` checks before unpacking complex results, and `lmax`/`absorber_idx`/`atom_type` bounds validation.
+  - **Python API & data fixes:** Unified `ipotc: int | None = None` auto-selection across scan helpers, preserved spin observables in `EnergyScanResult` HDF5 round-trips and `run_ped_multi_emitter`, and corrected the Au (`Z=79`) `L2` binding energy entry in `src/msspec/data.py`.
+  - **Evaluation gates:** Hardened `E3` (`EIGResult.converged`), `E5` (current `VmRSS` leak check), `E6` (`build_*` / cache exclusions), and `E7` (strict oracle checks for zero-signal and ledger entries).
+  - **Licensing, docs & CI:** Added standard GPL-3.0 `LICENSE`, updated `README.md`, `docs/index.md`, `docs/api.md`, `docs/tutorial.md` (§10 Dirac `SP-PED`/`GMRES`/`XMCD`), `examples/quickstart.ipynb`, `mkdocs.yml`, `.gitignore` (`build_debug/`, `build_asan/`), and `.github/workflows/ci.yml` (`enable-cache: false` on `setup-uv`, removed dead `-k` filter, added `test-asan-ubsan` job).
+
 ## v0.0.18
 - Added relativistic validation benchmark suite and 4-panel figure (`evals/validate_dirac_experimental.py`, `evals/reports/v0.0.18_dirac_validation.{json,png}`): `Au(001)` `4f7/2`/`4f5/2` `SP-PED` Fano polarization & helicity reversal, ferromagnetic bcc `Fe(001)` `L2,3` `XMCD` opposite-sign dichroism, and `Au(001)` Dirac `MI`/`GMRES`/`SE` scaling (`N = 5, 13, 25`).
 - Verified all `52/52` tests pass across release, strict debug (`-fcheck=all -finit-real=snan -ffpe-trap`), and `ASan + UBSan`; full `E0–E8` + 20 oracles PASS.
@@ -26,13 +34,14 @@ All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 - Added Layer 0–2 relativistic core: exact `(κ, μ)` Clebsch–Gordan spin-angular algebra (`fortran/core/spec_spin_angular.f90`), `basis_t` descriptor (`fortran/basis/spec_basis.f90`), coupled 2×2 radial Dirac RK4 solver in Rydberg atomic units (`fortran/single_site/phagen_scatter_dirac.f90`), `phagen_compute_dirac`, `ABI v9` (`msspec_cg_matrix`, `msspec_dirac_phase_shifts`, `msspec_phagen_compute_dirac`), `DiracTMatrixData`, and `tests/test_dirac_core.py`.
 
 ## v0.0.13
-- Reorganized `fortran/` into 7 orthogonal layers (`core/`, `basis/`, `potential/`, `single_site/`, `propagator/`, `solvers/`, `coupling/`, `spectroscopies/`, `c_api/`) and extracted `fortran/coupling/spec_dipole_scalar.f90` from `spec_ped.f90`.
+- Reorganized `fortran/` into 8 layers (0–7, 9 directories: `core/`, `basis/`, `potential/`, `single_site/`, `propagator/`, `solvers/`, `coupling/`, `spectroscopies/`, `c_api/`) and extracted `fortran/coupling/spec_dipole_scalar.f90` from `spec_ped.f90`.
+- Renamed `phagen_scatter_f90.f90` to `phagen_scatter_scalar.f90` for clarity alongside `phagen_scatter_dirac.f90` (the Fortran `module` name remains `phagen_scatter_f90`).
 
 ## v0.0.12
 - Verified all `42/42` tests pass under `ASan + UBSan` (`-DMSSPEC_SANITIZERS=ON`, zero memory errors or UB).
 - Added `test_seteqs_noproto_false_preserves_cu001_symmetry` verifying `noproto=False` preserves exact 4-fold `Cu(001)` T-matrix symmetry (`< 1e-12`) under `1e-14 Å` coordinate jitter while keeping legacy `grpnei` parity (`tl-sr.dat` `7.4e-7`).
 - Added real experimental validation ([evals/validate_experimental.py](evals/validate_experimental.py), `v0.0.12_experimental_validation.png`):
-  - `Ag(001)` `Ag 3d5/2` 2D XPD (Liang et al., *J. Appl. Cryst.* 51, 935, 2018; `1,924` pixels, `RA order=1`, `R = 5.5 Å`): `R_a = 0.5696`, `r = 0.4661`, `φ₀ = 38.0°` (`r = 0.945` vs `Conv_EYE` reference).
+  - `Ag(001)` `Ag 3d5/2` 2D XPD (Liang et al., *J. Appl. Cryst.* 51, 935, 2018; `1,924` pixels, `RA order=1`, `R = 5.5 Å`): `R_a = 0.5696`, `r = 0.4661`, `φ₀ = 38.0°` (note: an earlier draft figure of `r = 0.945 vs Conv_EYE reference` was removed because it is not stored in `evals/reports/v0.0.12_experimental.json`).
   - `Sb/Ag(111)` `Sb 4d` LEPD (Cruguel, Natoli et al., *PRB* 55, R16061, 1997; `MI`, `N = 53`): `80 eV` `R_a = 0.1708, r = 0.6964`; `90 eV` `R_a = 0.0048, r = 0.9907`.
 - Added GitHub Pages deployment workflow (`.github/workflows/docs.yml`) for `MkDocs Material` documentation.
 

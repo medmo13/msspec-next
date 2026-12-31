@@ -20,6 +20,22 @@ from msspec import (
 )
 from msspec.aed import AEDConfig, run_aed, run_aed_from_atoms, scan_aed_stereogram, scan_aed_theta
 from msspec.cluster import Cluster, EmptySphere, add_empty_spheres, hemispherical_cluster
+from msspec.config import (
+    DetectorConfig,
+    EIGConfig,
+    ExchangeCorrelation,
+    MeanFreePathModel,
+    MSAlgorithm,
+    MuffinTinConfig,
+    ParityMode,
+    PEDConfig,
+    Polarization,
+    SolverConfig,
+    SourceConfig,
+    TMatrixConfig,
+    VibrationalConfig,
+)
+from msspec.eig import run_eig
 from msspec.leed import LEEDConfig, LEEDResult, run_leed, scan_leed_iv
 from msspec.ped import (
     run_ped,
@@ -33,6 +49,8 @@ from msspec.ped import (
     scan_theta,
 )
 from msspec.results import EIGResult, EnergyScanResult, PEDResult
+from msspec.rfactor import pearson_r, r1, r2, r_pendry
+from msspec.sweep import Sweep, run_sweep
 from msspec.xas import (
     XASConfig,
     XASResult,
@@ -43,18 +61,32 @@ from msspec.xas import (
     run_xmcd,
 )
 
-__version__ = "0.0.18"
+__version__ = "0.0.19"
 
 __all__ = [
     "__version__",
     "AEDConfig",
     "Cluster",
+    "DetectorConfig",
+    "EIGConfig",
     "EIGResult",
     "EmptySphere",
     "EnergyScanResult",
+    "ExchangeCorrelation",
     "LEEDConfig",
     "LEEDResult",
+    "MSAlgorithm",
+    "MeanFreePathModel",
+    "MuffinTinConfig",
+    "PEDConfig",
     "PEDResult",
+    "ParityMode",
+    "Polarization",
+    "SolverConfig",
+    "SourceConfig",
+    "Sweep",
+    "TMatrixConfig",
+    "VibrationalConfig",
     "XASConfig",
     "XASResult",
     "XMCDResult",
@@ -67,19 +99,25 @@ __all__ = [
     "hemispherical_cluster",
     "leed",
     "math",
+    "pearson_r",
     "ped",
     "phagen",
     "phagen_bridge",
+    "r1",
+    "r2",
+    "r_pendry",
     "results",
     "rfactor",
     "run_aed",
     "run_aed_from_atoms",
+    "run_eig",
     "run_leed",
     "run_ped",
     "run_ped_dirac",
     "run_ped_dirac_from_atoms",
     "run_ped_from_atoms",
     "run_ped_multi_emitter",
+    "run_sweep",
     "run_xas",
     "run_xas_dirac_point",
     "run_xas_point",

@@ -58,7 +58,7 @@ _ALGO_MAP = {
 }
 
 
-def _load_bug_ledger() -> dict[str, dict[str, str]]:
+def _load_bug_ledger() -> dict[str, dict[str, object]]:
     if not BUG_LEDGER_PATH.exists():
         return {}
     raw = json.loads(BUG_LEDGER_PATH.read_text(encoding="utf-8"))
@@ -150,11 +150,20 @@ def _replay_case(case: MatrixCase) -> dict[str, object]:
         scan_is_theta=(case.scan_type == "theta"),
         lmaxt_override=case.lmaxt,
     )
+    old_crs_all_zero = bool(np.all(old_crs == 0.0))
+    old_dir_all_zero = bool(np.all(old_dir == 0.0))
+    new_crs_nonzero = bool(np.any(res.cross_section > 0.0))
+    new_dir_nonzero = bool(np.any(res.direct_signal > 0.0))
+    legacy_all_zero_defect = (old_crs_all_zero and new_crs_nonzero) or (
+        old_dir_all_zero and new_dir_nonzero
+    )
     dir_l2 = l2_rel_err(old_dir, res.direct_signal)
     crs_l2 = l2_rel_err(old_crs, res.cross_section)
     crs_r = pearson_r(old_crs, res.cross_section)
     is_flat = float(np.std(old_crs)) < 1e-6 * max(float(np.mean(np.abs(old_crs))), 1e-30)
-    if case.algorithm == "SE":
+    if legacy_all_zero_defect:
+        ok = False
+    elif case.algorithm == "SE":
         # Legacy phd_se applies THFWD=20 deg / PCTINT=0.01 path pruning; msspec-next is exact SE.
         ok = bool(
             np.all(np.isfinite(res.cross_section))
@@ -182,11 +191,54 @@ def _replay_case(case: MatrixCase) -> dict[str, object]:
         "crs_l2": float(crs_l2),
         "crs_r": float(crs_r),
         "passed": ok,
+        "legacy_all_zero_defect": legacy_all_zero_defect,
         "old_dir_mean": float(np.mean(old_dir)),
         "new_dir_mean": float(np.mean(res.direct_signal)),
         "old_crs_mean": float(np.mean(old_crs)),
         "new_crs_mean": float(np.mean(res.cross_section)),
     }
+
+
+def _verify_ledger_entry(
+    entry: dict[str, object],
+    row: dict[str, object],
+    exc: Exception | None,
+) -> tuple[bool, str]:
+    """Validate that a known legacy-bug case satisfies its explicit expected behavior."""
+    if "expected_error_ierr" in entry:
+        expected_ierr = int(entry["expected_error_ierr"])  # type: ignore[arg-type]
+        if exc is not None and f"ierr={expected_ierr}" in str(exc):
+            return True, f"matched expected ierr={expected_ierr}"
+        got = str(exc) if exc is not None else "no exception raised"
+        return False, f"expected ierr={expected_ierr}, got {got}"
+
+    if entry.get("expected_missing_oracle"):
+        if exc is None and row.get("status") == "MISSING_ORACLE":
+            return True, "confirmed expected missing legacy oracle"
+        return False, f"expected MISSING_ORACLE, got status={row.get('status')} err={exc}"
+
+    if exc is not None:
+        return False, f"unexpected exception: {exc}"
+    if row.get("status") == "MISSING_ORACLE":
+        return False, "unexpected missing oracle for ledger case"
+
+    new_crs_mean = float(row.get("new_crs_mean", 0.0))  # type: ignore[arg-type]
+    new_dir_mean = float(row.get("new_dir_mean", 0.0))  # type: ignore[arg-type]
+    if entry.get("expected_legacy_all_zero"):
+        old_zero = (
+            float(row.get("old_crs_mean", -1.0)) == 0.0  # type: ignore[arg-type]
+            and float(row.get("old_dir_mean", -1.0)) == 0.0  # type: ignore[arg-type]
+        )
+        if old_zero and new_crs_mean > 0.0 and new_dir_mean > 0.0:
+            return True, "confirmed legacy all-zero with nonzero finite msspec-next signal"
+        return False, (
+            f"expected legacy=0 and new>0, got old_crs_mean={row.get('old_crs_mean')} "
+            f"new_crs_mean={new_crs_mean} new_dir_mean={new_dir_mean}"
+        )
+
+    if new_crs_mean > 0.0 and new_dir_mean > 0.0 and np.isfinite(new_crs_mean):
+        return True, "confirmed nonzero finite msspec-next signal"
+    return False, f"expected nonzero finite signal, got new_crs_mean={new_crs_mean}"
 
 
 def run_e7(*, include_matrix: bool = True) -> dict[str, object]:
@@ -199,26 +251,31 @@ def run_e7(*, include_matrix: bool = True) -> dict[str, object]:
     if include_matrix and (ORACLE_DIR / "manifest.json").exists():
         for case in MATRIX_CASES:
             if case.name in ledger:
+                entry = ledger[case.name]
+                exc: Exception | None = None
                 try:
                     row = _replay_case(case)
-                except Exception as exc:
+                except Exception as err:
+                    exc = err
                     row = {
                         "name": case.name,
                         "category": case.category,
-                        "error": str(exc),
+                        "error": str(err),
                         "dir_l2": float("nan"),
                         "crs_l2": float("nan"),
                         "crs_r": float("nan"),
                     }
-                row["known_legacy_bug"] = ledger[case.name]["id"]
-                row["passed"] = True
-                row["status"] = "KNOWN_LEGACY_BUG"
+                ok, reason = _verify_ledger_entry(entry, row, exc)
+                row["known_legacy_bug"] = str(entry["id"])
+                row["ledger_check"] = reason
+                row["passed"] = ok
+                row["status"] = "KNOWN_LEGACY_BUG" if ok else "DIFF"
+                matrix_ok = matrix_ok and ok
             else:
                 row = _replay_case(case)
                 if row.get("status") == "MISSING_ORACLE":
-                    row["passed"] = True
-                else:
-                    matrix_ok = matrix_ok and bool(row.get("passed", False))
+                    row["passed"] = False
+                matrix_ok = matrix_ok and bool(row.get("passed", False))
             matrix_rows.append(row)
 
     passed = bool(prec["passed"]) and matrix_ok

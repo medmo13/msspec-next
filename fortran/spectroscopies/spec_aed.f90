@@ -123,7 +123,7 @@ contains
       uj2_use = 0.0_wp
     end if
 
-    z_surfe = clu%z_surf - clu%coords(3, abs_idx)
+    z_surfe = max(0.0_wp, clu%z_surf - clu%coords(3, abs_idx))
 
     do j_pt = 1_i32, n_pts
       rth_ext = theta_deg(j_pt) * d2r
@@ -163,17 +163,21 @@ contains
           else
             r_vec = clu%coords(:, j_at) - clu%coords(:, abs_idx)
             r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
-            cs_th = dot_product(r_vec, kdir) / r_dist
-            att_sj = 1.0_wp
-            if (req%iatts /= 0_i32) then
-              z_surfj = clu%z_surf - clu%coords(3, j_at)
-              att_sj = exp(-z_surfj * gamma_att / max(abs(kdir(3)), 1.0e-3_wp))
+            if (r_dist <= 1.0e-12_wp) then
+              att_m = cmplx(att_se, 0.0_wp, kind=wp)
+            else
+              cs_th = dot_product(r_vec, kdir) / r_dist
+              att_sj = 1.0_wp
+              if (req%iatts /= 0_i32) then
+                z_surfj = max(0.0_wp, clu%z_surf - clu%coords(3, j_at))
+                att_sj = exp(-z_surfj * gamma_att / max(abs(kdir(3)), 1.0e-3_wp))
+              end if
+              dw_ter = 1.0_wp
+              if (req%idwsph == 0_i32) then
+                dw_ter = exp(-k2_abs * uj2_use(j_at) * (1.0_wp - cs_th))
+              end if
+              att_m = (att_sj * dw_ter) * exp(-C_I * k_eff * r_dist * cs_th)
             end if
-            dw_ter = 1.0_wp
-            if (req%idwsph == 0_i32) then
-              dw_ter = exp(-k2_abs * uj2_use(j_at) * (1.0_wp - cs_th))
-            end if
-            att_m = (att_sj * dw_ter) * exp(-C_I * k_eff * r_dist * cs_th)
           end if
 
           sl_j = sum(tau(1:(lm_j + 1_i32) * (lm_j + 1_i32), ind_e, j_at) * &

@@ -15,6 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
       - name: Install Python tooling
         run: |
           uv venv --python 3.11 .venv
@@ -35,18 +37,49 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
       - name: Build and install editable package
         run: |
           uv venv --python 3.11 .venv
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
       - name: Run pytest (release build)
-        run: .venv/bin/pytest -v -k "not mgo_ra and not oracle"
+        run: .venv/bin/pytest -v
       - name: Run pytest (strict debug bounds, sNaN init & FPE traps)
         run: |
           cmake -S . -B build_debug -G Ninja -DMSSPEC_DEBUG_CHECKS=ON
           cmake --build build_debug
-          MSSPEC_LIB_PATH="$PWD/build_debug/libmsspec_spec.so" .venv/bin/pytest -v -k "not mgo_ra and not oracle"
+          MSSPEC_LIB_PATH="$PWD/build_debug/libmsspec_spec.so" .venv/bin/pytest -v
           rm -rf build_debug
+
+  test-asan-ubsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fortran and BLAS/LAPACK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+      - name: Build and install editable package
+        run: |
+          uv venv --python 3.11 .venv
+          uv pip install --python .venv/bin/python -e ".[dev,plot]"
+      - name: Run pytest (ASan + UBSan)
+        run: |
+          cmake -S . -B build_asan -G Ninja -DMSSPEC_SANITIZERS=ON
+          cmake --build build_asan
+          LIBASAN="$(gfortran -print-file-name=libasan.so)"
+          LIBUBSAN="$(gfortran -print-file-name=libubsan.so)"
+          LIBSTDCPP="$(gfortran -print-file-name=libstdc++.so)"
+          LD_PRELOAD="${LIBASAN}:${LIBUBSAN}:${LIBSTDCPP}" \
+            ASAN_OPTIONS=detect_leaks=0 \
+            UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            MSSPEC_LIB_PATH="$PWD/build_asan/libmsspec_spec.so" \
+            .venv/bin/pytest -v
+          rm -rf build_asan
 
   evals-ci:
     runs-on: ubuntu-latest
@@ -57,6 +90,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
       - name: Build package
         run: |
           uv venv --python 3.11 .venv
@@ -73,6 +108,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
       - name: Build docs strictly
         run: |
           uv venv --python 3.11 .venv

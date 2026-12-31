@@ -23,6 +23,10 @@ def run_eig(
 ) -> EIGResult:
     """Compute the spectral radius ``rho(T * G)`` using power iteration."""
     cfg = EIGConfig() if config is None else config
+    if cfg.method != "power":
+        raise NotImplementedError(
+            f"EIG method {cfg.method!r} is not implemented; only 'power' is supported"
+        )
     coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
     tl_f = np.asfortranarray(tmatrix.tl, dtype=np.complex128)

@@ -301,10 +301,27 @@ def run_e8() -> dict[str, object]:
         solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=20, gmres_tol=1e-12),
     )
     res_gm = run_ped_dirac(clu_d, grp_d, dmat_au, cfg_gm, th_f, ph_f)
+    assert (
+        res_gm.spin_up is not None
+        and res_gm.spin_down is not None
+        and res_gm.spin_polarization is not None
+    )
+    gmres_dir_err = float(
+        np.max(np.abs(res_gm.direct_signal - res_l.direct_signal))
+        / np.max(np.abs(res_l.direct_signal))
+    )
     gmres_rel_err = float(
         np.max(np.abs(res_gm.cross_section - res_l.cross_section))
         / np.max(np.abs(res_l.cross_section))
     )
+    gmres_sup_err = float(
+        np.max(np.abs(res_gm.spin_up - res_l.spin_up)) / np.max(np.abs(res_l.spin_up))
+    )
+    gmres_sdn_err = float(
+        np.max(np.abs(res_gm.spin_down - res_l.spin_down)) / np.max(np.abs(res_l.spin_down))
+    )
+    gmres_pol_err = float(np.max(np.abs(res_gm.spin_polarization - res_l.spin_polarization)))
+
     cfg_se = PEDConfig(
         level="2p3/2",
         kinetic_energy_ev=300.0,
@@ -319,11 +336,31 @@ def run_e8() -> dict[str, object]:
         solver=SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=25),
     )
     res_se = run_ped_dirac(clu_d, grp_d, dmat_au, cfg_se, th_f, ph_f)
+    assert (
+        res_se.spin_up is not None
+        and res_se.spin_down is not None
+        and res_se.spin_polarization is not None
+    )
+    se_dir_err = float(
+        np.max(np.abs(res_se.direct_signal - res_l.direct_signal))
+        / np.max(np.abs(res_l.direct_signal))
+    )
     se_rel_err = float(
         np.max(np.abs(res_se.cross_section - res_l.cross_section))
         / np.max(np.abs(res_l.cross_section))
     )
-    iter_ok = gmres_rel_err < 1e-10 and se_rel_err < 1e-10
+    se_sup_err = float(
+        np.max(np.abs(res_se.spin_up - res_l.spin_up)) / np.max(np.abs(res_l.spin_up))
+    )
+    se_sdn_err = float(
+        np.max(np.abs(res_se.spin_down - res_l.spin_down)) / np.max(np.abs(res_l.spin_down))
+    )
+    se_pol_err = float(np.max(np.abs(res_se.spin_polarization - res_l.spin_polarization)))
+
+    iter_ok = (
+        max(gmres_dir_err, gmres_rel_err, gmres_sup_err, gmres_sdn_err, gmres_pol_err) < 1e-10
+        and max(se_dir_err, se_rel_err, se_sup_err, se_sdn_err, se_pol_err) < 1e-10
+    )
 
     # 7. Magnetic Dirac (B_xc): generalized optical theorem, XMCD flip, L3/L2 sign, rotation
     b_well = np.full(nr, 0.45, dtype=np.float64)
@@ -429,7 +466,15 @@ def run_e8() -> dict[str, object]:
         "c4_symmetry_rel_err": c4_err,
         "auto_dispatch_ok": dispatch_ok,
         "dirac_gmres_vs_mi_rel_err": gmres_rel_err,
+        "dirac_gmres_vs_mi_direct_err": gmres_dir_err,
+        "dirac_gmres_vs_mi_spin_up_err": gmres_sup_err,
+        "dirac_gmres_vs_mi_spin_down_err": gmres_sdn_err,
+        "dirac_gmres_vs_mi_pol_err": gmres_pol_err,
         "dirac_se_vs_mi_rel_err": se_rel_err,
+        "dirac_se_vs_mi_direct_err": se_dir_err,
+        "dirac_se_vs_mi_spin_up_err": se_sup_err,
+        "dirac_se_vs_mi_spin_down_err": se_sdn_err,
+        "dirac_se_vs_mi_pol_err": se_pol_err,
         "iterative_solvers_ok": iter_ok,
         "magnetic_optical_theorem_err": mag_opt_err,
         "xmcd_flip_rel_err": xmcd_flip_err,

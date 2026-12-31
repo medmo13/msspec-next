@@ -2146,11 +2146,11 @@ contains
     real(wp) :: p_ext(0:ATOM_MP), r_ext(0:ATOM_MP)
     real(wp) :: eatom, ddex, dex, dm1, dm2
     real(wp), parameter :: r_max = 44.447_wp
-    integer(i32) :: i, i1, i2, i3
+    integer(i32) :: i, j, j_orb, i1, i2, i3
 
     cwf = 0.0_wp
     energy_au = 0.0_wp
-    if (i_radial < 1_i32 .or. i_radial > ATOM_MS) then
+    if (i_radial < 1_i32 .or. i_radial > N_ORB_TABLE) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -2158,14 +2158,26 @@ contains
     call run_scfdat(solver, iz, ihole, xion, vcoul, rho0, enp, eatom, .false., ierr)
     if (ierr /= MSSPEC_OK) return
 
-    energy_au = enp(i_radial)
+    j_orb = 0_i32
+    do j = 1_i32, solver%norb
+      if (solver%nq(j) == ORB_N(i_radial) .and. solver%kap(j) == ORB_KAPPA(i_radial)) then
+        j_orb = j
+        exit
+      end if
+    end do
+    if (j_orb == 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    energy_au = enp(j_orb)
     dex = exp(0.05_wp)
     ddex = exp(-8.8_wp)
     p_ext(0) = 0.0_wp
     r_ext(0) = 0.0_wp
     do i = 1_i32, ATOM_MP
       r_ext(i) = ddex
-      p_ext(i) = solver%cg(i, i_radial)
+      p_ext(i) = solver%cg(i, j_orb)
       ddex = ddex * dex
     end do
 

@@ -1,5 +1,6 @@
 module spec_math_capi
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_double_complex
+  use spec_error, only: MSSPEC_ERR_INVALID_ARG
   use spec_math, only: ylm_all, sph_hankel1, wigner_d, wigner_3j, gaunt_coeff, snell_refract
   use spec_spin_angular, only: build_cg_matrix
   implicit none
@@ -29,6 +30,11 @@ contains
     complex(c_double_complex), intent(out) :: ylm_out((lmax + 1_c_int32_t) * (lmax + 1_c_int32_t))
     integer(c_int32_t) :: ierr
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    ylm_out = (0.0_c_double, 0.0_c_double)
     call ylm_all(lmax, theta, phi, ylm_out, ierr)
   end function msspec_ylm_all
 
@@ -38,6 +44,11 @@ contains
     complex(c_double_complex), intent(out) :: h_out(lmax + 1_c_int32_t)
     integer(c_int32_t) :: ierr
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    h_out = (0.0_c_double, 0.0_c_double)
     call sph_hankel1(lmax, cmplx(z_re, z_im, kind=c_double), h_out, ierr)
   end function msspec_sph_hankel1
 
@@ -47,6 +58,11 @@ contains
     real(c_double), intent(out) :: dmat_out(2_c_int32_t * l + 1_c_int32_t, 2_c_int32_t * l + 1_c_int32_t)
     integer(c_int32_t) :: ierr
 
+    if (l < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    dmat_out = 0.0_c_double
     call wigner_d(l, beta, dmat_out, ierr)
   end function msspec_wigner_d
 
@@ -70,6 +86,7 @@ contains
     real(c_double), intent(out) :: theta_int_out
     integer(c_int32_t) :: ierr
 
+    theta_int_out = 0.0_c_double
     call snell_refract(theta_ext, e_kin, v_int, theta_int_out, ierr)
   end function msspec_snell_refract
 
@@ -79,6 +96,11 @@ contains
                                             2_c_int32_t * (lmax + 1_c_int32_t) * (lmax + 1_c_int32_t))
     integer(c_int32_t) :: ierr
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    cmat_out = 0.0_c_double
     call build_cg_matrix(lmax, cmat_out, ierr)
   end function msspec_cg_matrix
 

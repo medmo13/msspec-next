@@ -20,3 +20,6 @@ nav:
   - Home: index.md
   - Tutorial: tutorial.md
   - API Reference: api.md
+  - Quickstart Notebook: https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb
+  - Changelog: https://github.com/medmo13/msspec-next/blob/main/CHANGELOG.md
+  - Contributing: https://github.com/medmo13/msspec-next/blob/main/CONTRIBUTING.md

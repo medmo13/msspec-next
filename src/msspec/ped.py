@@ -12,11 +12,14 @@ from numpy.typing import ArrayLike, NDArray
 from msspec._capi import get_capi
 from msspec.cluster import Cluster
 from msspec.config import (
-    ExchangeCorrelation,
+    _REAL_XC_SET as _REAL_XC_SET,
+)
+from msspec.config import (
     MeanFreePathModel,
     MSAlgorithm,
     ParityMode,
     PEDConfig,
+    resolve_ipotc,
 )
 from msspec.data import parse_level
 from msspec.phagen import (
@@ -43,6 +46,14 @@ _MFP_CODE = {
 }
 
 
+def _mfp_code(model: MeanFreePathModel) -> int:
+    if model == MeanFreePathModel.MONO:
+        raise NotImplementedError("MeanFreePathModel.MONO is not implemented")
+    if model not in _MFP_CODE:
+        raise ValueError(f"Unsupported mean_free_path model: {model!r}")
+    return _MFP_CODE[model]
+
+
 def run_ped(
     cluster: Cluster,
     atom_types_1based: NDArray[np.int32],
@@ -53,15 +64,20 @@ def run_ped(
     phi_deg: ArrayLike,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run an in-memory PED scan via the clean-room Fortran 2008+ ``libspec`` engine."""
+    if config.solver.algorithm == MSAlgorithm.GMRES:
+        raise ValueError(
+            "MSAlgorithm.GMRES is only supported in relativistic Dirac mode (run_ped_dirac)"
+        )
     if config.solver.algorithm not in _ALGO_CODE:
         raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
 
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
@@ -111,7 +127,7 @@ def run_ped(
     }
     ipol = ipol_map.get(config.source.polarization.value, 0)
     imod = 1 if config.detector.rotate_sample else 0
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
@@ -128,7 +144,7 @@ def run_ped(
             capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
             float(tmatrix.k_wave.real),
             float(tmatrix.k_wave.imag),
-            int(ipotc),
+            int(ipotc_use),
             capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
             int(li),
             int(lf1),
@@ -185,16 +201,6 @@ def run_ped(
     return result
 
 
-_REAL_XC_SET = frozenset(
-    {
-        ExchangeCorrelation.XALPHA,
-        ExchangeCorrelation.DIRAC_HARA,
-        ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
-        ExchangeCorrelation.VON_BARTH_HEDIN,
-    }
-)
-
-
 def _level_to_kappa_sel(level: str) -> int:
     """Return Dirac ``kappa`` for an explicit ``j`` notation, or ``0`` for a full shell."""
     if "/" not in level:
@@ -213,13 +219,14 @@ def run_ped_dirac(
     *,
     kappa_i_sel: int | None = None,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     z_surf: float | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run a full relativistic Dirac spin-resolved PED (SP-PED) scan."""
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
     if th.shape != ph.shape or th.ndim != 1 or th.size == 0:
@@ -270,7 +277,7 @@ def run_ped_dirac(
     }
     ipol = ipol_map.get(config.source.polarization.value, 0)
     imod = 1 if config.detector.rotate_sample else 0
-    imfp = _MFP_CODE.get(config.solver.mean_free_path, 2)
+    imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
@@ -295,7 +302,7 @@ def run_ped_dirac(
                 capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
                 float(dtmatrix.k_wave.real),
                 float(dtmatrix.k_wave.imag),
-                int(ipotc),
+                int(ipotc_use),
                 capi.ffi.cast("double _Complex *", t_mag_f.ctypes.data),
                 int(li),
                 int(lf1),
@@ -353,7 +360,7 @@ def run_ped_dirac(
                 capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
                 float(dtmatrix.k_wave.real),
                 float(dtmatrix.k_wave.imag),
-                int(ipotc),
+                int(ipotc_use),
                 capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
                 int(li),
                 int(lf1),
@@ -450,11 +457,7 @@ def run_ped_dirac_from_atoms(
             lmaxt_override=lmaxt_override,
             nr_limit=nr_limit,
         )
-    ipotc_use = (
-        (0 if config.tmatrix.exchange_correlation in _REAL_XC_SET else 1)
-        if ipotc is None
-        else int(ipotc)
-    )
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     z_surf = float(np.max(clu_out.atoms.positions[:, 2]))
     return run_ped_dirac(
         clu_out,
@@ -519,11 +522,7 @@ def run_ped_from_atoms(
         keep_workdir=keep_workdir,
         lmaxt_override=lmaxt_override,
     )
-    ipotc_use = (
-        (0 if config.tmatrix.exchange_correlation in _REAL_XC_SET else 1)
-        if ipotc is None
-        else int(ipotc)
-    )
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     z_surf = float(np.max(bundle.cluster.atoms.positions[:, 2]))
     return run_ped(
         bundle.cluster,
@@ -549,7 +548,7 @@ def scan_theta(
     phi_deg: float = 0.0,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     lmaxt_override: int | None = None,
@@ -578,7 +577,7 @@ def scan_phi(
     phi_deg: ArrayLike,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     lmaxt_override: int | None = None,
@@ -608,7 +607,7 @@ def scan_energy(
     phi_deg: float = 0.0,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     lmaxt_override: int | None = None,
@@ -626,6 +625,14 @@ def scan_energy(
     ph = np.array([float(phi_deg)], dtype=np.float64)
     direct = np.empty(energies.size, dtype=np.float64)
     cross = np.empty(energies.size, dtype=np.float64)
+    spin_up_arr: NDArray[np.float64] | None = None
+    spin_dn_arr: NDArray[np.float64] | None = None
+    spin_pol_arr: NDArray[np.float64] | None = None
+    algorithm_name = (
+        f"Dirac-{config.solver.algorithm.value}"
+        if config.muffin_tin.relativistic_mode == "dirac"
+        else config.solver.algorithm.value
+    )
 
     for idx, e_ev in enumerate(energies):
         cfg_e = replace(config, kinetic_energy_ev=float(e_ev))
@@ -641,8 +648,22 @@ def scan_energy(
             scan_is_theta=True,
             lmaxt_override=lmaxt_override,
         )
+        if idx == 0:
+            algorithm_name = res.algorithm
         direct[idx] = float(res.direct_signal[0])
         cross[idx] = float(res.cross_section[0])
+        if res.spin_up is not None:
+            if spin_up_arr is None:
+                spin_up_arr = np.empty(energies.size, dtype=np.float64)
+            spin_up_arr[idx] = float(res.spin_up[0])
+        if res.spin_down is not None:
+            if spin_dn_arr is None:
+                spin_dn_arr = np.empty(energies.size, dtype=np.float64)
+            spin_dn_arr[idx] = float(res.spin_down[0])
+        if res.spin_polarization is not None:
+            if spin_pol_arr is None:
+                spin_pol_arr = np.empty((3, energies.size), dtype=np.float64)
+            spin_pol_arr[:, idx] = res.spin_polarization[:, 0]
 
     return EnergyScanResult(
         energies_ev=energies,
@@ -650,8 +671,11 @@ def scan_energy(
         phi_deg=float(phi_deg),
         direct_signal=direct,
         cross_section=cross,
-        algorithm=config.solver.algorithm.value,
+        algorithm=algorithm_name,
         metadata=config.to_canonical_dict(),
+        spin_up=spin_up_arr,
+        spin_down=spin_dn_arr,
+        spin_polarization=spin_pol_arr,
     )
 
 
@@ -664,7 +688,7 @@ def scan_stereogram(
     *,
     equal_solid_angle: bool = True,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     lmaxt_override: int | None = None,
@@ -724,7 +748,7 @@ def run_ped_multi_emitter(
     phi_deg: ArrayLike,
     *,
     initl: int = 2,
-    ipotc: int = 1,
+    ipotc: int | None = None,
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
@@ -742,8 +766,18 @@ def run_ped_multi_emitter(
 
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
+    if th.shape != ph.shape or th.ndim != 1 or th.size == 0:
+        raise ValueError("theta_deg and phi_deg must be non-empty 1D arrays of matching length")
     direct_sum = np.zeros(th.size, dtype=np.float64)
     cross_sum = np.zeros(th.size, dtype=np.float64)
+    spin_up_sum: NDArray[np.float64] | None = None
+    spin_dn_sum: NDArray[np.float64] | None = None
+    spin_pol_num: NDArray[np.float64] | None = None
+    algorithm_name = (
+        f"Dirac-{config.solver.algorithm.value}"
+        if config.muffin_tin.relativistic_mode == "dirac"
+        else config.solver.algorithm.value
+    )
 
     for clu, wt in zip(clusters, w_norm, strict=True):
         if wt == 0.0:
@@ -760,8 +794,26 @@ def run_ped_multi_emitter(
             scan_is_theta=scan_is_theta,
             lmaxt_override=lmaxt_override,
         )
+        algorithm_name = res.algorithm
         direct_sum += float(wt) * res.direct_signal
         cross_sum += float(wt) * res.cross_section
+        if res.spin_up is not None and res.spin_down is not None:
+            if spin_up_sum is None:
+                spin_up_sum = np.zeros(th.size, dtype=np.float64)
+            if spin_dn_sum is None:
+                spin_dn_sum = np.zeros(th.size, dtype=np.float64)
+            spin_up_sum += float(wt) * res.spin_up
+            spin_dn_sum += float(wt) * res.spin_down
+            if res.spin_polarization is not None:
+                if spin_pol_num is None:
+                    spin_pol_num = np.zeros((3, th.size), dtype=np.float64)
+                spin_pol_num += float(wt) * res.spin_polarization * (res.spin_up + res.spin_down)
+
+    spin_pol_out: NDArray[np.float64] | None = None
+    if spin_up_sum is not None and spin_dn_sum is not None and spin_pol_num is not None:
+        tot_spin = spin_up_sum + spin_dn_sum
+        with np.errstate(divide="ignore", invalid="ignore"):
+            spin_pol_out = np.where(tot_spin > 1e-30, spin_pol_num / tot_spin, 0.0)
 
     meta = config.to_canonical_dict()
     meta["n_emitters"] = len(clusters)
@@ -772,6 +824,9 @@ def run_ped_multi_emitter(
         energy_ev=config.kinetic_energy_ev,
         direct_signal=direct_sum,
         cross_section=cross_sum,
-        algorithm=config.solver.algorithm.value,
+        algorithm=algorithm_name,
         metadata=meta,
+        spin_up=spin_up_sum,
+        spin_down=spin_dn_sum,
+        spin_polarization=spin_pol_out,
     )

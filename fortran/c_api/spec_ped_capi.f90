@@ -74,8 +74,18 @@ contains
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
 
+    if (n_pts > 0_i32) then
+      direct_out = 0.0_c_double
+      cross_out = 0.0_c_double
+    end if
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -149,9 +159,16 @@ contains
     complex(wp), allocatable :: tg_mat(:, :)
     integer(i32), allocatable :: offsets(:)
 
-    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. max_iter <= 0_i32) then
-      rho_out = 0.0_wp
-      n_iter_out = 0_i32
+    rho_out = 0.0_c_double
+    n_iter_out = 0_c_int32_t
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. max_iter <= 0_i32 .or. &
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -184,6 +201,12 @@ contains
     complex(c_double_complex), intent(out) :: tl_out(lmax + 1_c_int32_t)
     integer(c_int32_t) :: ierr
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    delta_out = 0.0_c_double
+    tl_out = (0.0_c_double, 0.0_c_double)
     call solve_radial_phase_shifts(r_mesh, v_pot_ry, e_kin_ry, lmax, delta_out, tl_out, ierr)
   end function msspec_radial_phase_shifts
 
@@ -211,6 +234,19 @@ contains
     real(wp) :: ion_arr(0:100)
     logical :: charelx_flag
 
+    k_re_out = 0.0_c_double
+    k_im_out = 0.0_c_double
+    rad_out = (0.0_c_double, 0.0_c_double)
+    vcon_re_out = 0.0_c_double
+    vcon_im_out = 0.0_c_double
+    eftr_out = 0.0_c_double
+    if (n_types > 0_i32) lmax_type_out = 0_c_int32_t
+    if (lmaxt >= 0_i32 .and. n_types > 0_i32) tl_out = (0.0_c_double, 0.0_c_double)
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
     ion_arr(0:100) = ionicity_by_z(1:101)
     charelx_flag = (charelx_ex /= 0_c_int32_t)
 
@@ -218,6 +254,7 @@ contains
                         lmaxt, ihole, l0i, charelx_flag, i_exc_pot, i_relc, lmax_mode, &
                         e_kin_ry, gamma_ry, ion_arr, ovlpfac, &
                         lmax_type_out, k_wave, tl_out, rad_out, vcon, eftr_out, ierr)
+    if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double)
     k_im_out = aimag(k_wave)
@@ -256,8 +293,16 @@ contains
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
 
+    sigma_out = 0.0_c_double
+    sigma0_out = 0.0_c_double
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -322,7 +367,18 @@ contains
     type(cluster_t) :: clu
     type(tmatrix_t) :: tmat
 
-    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32) then
+    if (n_pts > 0_i32) then
+      amp_re_out = 0.0_c_double
+      amp_im_out = 0.0_c_double
+      intensity_out = 0.0_c_double
+    end if
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
+        lmax_global < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -373,8 +429,18 @@ contains
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
 
+    if (n_pts > 0_i32) then
+      direct_out = 0.0_c_double
+      cross_out = 0.0_c_double
+    end if
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -425,6 +491,12 @@ contains
     integer(c_int32_t) :: ierr
     real(wp) :: c_inv2
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    delta_out = 0.0_c_double
+    tl_out = (0.0_c_double, 0.0_c_double)
     c_inv2 = merge(0.0_wp, C_RY_INV2, use_nr_limit /= 0_c_int32_t)
     call solve_dirac_phase_shifts_uniform(nr, r_mesh, v_pot_ry, e_kin_ry, lmax, z_nuc, &
                                           c_inv2, delta_out, tl_out, ierr)
@@ -454,6 +526,22 @@ contains
     complex(wp) :: k_wave, rad_m, rad_p, vcon
     logical :: charelx_flag
 
+    k_re_out = 0.0_c_double
+    k_im_out = 0.0_c_double
+    rad_minus_re = 0.0_c_double
+    rad_minus_im = 0.0_c_double
+    rad_plus_re = 0.0_c_double
+    rad_plus_im = 0.0_c_double
+    vcon_re_out = 0.0_c_double
+    vcon_im_out = 0.0_c_double
+    eftr_out = 0.0_c_double
+    if (n_types > 0_i32) lmax_type_out = 0_c_int32_t
+    if (lmaxt >= 0_i32 .and. n_types > 0_i32) tl_kappa_out = (0.0_c_double, 0.0_c_double)
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
     ion_arr(0:100) = ionicity_by_z(1:101)
     charelx_flag = (charelx_ex /= 0_c_int32_t)
 
@@ -462,6 +550,7 @@ contains
                               i_exc_pot, lmax_mode, use_nr_limit, e_kin_ry, gamma_ry, &
                               ion_arr, ovlpfac, lmax_type_out, k_wave, tl_kappa_out, &
                               rad_m, rad_p, vcon, eftr_out, ierr)
+    if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double)
     k_im_out = aimag(k_wave)
@@ -513,8 +602,21 @@ contains
     type(ped_request_t) :: req
     integer(i32) :: nkap
 
+    if (n_pts > 0_i32) then
+      direct_out = 0.0_c_double
+      cross_out = 0.0_c_double
+      spin_up_out = 0.0_c_double
+      spin_dn_out = 0.0_c_double
+      spin_pol_out = 0.0_c_double
+    end if
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -603,8 +705,16 @@ contains
     type(ped_request_t) :: req
     integer(i32) :: nkap
 
+    sigma_out = 0.0_c_double
+    sigma0_out = 0.0_c_double
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -663,6 +773,11 @@ contains
     integer(c_int32_t) :: ierr
     real(wp) :: c_inv2
 
+    if (lmax < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    t_mat_out = (0.0_c_double, 0.0_c_double)
     c_inv2 = merge(0.0_wp, C_RY_INV2, use_nr_limit /= 0_c_int32_t)
     call solve_dirac_magnetic_tmatrix_uniform(nr, r_mesh, v_pot_ry, b_xc_ry, e_kin_ry, lmax, &
                                               z_nuc, c_inv2, theta_m_rad, phi_m_rad, &
@@ -698,6 +813,25 @@ contains
     complex(wp) :: k_wave, rad_m, rad_p, vcon
     logical :: charelx_flag
 
+    k_re_out = 0.0_c_double
+    k_im_out = 0.0_c_double
+    rad_minus_re = 0.0_c_double
+    rad_minus_im = 0.0_c_double
+    rad_plus_re = 0.0_c_double
+    rad_plus_im = 0.0_c_double
+    vcon_re_out = 0.0_c_double
+    vcon_im_out = 0.0_c_double
+    eftr_out = 0.0_c_double
+    if (n_types > 0_i32) lmax_type_out = 0_c_int32_t
+    if (lmaxt >= 0_i32 .and. n_types > 0_i32) then
+      tl_kappa_out = (0.0_c_double, 0.0_c_double)
+      t_mat_mag_out = (0.0_c_double, 0.0_c_double)
+    end if
+    if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
     ion_arr(0:100) = ionicity_by_z(1:101)
     charelx_flag = (charelx_ex /= 0_c_int32_t)
 
@@ -707,6 +841,7 @@ contains
                                        ion_arr, ovlpfac, b_xc_type_ry, theta_m_rad, phi_m_rad, &
                                        lmax_type_out, k_wave, tl_kappa_out, t_mat_mag_out, &
                                        rad_m, rad_p, vcon, eftr_out, ierr)
+    if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double); k_im_out = aimag(k_wave)
     rad_minus_re = real(rad_m, kind=c_double); rad_minus_im = aimag(rad_m)
@@ -755,8 +890,21 @@ contains
     type(ped_request_t) :: req
     integer(i32) :: nch
 
+    if (n_pts > 0_i32) then
+      direct_out = 0.0_c_double
+      cross_out = 0.0_c_double
+      spin_up_out = 0.0_c_double
+      spin_dn_out = 0.0_c_double
+      spin_pol_out = 0.0_c_double
+    end if
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. n_pts <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -825,8 +973,16 @@ contains
     type(ped_request_t) :: req
     integer(i32) :: nch
 
+    sigma_out = 0.0_c_double
+    sigma0_out = 0.0_c_double
     if (n_atoms <= 0_i32 .or. n_types <= 0_i32 .or. &
-        absorber_idx < 1_i32 .or. absorber_idx > n_atoms) then
+        absorber_idx < 1_i32 .or. absorber_idx > n_atoms .or. &
+        lmax_global < 0_i32 .or. istep_lf <= 0_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    if (any(atom_type < 1_i32 .or. atom_type > n_types) .or. &
+        any(lmax_type < 0_i32 .or. lmax_type > lmax_global)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
