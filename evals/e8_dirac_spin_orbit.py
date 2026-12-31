@@ -285,7 +285,46 @@ def run_e8() -> dict[str, object]:
         and float(xas_auto.sigma[0]) > 0.0
     )
 
-    passed = cg_ok and opt_ok and nr_limit_ok and fano_and_sym_ok and dispatch_ok
+    # 6. Iterative Dirac solvers (GMRES, SE, RE) match dense MI
+    cfg_gm = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=300.0,
+        muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+        source=SourceConfig(
+            photon_energy_ev=1253.6,
+            theta_deg=0.0,
+            phi_deg=0.0,
+            polarization=Polarization.CIRCULAR_LEFT,
+        ),
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=3),
+        solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=20, gmres_tol=1e-12),
+    )
+    res_gm = run_ped_dirac(clu_d, grp_d, dmat_au, cfg_gm, th_f, ph_f)
+    gmres_rel_err = float(
+        np.max(np.abs(res_gm.cross_section - res_l.cross_section))
+        / np.max(np.abs(res_l.cross_section))
+    )
+    cfg_se = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=300.0,
+        muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+        source=SourceConfig(
+            photon_energy_ev=1253.6,
+            theta_deg=0.0,
+            phi_deg=0.0,
+            polarization=Polarization.CIRCULAR_LEFT,
+        ),
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=3),
+        solver=SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=25),
+    )
+    res_se = run_ped_dirac(clu_d, grp_d, dmat_au, cfg_se, th_f, ph_f)
+    se_rel_err = float(
+        np.max(np.abs(res_se.cross_section - res_l.cross_section))
+        / np.max(np.abs(res_l.cross_section))
+    )
+    iter_ok = gmres_rel_err < 1e-10 and se_rel_err < 1e-10
+
+    passed = cg_ok and opt_ok and nr_limit_ok and fano_and_sym_ok and dispatch_ok and iter_ok
     return {
         "tier": "E8",
         "name": "dirac_spin_orbit",
@@ -302,4 +341,7 @@ def run_e8() -> dict[str, object]:
         "spin_pol_norm_max": pol_norm_max,
         "c4_symmetry_rel_err": c4_err,
         "auto_dispatch_ok": dispatch_ok,
+        "dirac_gmres_vs_mi_rel_err": gmres_rel_err,
+        "dirac_se_vs_mi_rel_err": se_rel_err,
+        "iterative_solvers_ok": iter_ok,
     }

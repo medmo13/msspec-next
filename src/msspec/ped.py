@@ -29,6 +29,7 @@ _ALGO_CODE = {
     MSAlgorithm.SE: 2,
     MSAlgorithm.RE: 3,
     MSAlgorithm.CE: 4,
+    MSAlgorithm.GMRES: 5,
 }
 
 _MFP_CODE = {
@@ -269,6 +270,12 @@ def run_ped_dirac(
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
+    algo_code = _ALGO_CODE.get(config.solver.algorithm, 0)
+    if algo_code not in (0, 2, 3, 5):
+        raise ValueError(
+            f"Dirac PED supports MI, SE, RE, GMRES; got {config.solver.algorithm.value!r}"
+        )
+
     ierr = int(
         capi.lib.msspec_ped_dirac_scan(
             n_atoms,
@@ -292,6 +299,14 @@ def run_ped_dirac(
             int(ipol),
             int(imod),
             int(imfp),
+            int(algo_code),
+            int(config.solver.scattering_order),
+            int(config.solver.renorm_mode),
+            int(config.solver.renorm_order),
+            float(config.solver.renorm_omega.real),
+            float(config.solver.renorm_omega.imag),
+            int(config.solver.gmres_restart),
+            float(config.solver.gmres_tol),
             int(legacy_flag),
             int(idwsph),
             int(iatts),
@@ -330,7 +345,7 @@ def run_ped_dirac(
         energy_ev=config.kinetic_energy_ev,
         direct_signal=direct,
         cross_section=cross,
-        algorithm="Dirac-MI",
+        algorithm=f"Dirac-{config.solver.algorithm.value}",
         metadata=meta,
         spin_up=spin_up,
         spin_down=spin_dn,

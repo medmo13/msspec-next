@@ -8,7 +8,7 @@ module spec_xas_dirac
   use spec_types, only: cluster_t, ped_request_t, mfp_value
   use spec_spin_angular, only: n_dirac_kappa, index_to_kappa, kappa_to_l, &
                                kappa_to_two_j, kappa_to_index, dirac_channel_index
-  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac_mi
+  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac
   use spec_dipole_dirac, only: build_e1_dirac_matrix
   implicit none
   private
@@ -112,8 +112,7 @@ contains
     c_xas = 4.0_wp * pi_use * alpha_use * max(req%e_photon, 1.0_wp) * max(vkr, 1.0e-12_wp)
     wt_i = 0.5_wp
 
-    call solve_tau_dirac_mi(clu, dtmat, k_eff, req%lf2, req%legacy_compat, &
-                            tau_d, d_offsets, ierr)
+    call solve_tau_dirac(clu, dtmat, req, k_eff, tau_d, d_offsets, ierr)
     if (ierr /= MSSPEC_OK) return
     call build_e1_dirac_matrix(req, pi_use, m_rel, nch_i, nch_f)
 

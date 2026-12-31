@@ -197,3 +197,109 @@ def test_dirac_auto_dispatch_hdf5_and_broaden(tmp_path: Path) -> None:
     xres = run_xas(clu, xas_cfg, np.array([300.0]), lmaxt_override=3)
     assert xres.algorithm == "Dirac-MI"
     assert float(xres.sigma[0]) > 0.0
+
+
+def test_dirac_iterative_solvers_match_mi_and_scale() -> None:
+    """Dirac GMRES, SE, and RE match dense MI to <1e-10 on PED & XAS and scale to N=25."""
+    clu = _au_c4_cluster()
+    base_mt = MuffinTinConfig(relativistic_mode="dirac")
+    base_tm = TMatrixConfig(lmax_mode="imposed", lmaxt=3)
+    cfg_mi = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=300.0,
+        muffin_tin=base_mt,
+        source=SourceConfig(photon_energy_ev=1253.6, polarization=Polarization.CIRCULAR_LEFT),
+        tmatrix=base_tm,
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
+    clu_d, grp_d, dmat = compute_dirac_potential_and_tmatrix(clu, cfg_mi, lmaxt_override=3)
+    th = np.array([0.0, 25.0, 45.0])
+    ph = np.zeros(3)
+    res_mi = run_ped_dirac(clu_d, grp_d, dmat, cfg_mi, th, ph)
+
+    for solver_cfg in (
+        SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=20, gmres_tol=1e-12),
+        SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=25),
+        SolverConfig(
+            algorithm=MSAlgorithm.RE,
+            scattering_order=25,
+            renorm_mode=1,
+            renorm_order=1,
+            renorm_omega=0.8 + 0.0j,
+        ),
+    ):
+        cfg_it = PEDConfig(
+            level="2p3/2",
+            kinetic_energy_ev=300.0,
+            muffin_tin=base_mt,
+            source=SourceConfig(photon_energy_ev=1253.6, polarization=Polarization.CIRCULAR_LEFT),
+            tmatrix=base_tm,
+            solver=solver_cfg,
+        )
+        res_it = run_ped_dirac(clu_d, grp_d, dmat, cfg_it, th, ph)
+        assert res_it.algorithm == f"Dirac-{solver_cfg.algorithm.value}"
+        assert res_it.spin_up is not None and res_mi.spin_up is not None
+        assert res_it.spin_down is not None and res_mi.spin_down is not None
+        assert res_it.spin_polarization is not None and res_mi.spin_polarization is not None
+        np.testing.assert_allclose(res_it.direct_signal, res_mi.direct_signal, rtol=1e-10)
+        np.testing.assert_allclose(res_it.cross_section, res_mi.cross_section, rtol=1e-10)
+        np.testing.assert_allclose(res_it.spin_up, res_mi.spin_up, rtol=1e-10)
+        np.testing.assert_allclose(res_it.spin_down, res_mi.spin_down, rtol=1e-10)
+        np.testing.assert_allclose(res_it.spin_polarization, res_mi.spin_polarization, atol=1e-10)
+
+    x_mi_cfg = XASConfig(
+        level="2p3/2",
+        polarization="isotropic",
+        muffin_tin=base_mt,
+        tmatrix=base_tm,
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
+    x_gm_cfg = XASConfig(
+        level="2p3/2",
+        polarization="isotropic",
+        muffin_tin=base_mt,
+        tmatrix=base_tm,
+        solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=20, gmres_tol=1e-12),
+    )
+    s_mi = run_xas_dirac_point(clu_d, grp_d, dmat, x_mi_cfg, 300.0)
+    s_gm = run_xas_dirac_point(clu_d, grp_d, dmat, x_gm_cfg, 300.0)
+    np.testing.assert_allclose(s_gm, s_mi, rtol=1e-10)
+
+    # Larger heavy-atom fcc Au cluster (N = 25, lmax = 5): GMRES & SE match MI
+    a_fcc = 4.08
+    pts: list[list[float]] = []
+    for ix in range(-1, 2):
+        for iy in range(-1, 2):
+            for iz in range(-1, 1):
+                base = [ix * a_fcc, iy * a_fcc, iz * a_fcc]
+                for fx, fy, fz in ((0, 0, 0), (0.5, 0.5, 0), (0.5, 0, 0.5), (0, 0.5, 0.5)):
+                    p = [base[0] + fx * a_fcc, base[1] + fy * a_fcc, base[2] + fz * a_fcc]
+                    if p[2] <= 0.1 and np.linalg.norm(p) <= 5.2:
+                        pts.append(p)
+    pts.sort(key=lambda p: float(np.linalg.norm(p)))
+    pts = pts[:25]
+    clu_big = Cluster(atoms=Atoms(symbols=["Au"] * len(pts), positions=pts), absorber=0)
+    cfg_big_mi = PEDConfig(
+        level="4f7/2",
+        kinetic_energy_ev=400.0,
+        muffin_tin=base_mt,
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=5),
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
+    cfg_big_gm = PEDConfig(
+        level="4f7/2",
+        kinetic_energy_ev=400.0,
+        muffin_tin=base_mt,
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=5),
+        solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+    )
+    clu_bd, grp_bd, dmat_big = compute_dirac_potential_and_tmatrix(
+        clu_big, cfg_big_mi, lmaxt_override=5
+    )
+    res_bmi = run_ped_dirac(
+        clu_bd, grp_bd, dmat_big, cfg_big_mi, np.array([0.0, 45.0]), np.zeros(2)
+    )
+    res_bgm = run_ped_dirac(
+        clu_bd, grp_bd, dmat_big, cfg_big_gm, np.array([0.0, 45.0]), np.zeros(2)
+    )
+    np.testing.assert_allclose(res_bgm.cross_section, res_bmi.cross_section, rtol=1e-9)

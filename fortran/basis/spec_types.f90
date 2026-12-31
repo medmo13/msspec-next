@@ -34,13 +34,15 @@ module spec_types
     integer(i32) :: ipol = 0_i32                ! 0 = unpolarized (NEPS=2), 1 = p-lin, -1 = s-lin
     integer(i32) :: imod = 1_i32                ! 1 = rotate sample, 0 = rotate detector
     integer(i32) :: imfp = 2_i32                ! -1=off, 0=fixed, 2=Seah-Dench
-    integer(i32) :: algorithm = 0_i32           ! 0=MI, 1=SM, 2=SE, 3=RE, 4=CE
+    integer(i32) :: algorithm = 0_i32           ! 0=MI, 1=SM, 2=SE, 3=RE, 4=CE, 5=GMRES
     integer(i32) :: n_scat = 3_i32              ! scattering order for SM/SE/RE
     integer(i32) :: i_ren = 0_i32               ! renormalization mode (0..5)
     integer(i32) :: n_ren = 1_i32               ! renormalization order
     complex(wp) :: ren_omega = (1.0_wp, 0.0_wp) ! renormalization parameter omega
     integer(i32) :: ce_ngr = 2_i32              ! group size for CE
     integer(i32) :: ra_cutoff = 0_i32           ! 0 = exact Gaunt, >=1 = matrix-free Rehr-Albers order
+    integer(i32) :: gmres_restart = 30_i32      ! restart length m for iterative GMRES(m)
+    real(wp) :: gmres_tol = 1.0e-10_wp          ! relative residual tolerance for GMRES(m)
     integer(i32) :: legacy_compat = 0_i32       ! 1=legacy FP64 constants, 0=CODATA
     integer(i32) :: idwsph = 0_i32              ! 0=Debye-Waller factor, 1=off
     integer(i32) :: iatts = 1_i32               ! 1=surface attenuation on, 0=off

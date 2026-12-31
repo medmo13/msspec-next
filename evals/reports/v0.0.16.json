@@ -1,0 +1,198 @@
+{
+  "version": "0.0.16",
+  "mode": "fast",
+  "all_passed": true,
+  "oracles": {
+    "passed": true,
+    "skipped": true
+  },
+  "tiers": [
+    {
+      "tier": "E0",
+      "name": "input_equivalence_schema",
+      "passed": true,
+      "roundtrip_diffs": 0,
+      "vint_mismatch_caught": true
+    },
+    {
+      "tier": "E1",
+      "name": "math_kernels",
+      "passed": true,
+      "checks": [
+        {
+          "kernel": "ylm_all",
+          "lmax": 60,
+          "all_finite": true,
+          "max_abs_err": 1.0524914273446484e-13,
+          "max_rel_err": 3.696804375212143e-14,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "sph_hankel1",
+          "lmax": 30,
+          "all_finite": true,
+          "max_rel_err": 4.955240764961058e-14,
+          "tol": 1e-12,
+          "passed": true
+        },
+        {
+          "kernel": "wigner_d",
+          "lmax": 20,
+          "max_identity_err": 1.5543122344752192e-15,
+          "max_unitarity_err": 2.4424906541753444e-15,
+          "max_group_err": 9.992007221626409e-16,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "gaunt",
+          "lmax": 30,
+          "max_abs_err": 2.831068712794149e-15,
+          "wigner_3j_err": 0.0,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "snell_refract",
+          "max_abs_err": 1.1102230246251565e-16,
+          "tol": 1e-15,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E3",
+      "name": "physics_invariants",
+      "passed": true,
+      "checks": {
+        "p1_determinism_0ulp": true,
+        "positivity_and_finite": true,
+        "p2_mi_vs_sm35": true,
+        "p2_mi_vs_se35": true,
+        "p2_re1_vs_se35": true,
+        "p2_re08_vs_mi": true,
+        "p2_ce5_vs_mi": true,
+        "eig_spectral_radius": true,
+        "snell_refraction_shift": true,
+        "debye_waller_damping": true,
+        "c4_azimuthal_symmetry": true
+      },
+      "metrics": {
+        "mi_vs_sm35_max_rel": 2.429629848673925e-15,
+        "mi_vs_sm35_l2": 6.045061605968466e-16,
+        "mi_vs_se35_max_rel": 2.429629848673925e-15,
+        "re1_vs_se35_max_rel": 0.0,
+        "re08_vs_mi_max_rel": 8.815830776714341e-14,
+        "ce5_vs_mi_max_rel": 0.0,
+        "mgo_spectral_radius": 0.378122398349044,
+        "mgo_eig_iters": 200,
+        "snell_vint10_l2_shift": 0.030667910647046773,
+        "debye_waller_l2_shift": 0.02743738492583612,
+        "c4_max_rel_err": 2.8470020746399475e-16
+      }
+    },
+    {
+      "tier": "E5",
+      "name": "perf_and_memory",
+      "passed": true,
+      "static_bss_bytes": 8,
+      "peak_rss_mb": 1342.2734375,
+      "rss_growth_100x_mb": 0.0,
+      "leak_ok": true,
+      "benchmarks": [
+        {
+          "material": "MgO",
+          "n_atoms": 23,
+          "lmax": 11,
+          "elapsed_s": 3.756625254987739
+        },
+        {
+          "material": "AlN",
+          "n_atoms": 37,
+          "lmax": 11,
+          "elapsed_s": 14.324403359991265
+        }
+      ]
+    },
+    {
+      "tier": "E6",
+      "name": "engineering_gates",
+      "passed": true,
+      "version": "0.0.16",
+      "version_locked_below_0_1_0": true,
+      "library_path": "/home/mohammed/Desktop/REAL-WORK/MsSpec_dev_2.0.0/msspec-next/.venv/lib/python3.11/site-packages/msspec/_libs/libmsspec_spec.so",
+      "library_exists": true,
+      "static_bss_bytes": 8,
+      "bss_limit_bytes": 10485760,
+      "bss_ok": true,
+      "fortran_stop_symbols": [],
+      "zero_stop_ok": true,
+      "f77_files": [],
+      "legacy_compiler_flags": [],
+      "zero_f77_ok": true
+    },
+    {
+      "tier": "E7",
+      "name": "differential_matrix_and_precision",
+      "passed": true,
+      "precision_and_analytic": {
+        "name": "mpmath_precision_and_independent_oracle",
+        "passed": true,
+        "mpmath_checks": [
+          {
+            "kernel": "ylm_all_mpmath",
+            "max_rel_err": 3.477673302299327e-14,
+            "passed": true
+          },
+          {
+            "kernel": "sph_hankel1_mpmath",
+            "max_rel_err": 2.057915535036397e-15,
+            "passed": true
+          },
+          {
+            "kernel": "snell_grazing_mpmath",
+            "max_abs_err": 2.220446049250313e-16,
+            "passed": true
+          },
+          {
+            "kernel": "gaunt_l15_exact",
+            "max_abs_err": 3.885780586188048e-16,
+            "passed": true
+          }
+        ],
+        "independent_2atom_oracle": {
+          "aed_2atom_rel_err": 3.7401356423421247e-16,
+          "leed_2atom_rel_err": 2.9123217150074213e-13,
+          "xas_positive_finite": true,
+          "passed": true
+        }
+      },
+      "n_matrix_cases": 0,
+      "n_matrix_pass": 0,
+      "n_known_legacy_bugs": 0,
+      "n_matrix_diff": 0,
+      "matrix_results": []
+    },
+    {
+      "tier": "E8",
+      "name": "dirac_spin_orbit",
+      "passed": true,
+      "cg_max_err": 2.220446049250313e-16,
+      "optical_theorem_max_err": 2.220446049250313e-16,
+      "ped_nr_limit_rel_err": 6.266975524664791e-16,
+      "ped_subshell_add_err": 1.6962140459731686e-16,
+      "xas_nr_limit_rel_err": 1.691360056170412e-16,
+      "xas_subshell_add_err": 3.3921116342555185e-16,
+      "au_fano_max_pz": 0.5179519481222487,
+      "au_helicity_reversal_err": 3.3306690738754696e-16,
+      "spin_sum_rel_err": 0.0,
+      "spin_pol_norm_max": 0.5179519481222487,
+      "c4_symmetry_rel_err": 3.8927230630184147e-16,
+      "auto_dispatch_ok": true,
+      "dirac_gmres_vs_mi_rel_err": 3.0039763299290983e-14,
+      "dirac_se_vs_mi_rel_err": 8.010603546477595e-16,
+      "iterative_solvers_ok": true
+    }
+  ]
+}

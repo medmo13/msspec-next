@@ -22,6 +22,7 @@ class MSAlgorithm(StrEnum):
     SE = "SE"
     CE = "CE"
     SM = "SM"
+    GMRES = "GMRES"
 
 
 class ExchangeCorrelation(StrEnum):
@@ -149,6 +150,8 @@ class SolverConfig:
     ce_group_size: int = 2
     ra_cutoff: int = 0
     ra_cutoff_damping: float = 0.0
+    gmres_restart: int = 30
+    gmres_tol: float = 1e-10
     mean_free_path: MeanFreePathModel = MeanFreePathModel.SEAH_DENCH
     mfp_ang: float | None = None
     parity_mode: ParityMode = ParityMode.CODATA
@@ -162,6 +165,10 @@ class SolverConfig:
             raise ValueError("ce_group_size must be >= 1")
         if self.ra_cutoff < 0:
             raise ValueError("ra_cutoff must be >= 0")
+        if self.gmres_restart < 2:
+            raise ValueError("gmres_restart must be >= 2")
+        if self.gmres_tol <= 0.0:
+            raise ValueError("gmres_tol must be > 0")
 
 
 @dataclass(frozen=True, slots=True)

@@ -276,6 +276,12 @@ def run_xas_dirac_point(
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
     e_ph = float(kinetic_energy_ev if config.photon_energy_ev is None else config.photon_energy_ev)
 
+    algo_code = _ALGO_CODE.get(config.solver.algorithm, 0)
+    if algo_code not in (0, 2, 3, 5):
+        raise ValueError(
+            f"Dirac XAS supports MI, SE, RE, GMRES; got {config.solver.algorithm.value!r}"
+        )
+
     capi = get_capi()
     sig_p = capi.ffi.new("double *")
     sig0_p = capi.ffi.new("double *")
@@ -300,6 +306,14 @@ def run_xas_dirac_point(
             int(istep_lf),
             int(kap_sel),
             int(imfp),
+            int(algo_code),
+            int(config.solver.scattering_order),
+            int(config.solver.renorm_mode),
+            int(config.solver.renorm_order),
+            float(config.solver.renorm_omega.real),
+            float(config.solver.renorm_omega.imag),
+            int(config.solver.gmres_restart),
+            float(config.solver.gmres_tol),
             int(legacy_flag),
             float(kinetic_energy_ev),
             e_ph,
@@ -377,7 +391,9 @@ def run_xas(
         energies_ev=en,
         sigma=sigma,
         sigma0=sigma0,
-        algorithm="Dirac-MI" if use_dirac else config.solver.algorithm.value,
+        algorithm=f"Dirac-{config.solver.algorithm.value}"
+        if use_dirac
+        else config.solver.algorithm.value,
         metadata={
             "level": config.level,
             "polarization": str(config.polarization),

@@ -471,6 +471,8 @@ contains
       n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
       n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_kappa_flat, &
       li, lf1, lf2, istep_lf, kappa_i_sel, ipol, imod, imfp, &
+      algorithm, n_scat, i_ren, n_ren, ren_omega_re, ren_omega_im, &
+      gmres_restart, gmres_tol, &
       legacy_compat, idwsph, iatts, &
       e_kin, e_photon, v_int, xmfp0, th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, &
       scan_is_theta, rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
@@ -487,6 +489,8 @@ contains
         tl_kappa_flat(2_c_int32_t * lmax_global + 1_c_int32_t, n_types)
     integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, kappa_i_sel
     integer(c_int32_t), value, intent(in) :: ipol, imod, imfp, legacy_compat, idwsph, iatts
+    integer(c_int32_t), value, intent(in) :: algorithm, n_scat, i_ren, n_ren, gmres_restart
+    real(c_double), value, intent(in) :: ren_omega_re, ren_omega_im, gmres_tol
     real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
     real(c_double), value, intent(in) :: th_lum_deg, ph_lum_deg, th0_deg, ph0_deg
     integer(c_int32_t), value, intent(in) :: scan_is_theta
@@ -533,6 +537,13 @@ contains
     req%ipol = ipol
     req%imod = imod
     req%imfp = imfp
+    req%algorithm = algorithm
+    req%n_scat = n_scat
+    req%i_ren = i_ren
+    req%n_ren = n_ren
+    req%ren_omega = cmplx(ren_omega_re, ren_omega_im, kind=wp)
+    req%gmres_restart = gmres_restart
+    req%gmres_tol = gmres_tol
     req%legacy_compat = legacy_compat
     req%idwsph = idwsph
     req%iatts = iatts
@@ -556,7 +567,9 @@ contains
   function msspec_xas_dirac_point( &
       n_atoms, absorber_idx, coords, atom_type, uj2, z_surf, &
       n_types, lmax_global, lmax_type, k_re, k_im, ipotc, tl_kappa_flat, &
-      li, lf1, lf2, istep_lf, kappa_i_sel, imfp, legacy_compat, &
+      li, lf1, lf2, istep_lf, kappa_i_sel, imfp, &
+      algorithm, n_scat, i_ren, n_ren, ren_omega_re, ren_omega_im, &
+      gmres_restart, gmres_tol, legacy_compat, &
       e_kin, e_photon, v_int, xmfp0, &
       rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
       pol_mode, pol_vec, sigma_out, sigma0_out) &
@@ -570,6 +583,8 @@ contains
     complex(c_double_complex), intent(in) :: &
         tl_kappa_flat(2_c_int32_t * lmax_global + 1_c_int32_t, n_types)
     integer(c_int32_t), value, intent(in) :: li, lf1, lf2, istep_lf, kappa_i_sel
+    integer(c_int32_t), value, intent(in) :: algorithm, n_scat, i_ren, n_ren, gmres_restart
+    real(c_double), value, intent(in) :: ren_omega_re, ren_omega_im, gmres_tol
     integer(c_int32_t), value, intent(in) :: imfp, legacy_compat, pol_mode
     real(c_double), value, intent(in) :: e_kin, e_photon, v_int, xmfp0
     real(c_double), value, intent(in) :: rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im
@@ -610,6 +625,13 @@ contains
     req%lf2 = lf2
     req%istep_lf = istep_lf
     req%imfp = imfp
+    req%algorithm = algorithm
+    req%n_scat = n_scat
+    req%i_ren = i_ren
+    req%n_ren = n_ren
+    req%ren_omega = cmplx(ren_omega_re, ren_omega_im, kind=wp)
+    req%gmres_restart = gmres_restart
+    req%gmres_tol = gmres_tol
     req%legacy_compat = legacy_compat
     req%e_kin = e_kin
     req%e_photon = e_photon

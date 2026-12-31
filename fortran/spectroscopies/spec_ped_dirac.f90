@@ -15,7 +15,7 @@ module spec_ped_dirac
   use spec_spin_angular, only: n_dirac_kappa, n_dirac_channels, index_to_kappa, &
                                kappa_to_l, kappa_to_two_j, dirac_channel_index, &
                                cg_spin_angular
-  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac_mi
+  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac
   use spec_dipole_dirac, only: build_e1_dirac_matrix
   implicit none
   private
@@ -135,8 +135,7 @@ contains
     k2_abs = real(k_eff * conjg(k_eff), kind=wp)
     cfm = 4.0_wp * pi_use * alpha_use * req%e_photon
 
-    call solve_tau_dirac_mi(clu, dtmat, k_eff, req%lf2, req%legacy_compat, &
-                            tau_d, d_offsets, ierr)
+    call solve_tau_dirac(clu, dtmat, req, k_eff, tau_d, d_offsets, ierr)
     if (ierr /= MSSPEC_OK) return
 
     call build_e1_dirac_matrix(req, pi_use, m_rel, nch_i, nch_f)

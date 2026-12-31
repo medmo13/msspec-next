@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 10
+EXPECTED_ABI_VERSION = 11
 
 
 def _library_filename() -> str:

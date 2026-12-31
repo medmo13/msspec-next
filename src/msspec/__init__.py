@@ -35,7 +35,7 @@ from msspec.ped import (
 from msspec.results import EIGResult, EnergyScanResult, PEDResult
 from msspec.xas import XASConfig, XASResult, run_xas, run_xas_dirac_point, run_xas_point
 
-__version__ = "0.0.15"
+__version__ = "0.0.16"
 
 __all__ = [
     "__version__",
