@@ -5,8 +5,8 @@ module phagen_driver
   use spec_kinds, only: wp, i32
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
   use phagen_atomic, only: phagen_atom_core_wf
-  use phagen_muffin_tin, only: muffin_tin_t, build_muffin_tin, ANTOAU_PHAGEN
-  use phagen_xc, only: compute_vxc_and_vrel
+  use phagen_muffin_tin, only: muffin_tin_t, build_muffin_tin, dinterp_real, ANTOAU_PHAGEN
+  use phagen_xc, only: compute_vxc_and_vrel, compute_lsda_bxc_radial
   use phagen_scatter_f90, only: csbf_f90, cshf2_f90, defint0_c, integrcm_c, pgenll1m_f90
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_radial_kappa, &
                                   solve_dirac_magnetic_site, rotate_dirac_tmatrix
@@ -467,15 +467,16 @@ contains
                                            rep_idx_1based, lmaxt, ihole, l0i, charelx_ex, &
                                            i_exc_pot, lmax_mode, use_nr_limit, e_kin_ry, &
                                            gamma_ry, ionicity_by_z, ovlpfac, &
-                                           b_xc_type_ry, theta_m_rad, phi_m_rad, &
+                                           b_xc_type_ry, b_xc_mode, theta_m_rad, phi_m_rad, &
                                            lmax_type_out, k_wave_out, tl_kappa_out, &
                                            t_mat_mag_out, rad_minus_out, rad_plus_out, &
                                            vcon_out, eftr_out, ierr)
     ! Full muffin-tin spin-polarized / magnetic Dirac scattering pipeline supporting
-    ! arbitrary per-type exchange fields B_xc (Ry) and non-collinear magnetization
-    ! directions (theta_m_rad, phi_m_rad).
+    ! per-type uniform exchange fields (b_xc_mode == 0, b_xc_type_ry in Ry) or radial
+    ! LSDA exchange fields (b_xc_mode == 1, b_xc_type_ry = site moment in mu_B), plus
+    ! non-collinear magnetization directions (theta_m_rad, phi_m_rad).
     integer(i32), intent(in) :: nat, n_types, lmaxt, ihole, l0i, i_exc_pot
-    integer(i32), intent(in) :: lmax_mode, use_nr_limit
+    integer(i32), intent(in) :: lmax_mode, use_nr_limit, b_xc_mode
     integer(i32), intent(in) :: z_atoms(nat), groupn_1based(nat), rep_idx_1based(n_types)
     real(wp), intent(in) :: coords_ang(3, nat), e_kin_ry, gamma_ry, ovlpfac
     real(wp), intent(in) :: ionicity_by_z(0:100)
@@ -490,13 +491,14 @@ contains
     integer(i32), intent(out) :: ierr
 
     type(muffin_tin_t) :: mt
-    real(wp), allocatable :: coords_bohr(:, :), cwfx(:), b_prof(:)
+    real(wp), allocatable :: coords_bohr(:, :), cwfx(:), b_prof(:), b_hs(:)
     complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :)
     complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:), t_loc(:, :), t_glob(:, :)
     complex(wp), allocatable :: p_tmp(:), q_tmp(:), r_abs(:, :), ramf_abs(:), rpix(:), rid(:), cri(:)
     complex(wp) :: ev, k_rel, arg, ramf_tmp, tl_tmp, dx_norm, dmxx(2)
-    real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), c_inv2
-    integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, np, alloc_stat
+    real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), c_inv2, b_val, db_dummy
+    integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, np, alloc_stat, kmax_n, j_ll
+    integer(i32) :: i1, i2, i3
     integer(i32) :: lmax_na, lmax_abs_calc, nk_na, ik, kappa, nk_tot, nch_na, nch_max
 
     nk_tot = n_dirac_kappa(lmaxt)
@@ -511,7 +513,8 @@ contains
     eftr_out = 0.0_wp
 
     if (nat < 2_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp .or. &
-        lmax_mode < 0_i32 .or. lmax_mode > 2_i32) then
+        lmax_mode < 0_i32 .or. lmax_mode > 2_i32 .or. &
+        (b_xc_mode /= 0_i32 .and. b_xc_mode /= 1_i32)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -621,7 +624,24 @@ contains
         end if
       end do
 
-      b_prof(1:kmx_n) = b_xc_type_ry(na)
+      if (b_xc_mode == 1_i32) then
+        kmax_n = mt%kmax(na)
+        allocate(b_hs(kmax_n))
+        call compute_lsda_bxc_radial(kmax_n, mt%r_hs(1:kmax_n, na), mt%rho_tot(1:kmax_n, na), &
+                                     mt%rs_type(na), b_xc_type_ry(na), b_hs)
+        b_prof(1:kmx_n) = 0.0_wp
+        do j_ll = 1_i32, kmx_n
+          if (mt%rx_ll(j_ll, na) <= mt%rs_type(na)) then
+            call phagen_nearest_1d(mt%r_hs(1:kmax_n, na), kmax_n, mt%rx_ll(j_ll, na), i1, i2, i3)
+            call dinterp_real(mt%r_hs([i1, i2, i3], na), b_hs([i1, i2, i3]), 3_i32, &
+                              mt%rx_ll(j_ll, na), b_val, db_dummy, .false.)
+            b_prof(j_ll) = b_val
+          end if
+        end do
+        deallocate(b_hs)
+      else
+        b_prof(1:kmx_n) = b_xc_type_ry(na)
+      end if
       call solve_dirac_magnetic_site(kmx_n, mt%rx_ll(1:kmx_n, na), vx_ll(1:kmx_n, na), &
                                      b_prof(1:kmx_n), e_kin_ry, lmax_na, mt%nz_type(na), &
                                      c_inv2, sbf, dsbf, shf, dshf, t_loc, ierr, &
@@ -673,5 +693,23 @@ contains
     rad_plus_out = sqrt(dmxx(2) * k_rel / PI_PH / real(l0i + 1_i32, wp))
     ierr = MSSPEC_OK
   end subroutine phagen_compute_dirac_magnetic
+
+  pure subroutine phagen_nearest_1d(r_arr, n, r_val, i1, i2, i3)
+    integer(i32), intent(in) :: n
+    real(wp), intent(in) :: r_arr(n), r_val
+    integer(i32), intent(out) :: i1, i2, i3
+    integer(i32) :: k, idx
+    idx = 2_i32
+    do k = 1_i32, n
+      if (r_arr(k) >= r_val) then
+        idx = k
+        exit
+      end if
+      idx = k
+    end do
+    i1 = max(1_i32, min(n - 2_i32, idx - 1_i32))
+    i2 = i1 + 1_i32
+    i3 = i1 + 2_i32
+  end subroutine phagen_nearest_1d
 
 end module phagen_driver

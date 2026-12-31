@@ -25,7 +25,14 @@ from msspec.phagen import (
     solve_dirac_phase_shifts,
 )
 from msspec.phagen_bridge import DiracTMatrixData
-from msspec.xas import XASConfig, run_xas, run_xas_dirac_point, run_xas_point, run_xmcd
+from msspec.xas import (
+    XASConfig,
+    run_xas,
+    run_xas_dirac_point,
+    run_xas_point,
+    run_xmcd,
+    xmcd_sum_rules,
+)
 
 
 def make_degenerate_dirac_tmatrix(
@@ -446,8 +453,64 @@ def run_e8() -> dict[str, object]:
     )
     mag_ok = mag_opt_err < 1e-11 and xmcd_flip_err < 1e-12 and l3_l2_opp and mag_rot_err < 1e-10
 
+    # 8. Radial LSDA B_xc(r) Fe XMCD + sum-rule check
+    en_sr = np.array([50.0, 70.0, 90.0])
+    lsda_l3_p = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
+            ),
+            tmatrix=tm_fe,
+        ),
+        en_sr,
+        lmaxt_override=3,
+    )
+    lsda_l3_m = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": -2.2}
+            ),
+            tmatrix=tm_fe,
+        ),
+        en_sr,
+        lmaxt_override=3,
+    )
+    lsda_l2_p = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p1/2",
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
+            ),
+            tmatrix=tm_fe,
+        ),
+        en_sr,
+        lmaxt_override=3,
+    )
+    lsda_flip_err = float(
+        np.max(np.abs(lsda_l3_p.xmcd + lsda_l3_m.xmcd)) / np.max(np.abs(lsda_l3_p.xas_avg))
+    )
+    lsda_sr = xmcd_sum_rules(lsda_l3_p, lsda_l2_p, n_holes=3.39, step_edge_subtract=False)
+    lsda_ok = bool(
+        lsda_flip_err < 1e-12
+        and bool(np.all(np.sign(lsda_l3_p.xmcd) == -np.sign(lsda_l2_p.xmcd)))
+        and np.isfinite(lsda_sr.m_orb_mu_b)
+        and np.isfinite(lsda_sr.m_spin_eff_mu_b)
+    )
+
     passed = (
-        cg_ok and opt_ok and nr_limit_ok and fano_and_sym_ok and dispatch_ok and iter_ok and mag_ok
+        cg_ok
+        and opt_ok
+        and nr_limit_ok
+        and fano_and_sym_ok
+        and dispatch_ok
+        and iter_ok
+        and mag_ok
+        and lsda_ok
     )
     return {
         "tier": "E8",
@@ -481,4 +544,8 @@ def run_e8() -> dict[str, object]:
         "xmcd_l3_l2_opposite_sign": l3_l2_opp,
         "xmcd_noncollinear_rot_err": mag_rot_err,
         "magnetic_ok": mag_ok,
+        "lsda_xmcd_flip_rel_err": lsda_flip_err,
+        "lsda_sum_rule_m_orb": lsda_sr.m_orb_mu_b,
+        "lsda_sum_rule_m_spin_eff": lsda_sr.m_spin_eff_mu_b,
+        "lsda_ok": lsda_ok,
     }

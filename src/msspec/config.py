@@ -82,6 +82,7 @@ class MuffinTinConfig:
     hydrogen_radius_ang: float = 0.9
     ionicity: dict[str, float] = field(default_factory=dict)
     b_xc_ev: dict[str, float] = field(default_factory=dict)
+    magnetic_moments_mu_b: dict[str, float] = field(default_factory=dict)
     mag_direction_deg: tuple[float, float] = (0.0, 0.0)
 
     def __post_init__(self) -> None:
@@ -91,6 +92,8 @@ class MuffinTinConfig:
             raise ValueError("hydrogen_radius_ang must be > 0")
         if self.radius_overlapping < 0.0:
             raise ValueError("radius_overlapping must be >= 0")
+        if self.b_xc_ev and self.magnetic_moments_mu_b:
+            raise ValueError("Specify either b_xc_ev or magnetic_moments_mu_b, not both")
 
 
 @dataclass(frozen=True, slots=True)

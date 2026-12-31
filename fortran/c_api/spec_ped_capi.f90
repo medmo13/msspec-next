@@ -16,6 +16,7 @@ module spec_ped_capi
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_phase_shifts_uniform, &
                                   solve_dirac_magnetic_tmatrix_uniform
   use phagen_driver, only: phagen_compute, phagen_compute_dirac, phagen_compute_dirac_magnetic
+  use phagen_xc, only: compute_lsda_bxc_radial
   use spec_spin_angular, only: n_dirac_channels
   implicit none
   private
@@ -32,6 +33,7 @@ module spec_ped_capi
   public :: msspec_phagen_compute
   public :: msspec_phagen_compute_dirac
   public :: msspec_dirac_magnetic_tmatrix
+  public :: msspec_lsda_bxc_profile
   public :: msspec_phagen_compute_dirac_magnetic
   public :: msspec_ped_dirac_mag_scan
   public :: msspec_xas_dirac_mag_point
@@ -784,17 +786,35 @@ contains
                                               t_mat_out, ierr)
   end function msspec_dirac_magnetic_tmatrix
 
+  function msspec_lsda_bxc_profile(nr, r_mesh, rho_4pir2, r_mt, mag_moment_mu_b, b_xc_ry_out) &
+      bind(C, name="msspec_lsda_bxc_profile") result(ierr)
+    integer(c_int32_t), value, intent(in) :: nr
+    real(c_double), intent(in) :: r_mesh(nr), rho_4pir2(nr)
+    real(c_double), value, intent(in) :: r_mt, mag_moment_mu_b
+    real(c_double), intent(out) :: b_xc_ry_out(nr)
+    integer(c_int32_t) :: ierr
+
+    if (nr <= 0_i32 .or. r_mt <= 0.0_wp) then
+      if (nr > 0_i32) b_xc_ry_out = 0.0_c_double
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    call compute_lsda_bxc_radial(nr, r_mesh, rho_4pir2, r_mt, mag_moment_mu_b, b_xc_ry_out)
+    ierr = MSSPEC_OK
+  end function msspec_lsda_bxc_profile
+
   function msspec_phagen_compute_dirac_magnetic( &
       n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
       lmaxt, ihole, l0i, charelx_ex, i_exc_pot, lmax_mode, use_nr_limit, &
       e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
-      b_xc_type_ry, theta_m_rad, phi_m_rad, &
+      b_xc_type_ry, b_xc_mode, theta_m_rad, phi_m_rad, &
       lmax_type_out, k_re_out, k_im_out, tl_kappa_out, t_mat_mag_out, &
       rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
       vcon_re_out, vcon_im_out, eftr_out) &
       bind(C, name="msspec_phagen_compute_dirac_magnetic") result(ierr)
     integer(c_int32_t), value, intent(in) :: n_atoms, n_types, lmaxt, ihole, l0i
     integer(c_int32_t), value, intent(in) :: charelx_ex, i_exc_pot, lmax_mode, use_nr_limit
+    integer(c_int32_t), value, intent(in) :: b_xc_mode
     real(c_double), intent(in) :: coords_ang(3, n_atoms), ionicity_by_z(101)
     real(c_double), intent(in) :: b_xc_type_ry(n_types), theta_m_rad(n_types), phi_m_rad(n_types)
     integer(c_int32_t), intent(in) :: z_atoms(n_atoms), groupn_1based(n_atoms)
@@ -838,7 +858,8 @@ contains
     call phagen_compute_dirac_magnetic(n_atoms, n_types, coords_ang, z_atoms, groupn_1based, &
                                        rep_idx_1based, lmaxt, ihole, l0i, charelx_flag, &
                                        i_exc_pot, lmax_mode, use_nr_limit, e_kin_ry, gamma_ry, &
-                                       ion_arr, ovlpfac, b_xc_type_ry, theta_m_rad, phi_m_rad, &
+                                       ion_arr, ovlpfac, b_xc_type_ry, b_xc_mode, &
+                                       theta_m_rad, phi_m_rad, &
                                        lmax_type_out, k_wave, tl_kappa_out, t_mat_mag_out, &
                                        rad_m, rad_p, vcon, eftr_out, ierr)
     if (ierr /= MSSPEC_OK) return

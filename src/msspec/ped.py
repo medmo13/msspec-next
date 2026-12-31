@@ -443,7 +443,7 @@ def run_ped_dirac_from_atoms(
     nr_limit: bool = False,
 ) -> PEDResult:
     """End-to-end full relativistic Dirac SP-PED scan from a ``Cluster``."""
-    if config.muffin_tin.b_xc_ev:
+    if config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b:
         clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
             cluster,
             config,

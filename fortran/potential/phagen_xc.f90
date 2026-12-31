@@ -21,6 +21,7 @@ module phagen_xc
   end type hedin_ctx_t
 
   public :: compute_vxc_and_vrel
+  public :: compute_lsda_bxc_radial
 
 contains
 
@@ -304,5 +305,110 @@ contains
     end do
     ierr = MSSPEC_OK
   end subroutine compute_vxc_and_vrel
+
+  pure function gl_g(x) result(res)
+    ! Gunnarsson-Lundqvist (1976) G(x) = (1 + x^3) ln(1 + 1/x) - x^2 + x/2 - 1/3.
+    real(wp), intent(in) :: x
+    real(wp) :: res, xs, invx
+    xs = max(x, 1.0e-12_wp)
+    if (xs > 50.0_wp) then
+      invx = 1.0_wp / xs
+      res = (0.75_wp - (0.3_wp - (1.0_wp / 6.0_wp) * invx) * invx) * invx
+    else
+      res = (1.0_wp + xs**3) * log(1.0_wp + 1.0_wp / xs) - xs * xs + 0.5_wp * xs - OT
+    end if
+  end function gl_g
+
+  pure subroutine compute_lsda_bxc_radial(nr, r_mesh, rho_4pir2, r_mt, mag_moment_mu_b, &
+                                          b_xc_ry_out)
+    ! Radial LSDA exchange-correlation magnetic field B_xc(r) in Rydbergs from total
+    ! spherical density rho_4pir2(r) = 4*pi*r^2*n(r) and site magnetic moment (mu_B).
+    ! Uses spin-polarized Dirac-Slater exchange + Gunnarsson-Lundqvist (1976) correlation.
+    integer(i32), intent(in) :: nr
+    real(wp), intent(in) :: r_mesh(nr), rho_4pir2(nr), r_mt, mag_moment_mu_b
+    real(wp), intent(out) :: b_xc_ry_out(nr)
+
+    real(wp), parameter :: C_P = 0.0666_wp, R_P = 11.4_wp
+    real(wp), parameter :: C_F = 0.0406_wp, R_F = 15.9_wp
+    real(wp), parameter :: ZETA_MAX = 0.99_wp
+    real(wp) :: denom_f, r0, arg, int_w, scale, target_rem, int_free, sgn_m
+    real(wp) :: r_i, rho_i, n_tot, m_val, zeta, n_up, n_dn, vx_up, vx_dn
+    real(wp) :: rs, ec_p, ec_f, fp_zeta, dr
+    real(wp) :: w(nr), m_prof(nr)
+    logical :: clamped(nr)
+    integer(i32) :: i, pass
+
+    b_xc_ry_out = 0.0_wp
+    if (nr <= 0_i32 .or. r_mt <= 0.0_wp .or. abs(mag_moment_mu_b) <= 1.0e-15_wp) return
+
+    r0 = 0.35_wp * r_mt
+    w = 0.0_wp
+    do i = 1_i32, nr
+      r_i = r_mesh(i)
+      if (r_i > 0.0_wp .and. r_i <= r_mt .and. rho_4pir2(i) > 0.0_wp) then
+        arg = min(r_i / r0, 50.0_wp)
+        w(i) = (arg**4) * exp(-2.0_wp * arg) * rho_4pir2(i)
+      end if
+    end do
+
+    int_w = 0.0_wp
+    do i = 1_i32, nr - 1_i32
+      dr = r_mesh(i + 1_i32) - r_mesh(i)
+      if (dr > 0.0_wp .and. r_mesh(i + 1_i32) <= r_mt) then
+        int_w = int_w + 0.5_wp * (w(i) + w(i + 1_i32)) * dr
+      end if
+    end do
+    if (int_w <= 1.0e-30_wp) return
+
+    m_prof = 0.0_wp
+    clamped = .false.
+    sgn_m = sign(1.0_wp, mag_moment_mu_b)
+    scale = mag_moment_mu_b / int_w
+    do pass = 1_i32, 8_i32
+      do i = 1_i32, nr
+        if (.not. clamped(i)) m_prof(i) = scale * w(i)
+      end do
+      if (all(abs(m_prof) <= ZETA_MAX * max(rho_4pir2, 0.0_wp) + 1.0e-30_wp)) exit
+      do i = 1_i32, nr
+        rho_i = max(rho_4pir2(i), 0.0_wp)
+        if (abs(m_prof(i)) > ZETA_MAX * rho_i) then
+          m_prof(i) = sgn_m * ZETA_MAX * rho_i
+          clamped(i) = .true.
+        end if
+      end do
+      target_rem = mag_moment_mu_b
+      int_free = 0.0_wp
+      do i = 1_i32, nr - 1_i32
+        dr = r_mesh(i + 1_i32) - r_mesh(i)
+        if (dr <= 0.0_wp .or. r_mesh(i + 1_i32) > r_mt) cycle
+        if (clamped(i)) target_rem = target_rem - 0.5_wp * m_prof(i) * dr
+        if (clamped(i + 1_i32)) target_rem = target_rem - 0.5_wp * m_prof(i + 1_i32) * dr
+        if (.not. clamped(i)) int_free = int_free + 0.5_wp * w(i) * dr
+        if (.not. clamped(i + 1_i32)) int_free = int_free + 0.5_wp * w(i + 1_i32) * dr
+      end do
+      if (int_free <= 1.0e-30_wp .or. target_rem * sgn_m <= 0.0_wp) exit
+      scale = target_rem / int_free
+    end do
+
+    denom_f = 2.0_wp**(4.0_wp * OT) - 2.0_wp
+    do i = 1_i32, nr
+      r_i = r_mesh(i)
+      rho_i = rho_4pir2(i)
+      if (r_i <= 0.0_wp .or. r_i > r_mt .or. rho_i <= 1.0e-30_wp) cycle
+      n_tot = rho_i / (4.0_wp * PI * r_i * r_i)
+      m_val = m_prof(i) / (4.0_wp * PI * r_i * r_i)
+      if (n_tot <= 1.0e-30_wp) cycle
+      zeta = max(-ZETA_MAX, min(ZETA_MAX, m_val / n_tot))
+      n_up = 0.5_wp * n_tot * (1.0_wp + zeta)
+      n_dn = 0.5_wp * n_tot * (1.0_wp - zeta)
+      vx_up = -(2.0_wp / PI) * (6.0_wp * PI * PI * n_up)**OT
+      vx_dn = -(2.0_wp / PI) * (6.0_wp * PI * PI * n_dn)**OT
+      rs = (3.0_wp / (4.0_wp * PI * n_tot))**OT
+      ec_p = -C_P * gl_g(rs / R_P)
+      ec_f = -C_F * gl_g(rs / R_F)
+      fp_zeta = (4.0_wp * OT) * ((1.0_wp + zeta)**OT - (1.0_wp - zeta)**OT) / denom_f
+      b_xc_ry_out(i) = 0.5_wp * (vx_dn - vx_up) - (ec_f - ec_p) * fp_zeta
+    end do
+  end subroutine compute_lsda_bxc_radial
 
 end module phagen_xc

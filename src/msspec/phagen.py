@@ -595,6 +595,36 @@ def solve_dirac_magnetic_tmatrix(
     return np.ascontiguousarray(t_out)
 
 
+def compute_lsda_bxc_profile(
+    r_mesh: ArrayLike,
+    rho_4pir2: ArrayLike,
+    r_mt: float,
+    mag_moment_mu_b: float,
+) -> NDArray[np.float64]:
+    """Compute radial LSDA exchange-correlation field ``B_xc(r)`` (Ry) from total density."""
+    r_arr = np.ascontiguousarray(r_mesh, dtype=np.float64)
+    rho_arr = np.ascontiguousarray(rho_4pir2, dtype=np.float64)
+    if r_arr.ndim != 1 or rho_arr.shape != r_arr.shape or r_arr.size == 0:
+        raise ValueError("r_mesh and rho_4pir2 must be non-empty 1D arrays of equal length")
+    if r_mt <= 0.0:
+        raise ValueError(f"r_mt must be > 0, got {r_mt}")
+    b_out = np.zeros(r_arr.size, dtype=np.float64)
+    capi = get_capi()
+    ierr = int(
+        capi.lib.msspec_lsda_bxc_profile(
+            int(r_arr.size),
+            capi.ffi.cast("double *", r_arr.ctypes.data),
+            capi.ffi.cast("double *", rho_arr.ctypes.data),
+            float(r_mt),
+            float(mag_moment_mu_b),
+            capi.ffi.cast("double *", b_out.ctypes.data),
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_lsda_bxc_profile failed with ierr={ierr}")
+    return b_out
+
+
 def compute_dirac_magnetic_potential_and_tmatrix(
     cluster: Cluster,
     config: PEDConfig,
@@ -666,6 +696,8 @@ def compute_dirac_magnetic_potential_and_tmatrix(
         if z_sym is not None and 0 <= z_sym <= 100:
             ion_arr[z_sym] = float(chg)
 
+    use_radial_lsda = bool(config.muffin_tin.magnetic_moments_mu_b)
+    b_xc_mode = 1 if use_radial_lsda else 0
     b_xc_type_ry = np.zeros(n_types, dtype=np.float64)
     th_m_deg, ph_m_deg = config.muffin_tin.mag_direction_deg
     th_m_rad = np.full(n_types, float(np.deg2rad(th_m_deg)), dtype=np.float64)
@@ -673,8 +705,11 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     for ityp in range(n_types):
         rep_z = int(z_sorted[int(rep_idx_1based[ityp]) - 1])
         sym = chemical_symbols[rep_z]
-        b_ev = float(config.muffin_tin.b_xc_ev.get(sym, 0.0))
-        b_xc_type_ry[ityp] = b_ev / RY_TO_EV
+        if use_radial_lsda:
+            b_xc_type_ry[ityp] = float(config.muffin_tin.magnetic_moments_mu_b.get(sym, 0.0))
+        else:
+            b_ev = float(config.muffin_tin.b_xc_ev.get(sym, 0.0))
+            b_xc_type_ry[ityp] = b_ev / RY_TO_EV
 
     nk_tot = 2 * lmaxt + 1
     nch_max = 2 * (lmaxt + 1) * (lmaxt + 1)
@@ -709,6 +744,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
             capi.ffi.cast("double *", ion_arr.ctypes.data),
             float(config.muffin_tin.radius_overlapping),
             capi.ffi.cast("double *", b_xc_type_ry.ctypes.data),
+            int(b_xc_mode),
             capi.ffi.cast("double *", th_m_rad.ctypes.data),
             capi.ffi.cast("double *", ph_m_rad.ctypes.data),
             capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),

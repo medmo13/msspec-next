@@ -428,7 +428,7 @@ def run_xas(
             solver=config.solver,
         )
         if use_dirac:
-            if config.muffin_tin.b_xc_ev:
+            if config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b:
                 clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
                     cluster, ped_cfg, lmaxt_override=lmaxt_override
                 )
@@ -640,6 +640,93 @@ def run_xmcd(
         metadata={
             "level": config.level,
             "b_xc_ev": dict(config.muffin_tin.b_xc_ev),
+            "magnetic_moments_mu_b": dict(config.muffin_tin.magnetic_moments_mu_b),
             "mag_direction_deg": list(config.muffin_tin.mag_direction_deg),
         },
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class XMCDSumRuleResult:
+    """Orbital and effective spin magnetic moments from L2,3 XMCD sum rules."""
+
+    p: float
+    q: float
+    r: float
+    n_holes: float
+    polarization_degree: float
+    m_orb_mu_b: float
+    m_spin_eff_mu_b: float
+    m_orb_over_m_spin: float
+
+
+def xmcd_sum_rules(
+    l3: XMCDResult,
+    l2: XMCDResult,
+    *,
+    n_holes: float,
+    polarization_degree: float = 1.0,
+    step_edge_subtract: bool = True,
+) -> XMCDSumRuleResult:
+    """Apply the Thole-Carra-Chen L2,3 XMCD sum rules to extract m_orb and m_spin_eff.
+
+    Uses the standard Chen et al. (PRL 75, 152 (1995)) convention:
+      ``p = integral_{L3} (mu+ - mu-) dE / P_circ``
+      ``q = integral_{L3 + L2} (mu+ - mu-) dE / P_circ``
+      ``r = integral_{L3 + L2} (mu+ + mu- - 2 * mu_step) dE``
+      ``m_orb = -4 q n_h / (3 r)``
+      ``m_spin_eff = -(6 p - 4 q) n_h / r``
+      ``m_orb / m_spin_eff = 2 q / (9 p - 6 q)``
+    """
+    if n_holes <= 0.0:
+        raise ValueError(f"n_holes must be > 0, got {n_holes}")
+    if not (0.0 < polarization_degree <= 1.0):
+        raise ValueError(f"polarization_degree must be in (0, 1], got {polarization_degree}")
+    if l3.energies_ev.size < 2 or l2.energies_ev.size < 2:
+        raise ValueError("Both L3 and L2 XMCD spectra must contain at least 2 energy points")
+
+    p_raw = float(np.trapezoid(l3.xmcd, l3.energies_ev))
+    q_raw = p_raw + float(np.trapezoid(l2.xmcd, l2.energies_ev))
+    p_val = p_raw / float(polarization_degree)
+    q_val = q_raw / float(polarization_degree)
+
+    s3 = l3.sigma_plus + l3.sigma_minus
+    s2 = l2.sigma_plus + l2.sigma_minus
+    if step_edge_subtract:
+        h_low = float(s3[0])
+        h_high = float(s2[-1])
+        if h_high > h_low:
+            jump = h_high - h_low
+            ec3 = float(l3.energies_ev[int(np.argmax(s3))])
+            ec2 = float(l2.energies_ev[int(np.argmax(s2))])
+            w3 = max(0.05 * float(l3.energies_ev[-1] - l3.energies_ev[0]), 1e-6)
+            w2 = max(0.05 * float(l2.energies_ev[-1] - l2.energies_ev[0]), 1e-6)
+            step3 = h_low + (2.0 / 3.0) * jump * (
+                0.5 + np.arctan((l3.energies_ev - ec3) / w3) / np.pi
+            )
+            step2 = (
+                h_low
+                + (2.0 / 3.0) * jump
+                + (1.0 / 3.0) * jump * (0.5 + np.arctan((l2.energies_ev - ec2) / w2) / np.pi)
+            )
+            s3 = s3 - step3
+            s2 = s2 - step2
+    r_val = float(np.trapezoid(s3, l3.energies_ev)) + float(np.trapezoid(s2, l2.energies_ev))
+    if abs(r_val) <= 1e-30:
+        raise ValueError("Total isotropic XAS integral r is zero; sum rules are undefined")
+
+    m_orb = -4.0 * q_val * float(n_holes) / (3.0 * r_val)
+    m_spin_eff = -(6.0 * p_val - 4.0 * q_val) * float(n_holes) / r_val
+    denom_ratio = 9.0 * p_val - 6.0 * q_val
+    ratio = (2.0 * q_val / denom_ratio) if abs(denom_ratio) > 1e-30 else 0.0
+
+    return XMCDSumRuleResult(
+        p=p_val,
+        q=q_val,
+        r=r_val,
+        n_holes=float(n_holes),
+        polarization_degree=float(polarization_degree),
+        m_orb_mu_b=m_orb,
+        m_spin_eff_mu_b=m_spin_eff,
+        m_orb_over_m_spin=ratio,
     )

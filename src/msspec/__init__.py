@@ -55,13 +55,15 @@ from msspec.xas import (
     XASConfig,
     XASResult,
     XMCDResult,
+    XMCDSumRuleResult,
     run_xas,
     run_xas_dirac_point,
     run_xas_point,
     run_xmcd,
+    xmcd_sum_rules,
 )
 
-__version__ = "0.0.20"
+__version__ = "0.0.21"
 
 __all__ = [
     "__version__",
@@ -90,6 +92,7 @@ __all__ = [
     "XASConfig",
     "XASResult",
     "XMCDResult",
+    "XMCDSumRuleResult",
     "add_empty_spheres",
     "aed",
     "cluster",
@@ -131,4 +134,5 @@ __all__ = [
     "scan_theta",
     "sweep",
     "xas",
+    "xmcd_sum_rules",
 ]

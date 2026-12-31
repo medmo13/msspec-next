@@ -434,8 +434,18 @@ int32_t msspec_dirac_magnetic_tmatrix(
     double _Complex *t_mat_out
 );
 
+int32_t msspec_lsda_bxc_profile(
+    int32_t nr,
+    const double *r_mesh,
+    const double *rho_4pir2,
+    double r_mt,
+    double mag_moment_mu_b,
+    double *b_xc_ry_out
+);
+
 /* Note: rotates with -phi_m_rad internally; callers expecting +phi_m_rad
  * in the MsSpec convention must take the complex conjugate of t_mat_mag_out.
+ * b_xc_mode: 0 = uniform B_xc (Ry), 1 = radial LSDA from site moment (mu_B).
  */
 int32_t msspec_phagen_compute_dirac_magnetic(
     int32_t n_atoms,
@@ -456,6 +466,7 @@ int32_t msspec_phagen_compute_dirac_magnetic(
     const double *ionicity_by_z,
     double ovlpfac,
     const double *b_xc_type_ry,
+    int32_t b_xc_mode,
     const double *theta_m_rad,
     const double *phi_m_rad,
     int32_t *lmax_type_out,
