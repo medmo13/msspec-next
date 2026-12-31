@@ -54,6 +54,8 @@ module spec_propagator_dirac
     complex(wp) :: k_wave = (0.0_wp, 0.0_wp)
     integer(i32), allocatable :: lmax_type(:)       ! (n_types)
     complex(wp), allocatable :: tl_kappa(:, :)      ! (2*lmax_global+1, n_types)
+    logical :: is_magnetic = .false.
+    complex(wp), allocatable :: t_mat_mag(:, :, :)  ! (nch_max, nch_max, n_types)
     integer(i32) :: ipotc = 1_i32
   end type dirac_tmatrix_t
 
@@ -117,7 +119,7 @@ contains
     integer(i32), intent(in) :: lf_max, d_offsets(:)
     complex(wp), intent(out) :: rhs_out(:, :)
 
-    integer(i32) :: abs_idx, abs_typ, nch_f, ok_d, ik, kap_k, tj_k, mu_k, ch_k
+    integer(i32) :: abs_idx, abs_typ, nch_f, nch_abs, ok_d, ik, kap_k, tj_k, mu_k, ch_k
     complex(wp) :: tl_val
 
     abs_idx = clu%absorber_idx
@@ -125,15 +127,21 @@ contains
     nch_f = size(rhs_out, 2)
     rhs_out = C_ZERO
     ok_d = d_offsets(abs_idx) - 1_i32
-    do ik = 1_i32, n_dirac_kappa(min(lf_max, dtmat%lmax_type(abs_typ)))
-      kap_k = index_to_kappa(ik)
-      tj_k = kappa_to_two_j(kap_k)
-      tl_val = dtmat%tl_kappa(ik, abs_typ)
-      do mu_k = -tj_k, tj_k, 2_i32
-        ch_k = dirac_channel_index(kap_k, mu_k)
-        if (ch_k <= nch_f) rhs_out(ok_d + ch_k, ch_k) = tl_val
+    if (dtmat%is_magnetic) then
+      nch_abs = n_dirac_channels(dtmat%lmax_type(abs_typ))
+      rhs_out(ok_d + 1_i32:ok_d + nch_abs, 1:nch_f) = &
+          dtmat%t_mat_mag(1:nch_abs, 1:nch_f, abs_typ)
+    else
+      do ik = 1_i32, n_dirac_kappa(min(lf_max, dtmat%lmax_type(abs_typ)))
+        kap_k = index_to_kappa(ik)
+        tj_k = kappa_to_two_j(kap_k)
+        tl_val = dtmat%tl_kappa(ik, abs_typ)
+        do mu_k = -tj_k, tj_k, 2_i32
+          ch_k = dirac_channel_index(kap_k, mu_k)
+          if (ch_k <= nch_f) rhs_out(ok_d + ch_k, ch_k) = tl_val
+        end do
       end do
-    end do
+    end if
   end subroutine fill_emitter_rhs
 
   subroutine apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_in, y_out)
@@ -145,11 +153,11 @@ contains
     integer(i32), intent(in) :: sc_offsets(:), d_offsets(:)
     complex(wp), intent(out) :: y_out(:, :)
 
-    integer(i32) :: nat, n_sc, ncols, j_at, j_typ, lj_max, oj_sc, oj_d
-    integer(i32) :: ik, kap, l_val, tj, mu, ch_d, two_ms, m_val, lm_sc, col_sc, c_idx
+    integer(i32) :: nat, n_sc, ncols, j_at, j_typ, lj_max, oj_sc, oj_d, nch_j
+    integer(i32) :: ik, kap, l_val, tj, mu, ch_loc, ch_d, two_ms, m_val, lm_sc, col_sc, c_idx
     real(wp) :: cg_v
     complex(wp) :: tl_val
-    complex(wp), allocatable :: x_sc(:, :), y_sc(:, :)
+    complex(wp), allocatable :: x_sc(:, :), y_sc(:, :), y_tmp(:, :), y_blk(:, :)
 
     nat = clu%n_atoms
     n_sc = size(g_sc, 1)
@@ -192,28 +200,57 @@ contains
     do j_at = 1_i32, nat
       j_typ = clu%atom_type(j_at)
       lj_max = dtmat%lmax_type(j_typ)
+      nch_j = n_dirac_channels(lj_max)
       oj_sc = sc_offsets(j_at) - 1_i32
       oj_d = d_offsets(j_at) - 1_i32
-      do ik = 1_i32, n_dirac_kappa(lj_max)
-        kap = index_to_kappa(ik)
-        l_val = kappa_to_l(kap)
-        tj = kappa_to_two_j(kap)
-        tl_val = dtmat%tl_kappa(ik, j_typ)
-        do mu = -tj, tj, 2_i32
-          ch_d = oj_d + dirac_channel_index(kap, mu)
-          do two_ms = 1_i32, -1_i32, -2_i32
-            m_val = (mu - two_ms) / 2_i32
-            if (abs(m_val) > l_val) cycle
-            cg_v = cg_spin_angular(kap, mu, two_ms)
-            lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
-            col_sc = merge(0_i32, ncols, two_ms == 1_i32)
-            do c_idx = 1_i32, ncols
-              y_out(ch_d, c_idx) = y_out(ch_d, c_idx) + &
-                                   (tl_val * cg_v) * y_sc(lm_sc, col_sc + c_idx)
+      if (dtmat%is_magnetic) then
+        allocate(y_tmp(nch_j, ncols), y_blk(nch_j, ncols))
+        y_tmp = C_ZERO
+        do ik = 1_i32, n_dirac_kappa(lj_max)
+          kap = index_to_kappa(ik)
+          l_val = kappa_to_l(kap)
+          tj = kappa_to_two_j(kap)
+          do mu = -tj, tj, 2_i32
+            ch_loc = dirac_channel_index(kap, mu)
+            do two_ms = 1_i32, -1_i32, -2_i32
+              m_val = (mu - two_ms) / 2_i32
+              if (abs(m_val) > l_val) cycle
+              cg_v = cg_spin_angular(kap, mu, two_ms)
+              lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
+              col_sc = merge(0_i32, ncols, two_ms == 1_i32)
+              do c_idx = 1_i32, ncols
+                y_tmp(ch_loc, c_idx) = y_tmp(ch_loc, c_idx) + cg_v * y_sc(lm_sc, col_sc + c_idx)
+              end do
             end do
           end do
         end do
-      end do
+        call zgemm("N", "N", nch_j, ncols, nch_j, C_ONE, &
+                   dtmat%t_mat_mag(1, 1, j_typ), size(dtmat%t_mat_mag, 1), &
+                   y_tmp, nch_j, C_ZERO, y_blk, nch_j)
+        y_out(oj_d + 1_i32:oj_d + nch_j, 1:ncols) = y_blk
+        deallocate(y_tmp, y_blk)
+      else
+        do ik = 1_i32, n_dirac_kappa(lj_max)
+          kap = index_to_kappa(ik)
+          l_val = kappa_to_l(kap)
+          tj = kappa_to_two_j(kap)
+          tl_val = dtmat%tl_kappa(ik, j_typ)
+          do mu = -tj, tj, 2_i32
+            ch_d = oj_d + dirac_channel_index(kap, mu)
+            do two_ms = 1_i32, -1_i32, -2_i32
+              m_val = (mu - two_ms) / 2_i32
+              if (abs(m_val) > l_val) cycle
+              cg_v = cg_spin_angular(kap, mu, two_ms)
+              lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
+              col_sc = merge(0_i32, ncols, two_ms == 1_i32)
+              do c_idx = 1_i32, ncols
+                y_out(ch_d, c_idx) = y_out(ch_d, c_idx) + &
+                                     (tl_val * cg_v) * y_sc(lm_sc, col_sc + c_idx)
+              end do
+            end do
+          end do
+        end do
+      end if
     end do
   end subroutine apply_td_gd_batch
 
@@ -229,7 +266,7 @@ contains
     integer(i32), allocatable, intent(out) :: d_offsets(:)
     integer(i32), intent(out) :: ierr
 
-    complex(wp), allocatable :: g_sc(:, :), mat_d(:, :)
+    complex(wp), allocatable :: g_sc(:, :), mat_d(:, :), g_blk(:, :)
     integer(i32), allocatable :: sc_offsets(:), ipiv(:)
     integer(i32) :: nat, n_tot_d, abs_idx, abs_typ, nch_f, i, alloc_stat, info
     integer(i32) :: k_at, j_at, k_typ, j_typ, lk_max, lj_max, nch_k, nch_j
@@ -290,37 +327,72 @@ contains
         ok_d = d_offsets(k_at) - 1_i32
         if (nch_k <= 0_i32 .or. nch_j <= 0_i32 .or. nlm_k <= 0_i32 .or. nlm_j <= 0_i32) cycle
 
-        do ik = 1_i32, n_dirac_kappa(lk_max)
-          kap_k = index_to_kappa(ik)
-          lk = kappa_to_l(kap_k)
-          tj_k = kappa_to_two_j(kap_k)
-          tl_val = dtmat%tl_kappa(ik, k_typ)
-          do mu_k = -tj_k, tj_k, 2_i32
-            ch_k = dirac_channel_index(kap_k, mu_k)
-            row_d = ok_d + ch_k
-            do jk = 1_i32, n_dirac_kappa(lj_max)
-              kap_j = index_to_kappa(jk)
-              lj = kappa_to_l(kap_j)
-              tj_j = kappa_to_two_j(kap_j)
-              do mu_j = -tj_j, tj_j, 2_i32
-                ch_j = dirac_channel_index(kap_j, mu_j)
-                col_d = oj_d + ch_j
-                g_sum = C_ZERO
-                do two_ms = 1_i32, -1_i32, -2_i32
-                  mk = (mu_k - two_ms) / 2_i32
-                  mj = (mu_j - two_ms) / 2_i32
-                  if (abs(mk) > lk .or. abs(mj) > lj) cycle
-                  cg_k = cg_spin_angular(kap_k, mu_k, two_ms)
-                  cg_j = cg_spin_angular(kap_j, mu_j, two_ms)
-                  lm_k = ok_sc + lk * (lk + 1_i32) + mk + 1_i32
-                  lm_j = oj_sc + lj * (lj + 1_i32) + mj + 1_i32
-                  g_sum = g_sum + (cg_k * cg_j) * g_sc(lm_k, lm_j)
+        if (dtmat%is_magnetic) then
+          allocate(g_blk(nch_k, nch_j))
+          do ik = 1_i32, n_dirac_kappa(lk_max)
+            kap_k = index_to_kappa(ik)
+            lk = kappa_to_l(kap_k)
+            tj_k = kappa_to_two_j(kap_k)
+            do mu_k = -tj_k, tj_k, 2_i32
+              ch_k = dirac_channel_index(kap_k, mu_k)
+              do jk = 1_i32, n_dirac_kappa(lj_max)
+                kap_j = index_to_kappa(jk)
+                lj = kappa_to_l(kap_j)
+                tj_j = kappa_to_two_j(kap_j)
+                do mu_j = -tj_j, tj_j, 2_i32
+                  ch_j = dirac_channel_index(kap_j, mu_j)
+                  g_sum = C_ZERO
+                  do two_ms = 1_i32, -1_i32, -2_i32
+                    mk = (mu_k - two_ms) / 2_i32
+                    mj = (mu_j - two_ms) / 2_i32
+                    if (abs(mk) > lk .or. abs(mj) > lj) cycle
+                    cg_k = cg_spin_angular(kap_k, mu_k, two_ms)
+                    cg_j = cg_spin_angular(kap_j, mu_j, two_ms)
+                    lm_k = ok_sc + lk * (lk + 1_i32) + mk + 1_i32
+                    lm_j = oj_sc + lj * (lj + 1_i32) + mj + 1_i32
+                    g_sum = g_sum + (cg_k * cg_j) * g_sc(lm_k, lm_j)
+                  end do
+                  g_blk(ch_k, ch_j) = g_sum
                 end do
-                mat_d(row_d, col_d) = -tl_val * g_sum
               end do
             end do
           end do
-        end do
+          mat_d(ok_d + 1_i32:ok_d + nch_k, oj_d + 1_i32:oj_d + nch_j) = &
+              -matmul(dtmat%t_mat_mag(1:nch_k, 1:nch_k, k_typ), g_blk)
+          deallocate(g_blk)
+        else
+          do ik = 1_i32, n_dirac_kappa(lk_max)
+            kap_k = index_to_kappa(ik)
+            lk = kappa_to_l(kap_k)
+            tj_k = kappa_to_two_j(kap_k)
+            tl_val = dtmat%tl_kappa(ik, k_typ)
+            do mu_k = -tj_k, tj_k, 2_i32
+              ch_k = dirac_channel_index(kap_k, mu_k)
+              row_d = ok_d + ch_k
+              do jk = 1_i32, n_dirac_kappa(lj_max)
+                kap_j = index_to_kappa(jk)
+                lj = kappa_to_l(kap_j)
+                tj_j = kappa_to_two_j(kap_j)
+                do mu_j = -tj_j, tj_j, 2_i32
+                  ch_j = dirac_channel_index(kap_j, mu_j)
+                  col_d = oj_d + ch_j
+                  g_sum = C_ZERO
+                  do two_ms = 1_i32, -1_i32, -2_i32
+                    mk = (mu_k - two_ms) / 2_i32
+                    mj = (mu_j - two_ms) / 2_i32
+                    if (abs(mk) > lk .or. abs(mj) > lj) cycle
+                    cg_k = cg_spin_angular(kap_k, mu_k, two_ms)
+                    cg_j = cg_spin_angular(kap_j, mu_j, two_ms)
+                    lm_k = ok_sc + lk * (lk + 1_i32) + mk + 1_i32
+                    lm_j = oj_sc + lj * (lj + 1_i32) + mj + 1_i32
+                    g_sum = g_sum + (cg_k * cg_j) * g_sc(lm_k, lm_j)
+                  end do
+                  mat_d(row_d, col_d) = -tl_val * g_sum
+                end do
+              end do
+            end do
+          end do
+        end if
       end do
     end do
 

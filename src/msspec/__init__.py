@@ -33,9 +33,17 @@ from msspec.ped import (
     scan_theta,
 )
 from msspec.results import EIGResult, EnergyScanResult, PEDResult
-from msspec.xas import XASConfig, XASResult, run_xas, run_xas_dirac_point, run_xas_point
+from msspec.xas import (
+    XASConfig,
+    XASResult,
+    XMCDResult,
+    run_xas,
+    run_xas_dirac_point,
+    run_xas_point,
+    run_xmcd,
+)
 
-__version__ = "0.0.16"
+__version__ = "0.0.17"
 
 __all__ = [
     "__version__",
@@ -49,6 +57,7 @@ __all__ = [
     "PEDResult",
     "XASConfig",
     "XASResult",
+    "XMCDResult",
     "add_empty_spheres",
     "aed",
     "cluster",
@@ -74,6 +83,7 @@ __all__ = [
     "run_xas",
     "run_xas_dirac_point",
     "run_xas_point",
+    "run_xmcd",
     "scan_aed_stereogram",
     "scan_aed_theta",
     "scan_energy",

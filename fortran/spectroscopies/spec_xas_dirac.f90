@@ -35,14 +35,16 @@ contains
     oabs = d_offsets(abs_idx) - 1_i32
     allocate(dvec(nch_f), tl_diag(nch_f))
     tl_diag = C_ZERO
-    do ikf = 1_i32, n_dirac_kappa(req%lf2)
-      kap_f = index_to_kappa(ikf)
-      tj_f = kappa_to_two_j(kap_f)
-      do mu_f = -tj_f, tj_f, 2_i32
-        ch_f = dirac_channel_index(kap_f, mu_f)
-        if (ch_f <= nch_f) tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
+    if (.not. dtmat%is_magnetic) then
+      do ikf = 1_i32, n_dirac_kappa(req%lf2)
+        kap_f = index_to_kappa(ikf)
+        tj_f = kappa_to_two_j(kap_f)
+        do mu_f = -tj_f, tj_f, 2_i32
+          ch_f = dirac_channel_index(kap_f, mu_f)
+          if (ch_f <= nch_f) tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
+        end do
       end do
-    end do
+    end if
 
     acc_tot = C_ZERO
     acc_atom = C_ZERO
@@ -60,11 +62,20 @@ contains
         end do
         do ch_f = 1_i32, nch_f
           if (abs(dvec(ch_f)) <= 0.0_wp) cycle
-          acc_atom = acc_atom + conjg(dvec(ch_f)) * tl_diag(ch_f) * dvec(ch_f)
-          do ch_fp = 1_i32, nch_f
-            if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
-            acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
-          end do
+          if (dtmat%is_magnetic) then
+            do ch_fp = 1_i32, nch_f
+              if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
+              acc_atom = acc_atom + &
+                  conjg(dvec(ch_f)) * dtmat%t_mat_mag(ch_f, ch_fp, abs_typ) * dvec(ch_fp)
+              acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
+            end do
+          else
+            acc_atom = acc_atom + conjg(dvec(ch_f)) * tl_diag(ch_f) * dvec(ch_f)
+            do ch_fp = 1_i32, nch_f
+              if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
+              acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
+            end do
+          end if
         end do
       end do
     end do

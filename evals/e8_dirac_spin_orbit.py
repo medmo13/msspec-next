@@ -21,10 +21,11 @@ from msspec.phagen import (
     build_cg_matrix,
     compute_dirac_potential_and_tmatrix,
     compute_potential_and_tmatrix,
+    solve_dirac_magnetic_tmatrix,
     solve_dirac_phase_shifts,
 )
 from msspec.phagen_bridge import DiracTMatrixData
-from msspec.xas import XASConfig, run_xas, run_xas_dirac_point, run_xas_point
+from msspec.xas import XASConfig, run_xas, run_xas_dirac_point, run_xas_point, run_xmcd
 
 
 def make_degenerate_dirac_tmatrix(
@@ -324,7 +325,93 @@ def run_e8() -> dict[str, object]:
     )
     iter_ok = gmres_rel_err < 1e-10 and se_rel_err < 1e-10
 
-    passed = cg_ok and opt_ok and nr_limit_ok and fano_and_sym_ok and dispatch_ok and iter_ok
+    # 7. Magnetic Dirac (B_xc): generalized optical theorem, XMCD flip, L3/L2 sign, rotation
+    b_well = np.full(nr, 0.45, dtype=np.float64)
+    t_mag = solve_dirac_magnetic_tmatrix(
+        r_mesh, v_well, b_well, 3.0, 3, z_nuc=0, theta_m_deg=53.0, phi_m_deg=37.0
+    )
+    anti_herm = (t_mag - t_mag.conj().T) / 2.0j
+    mag_opt_err = float(np.max(np.abs(-anti_herm - t_mag.conj().T @ t_mag)))
+
+    h_fe = 0.5 * 2.866
+    fe_pos = np.array(
+        [
+            [0.0, 0.0, 0.0],
+            [h_fe, h_fe, h_fe],
+            [h_fe, h_fe, -h_fe],
+            [h_fe, -h_fe, h_fe],
+            [h_fe, -h_fe, -h_fe],
+            [-h_fe, h_fe, h_fe],
+            [-h_fe, h_fe, -h_fe],
+            [-h_fe, -h_fe, h_fe],
+            [-h_fe, -h_fe, -h_fe],
+        ]
+    )
+    clu_fe = Cluster(atoms=Atoms(symbols=["Fe"] * 9, positions=fe_pos), absorber=0)
+    tm_fe = TMatrixConfig(lmax_mode="imposed", lmaxt=3)
+    xmcd_p = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": 2.0}),
+            tmatrix=tm_fe,
+        ),
+        np.array([60.0]),
+        lmaxt_override=3,
+    )
+    xmcd_m = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": -2.0}),
+            tmatrix=tm_fe,
+        ),
+        np.array([60.0]),
+        lmaxt_override=3,
+    )
+    xmcd_l2 = run_xmcd(
+        clu_fe,
+        XASConfig(
+            level="2p1/2",
+            muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": 2.0}),
+            tmatrix=tm_fe,
+        ),
+        np.array([60.0]),
+        lmaxt_override=3,
+    )
+    xmcd_flip_err = float(
+        np.abs(xmcd_p.xmcd[0] + xmcd_m.xmcd[0]) / max(float(np.abs(xmcd_p.xas_avg[0])), 1e-30)
+    )
+    l3_l2_opp = bool(np.sign(xmcd_p.xmcd[0]) == -np.sign(xmcd_l2.xmcd[0]))
+
+    th_r, ph_r = np.deg2rad(42.0), np.deg2rad(29.0)
+    ct, st, cp, sp = np.cos(th_r), np.sin(th_r), np.cos(ph_r), np.sin(ph_r)
+    rot_m = np.array([[cp, -sp, 0.0], [sp, cp, 0.0], [0.0, 0.0, 1.0]]) @ np.array(
+        [[ct, 0.0, st], [0.0, 1.0, 0.0], [-st, 0.0, ct]]
+    )
+    clu_fe_r = Cluster(atoms=Atoms(symbols=["Fe"] * 9, positions=fe_pos @ rot_m.T), absorber=0)
+    xmcd_r = run_xmcd(
+        clu_fe_r,
+        XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(
+                relativistic_mode="dirac",
+                b_xc_ev={"Fe": 2.0},
+                mag_direction_deg=(42.0, 29.0),
+            ),
+            tmatrix=tm_fe,
+        ),
+        np.array([60.0]),
+        lmaxt_override=3,
+    )
+    mag_rot_err = float(
+        np.abs(xmcd_r.xmcd[0] - xmcd_p.xmcd[0]) / max(float(np.abs(xmcd_p.xmcd[0])), 1e-30)
+    )
+    mag_ok = mag_opt_err < 1e-11 and xmcd_flip_err < 1e-12 and l3_l2_opp and mag_rot_err < 1e-10
+
+    passed = (
+        cg_ok and opt_ok and nr_limit_ok and fano_and_sym_ok and dispatch_ok and iter_ok and mag_ok
+    )
     return {
         "tier": "E8",
         "name": "dirac_spin_orbit",
@@ -344,4 +431,9 @@ def run_e8() -> dict[str, object]:
         "dirac_gmres_vs_mi_rel_err": gmres_rel_err,
         "dirac_se_vs_mi_rel_err": se_rel_err,
         "iterative_solvers_ok": iter_ok,
+        "magnetic_optical_theorem_err": mag_opt_err,
+        "xmcd_flip_rel_err": xmcd_flip_err,
+        "xmcd_l3_l2_opposite_sign": l3_l2_opp,
+        "xmcd_noncollinear_rot_err": mag_rot_err,
+        "magnetic_ok": mag_ok,
     }

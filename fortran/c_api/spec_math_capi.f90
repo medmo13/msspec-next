@@ -5,7 +5,7 @@ module spec_math_capi
   implicit none
   private
 
-  integer(c_int32_t), parameter :: ABI_VERSION = 11_c_int32_t
+  integer(c_int32_t), parameter :: ABI_VERSION = 12_c_int32_t
 
   public :: msspec_abi_version
   public :: msspec_ylm_all

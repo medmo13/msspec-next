@@ -19,7 +19,11 @@ from msspec.config import (
     PEDConfig,
 )
 from msspec.data import parse_level
-from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_potential_and_tmatrix
+from msspec.phagen import (
+    compute_dirac_magnetic_potential_and_tmatrix,
+    compute_dirac_potential_and_tmatrix,
+    compute_potential_and_tmatrix,
+)
 from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 from msspec.results import EnergyScanResult, PEDResult
 
@@ -276,63 +280,123 @@ def run_ped_dirac(
             f"Dirac PED supports MI, SE, RE, GMRES; got {config.solver.algorithm.value!r}"
         )
 
-    ierr = int(
-        capi.lib.msspec_ped_dirac_scan(
-            n_atoms,
-            cluster.absorber + 1,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", atypes.ctypes.data),
-            capi.ffi.cast("double *", uj2.ctypes.data),
-            float(z_surf),
-            dtmatrix.n_types,
-            dtmatrix.lmax_global,
-            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
-            float(dtmatrix.k_wave.real),
-            float(dtmatrix.k_wave.imag),
-            int(ipotc),
-            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
-            int(li),
-            int(lf1),
-            int(lf2),
-            int(istep_lf),
-            int(kap_sel),
-            int(ipol),
-            int(imod),
-            int(imfp),
-            int(algo_code),
-            int(config.solver.scattering_order),
-            int(config.solver.renorm_mode),
-            int(config.solver.renorm_order),
-            float(config.solver.renorm_omega.real),
-            float(config.solver.renorm_omega.imag),
-            int(config.solver.gmres_restart),
-            float(config.solver.gmres_tol),
-            int(legacy_flag),
-            int(idwsph),
-            int(iatts),
-            float(config.kinetic_energy_ev),
-            float(config.source.photon_energy_ev),
-            float(config.muffin_tin.interstitial_potential_ev),
-            float(xmfp0),
-            float(config.source.theta_deg),
-            float(config.source.phi_deg),
-            float(th[0]),
-            float(ph[0]),
-            1 if scan_is_theta else 0,
-            float(rad_minus.real),
-            float(rad_minus.imag),
-            float(rad_plus.real),
-            float(rad_plus.imag),
-            int(th.size),
-            capi.ffi.cast("double *", th.ctypes.data),
-            capi.ffi.cast("double *", ph.ctypes.data),
-            capi.ffi.cast("double *", direct.ctypes.data),
-            capi.ffi.cast("double *", cross.ctypes.data),
-            capi.ffi.cast("double *", spin_up.ctypes.data),
-            capi.ffi.cast("double *", spin_dn.ctypes.data),
-            capi.ffi.cast("double *", spin_pol.ctypes.data),
+    if dtmatrix.t_mat_mag is not None:
+        t_mag_f = np.asfortranarray(dtmatrix.t_mat_mag, dtype=np.complex128)
+        ierr = int(
+            capi.lib.msspec_ped_dirac_mag_scan(
+                n_atoms,
+                cluster.absorber + 1,
+                capi.ffi.cast("double *", coords_f.ctypes.data),
+                capi.ffi.cast("int32_t *", atypes.ctypes.data),
+                capi.ffi.cast("double *", uj2.ctypes.data),
+                float(z_surf),
+                dtmatrix.n_types,
+                dtmatrix.lmax_global,
+                capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+                float(dtmatrix.k_wave.real),
+                float(dtmatrix.k_wave.imag),
+                int(ipotc),
+                capi.ffi.cast("double _Complex *", t_mag_f.ctypes.data),
+                int(li),
+                int(lf1),
+                int(lf2),
+                int(istep_lf),
+                int(kap_sel),
+                int(ipol),
+                int(imod),
+                int(imfp),
+                int(algo_code),
+                int(config.solver.scattering_order),
+                int(config.solver.renorm_mode),
+                int(config.solver.renorm_order),
+                float(config.solver.renorm_omega.real),
+                float(config.solver.renorm_omega.imag),
+                int(config.solver.gmres_restart),
+                float(config.solver.gmres_tol),
+                int(legacy_flag),
+                int(idwsph),
+                int(iatts),
+                float(config.kinetic_energy_ev),
+                float(config.source.photon_energy_ev),
+                float(config.muffin_tin.interstitial_potential_ev),
+                float(xmfp0),
+                float(config.source.theta_deg),
+                float(config.source.phi_deg),
+                float(th[0]),
+                float(ph[0]),
+                1 if scan_is_theta else 0,
+                float(rad_minus.real),
+                float(rad_minus.imag),
+                float(rad_plus.real),
+                float(rad_plus.imag),
+                int(th.size),
+                capi.ffi.cast("double *", th.ctypes.data),
+                capi.ffi.cast("double *", ph.ctypes.data),
+                capi.ffi.cast("double *", direct.ctypes.data),
+                capi.ffi.cast("double *", cross.ctypes.data),
+                capi.ffi.cast("double *", spin_up.ctypes.data),
+                capi.ffi.cast("double *", spin_dn.ctypes.data),
+                capi.ffi.cast("double *", spin_pol.ctypes.data),
+            )
         )
-    )
+    else:
+        ierr = int(
+            capi.lib.msspec_ped_dirac_scan(
+                n_atoms,
+                cluster.absorber + 1,
+                capi.ffi.cast("double *", coords_f.ctypes.data),
+                capi.ffi.cast("int32_t *", atypes.ctypes.data),
+                capi.ffi.cast("double *", uj2.ctypes.data),
+                float(z_surf),
+                dtmatrix.n_types,
+                dtmatrix.lmax_global,
+                capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+                float(dtmatrix.k_wave.real),
+                float(dtmatrix.k_wave.imag),
+                int(ipotc),
+                capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+                int(li),
+                int(lf1),
+                int(lf2),
+                int(istep_lf),
+                int(kap_sel),
+                int(ipol),
+                int(imod),
+                int(imfp),
+                int(algo_code),
+                int(config.solver.scattering_order),
+                int(config.solver.renorm_mode),
+                int(config.solver.renorm_order),
+                float(config.solver.renorm_omega.real),
+                float(config.solver.renorm_omega.imag),
+                int(config.solver.gmres_restart),
+                float(config.solver.gmres_tol),
+                int(legacy_flag),
+                int(idwsph),
+                int(iatts),
+                float(config.kinetic_energy_ev),
+                float(config.source.photon_energy_ev),
+                float(config.muffin_tin.interstitial_potential_ev),
+                float(xmfp0),
+                float(config.source.theta_deg),
+                float(config.source.phi_deg),
+                float(th[0]),
+                float(ph[0]),
+                1 if scan_is_theta else 0,
+                float(rad_minus.real),
+                float(rad_minus.imag),
+                float(rad_plus.real),
+                float(rad_plus.imag),
+                int(th.size),
+                capi.ffi.cast("double *", th.ctypes.data),
+                capi.ffi.cast("double *", ph.ctypes.data),
+                capi.ffi.cast("double *", direct.ctypes.data),
+                capi.ffi.cast("double *", cross.ctypes.data),
+                capi.ffi.cast("double *", spin_up.ctypes.data),
+                capi.ffi.cast("double *", spin_dn.ctypes.data),
+                capi.ffi.cast("double *", spin_pol.ctypes.data),
+            )
+        )
     if ierr != 0:
         raise RuntimeError(f"msspec_ped_dirac_scan failed with ierr={ierr}")
 
@@ -372,12 +436,20 @@ def run_ped_dirac_from_atoms(
     nr_limit: bool = False,
 ) -> PEDResult:
     """End-to-end full relativistic Dirac SP-PED scan from a ``Cluster``."""
-    clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
-        cluster,
-        config,
-        lmaxt_override=lmaxt_override,
-        nr_limit=nr_limit,
-    )
+    if config.muffin_tin.b_xc_ev:
+        clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
+            cluster,
+            config,
+            lmaxt_override=lmaxt_override,
+            nr_limit=nr_limit,
+        )
+    else:
+        clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
+            cluster,
+            config,
+            lmaxt_override=lmaxt_override,
+            nr_limit=nr_limit,
+        )
     ipotc_use = (
         (0 if config.tmatrix.exchange_correlation in _REAL_XC_SET else 1)
         if ipotc is None

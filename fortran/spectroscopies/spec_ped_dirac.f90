@@ -101,7 +101,7 @@ contains
     real(wp), allocatable :: uj2_use(:)
     complex(wp) :: k_eff, att_m, pol_c(3), d_val, chi_dir(2), chi_dif(2)
     complex(wp), allocatable :: tau_d(:, :), m_rel(:, :, :), ylm(:)
-    complex(wp), allocatable :: al_spin(:, :), bl_spin(:, :)
+    complex(wp), allocatable :: al_spin(:, :), bl_spin(:, :), ylm_abs_spin(:, :)
     integer(i32), allocatable :: d_offsets(:)
 
     ierr = MSSPEC_OK
@@ -188,24 +188,55 @@ contains
       ! Atomic (AL) and multiple-scattering (BL) spin-resolved outgoing amplitudes
       al_spin = C_ZERO
       bl_spin = C_ZERO
-      do ik = 1_i32, n_dirac_kappa(req%lf2)
-        kap = index_to_kappa(ik)
-        l_val = kappa_to_l(kap)
-        if (l_val < req%lf1 .or. l_val > req%lf2) cycle
-        tj = kappa_to_two_j(kap)
-        do mu = -tj, tj, 2_i32
-          ch_f = dirac_channel_index(kap, mu)
-          do two_ms = 1_i32, -1_i32, -2_i32
-            s_idx = merge(1_i32, 2_i32, two_ms == 1_i32)
-            m_val = (mu - two_ms) / 2_i32
-            if (abs(m_val) > l_val) cycle
-            cg_v = cg_spin_angular(kap, mu, two_ms)
-            ind = l_val * (l_val + 1_i32) + m_val + 1_i32
-            al_spin(ch_f, s_idx) = al_spin(ch_f, s_idx) + &
-                                   (cg_v * att_se) * ylm(ind) * dtmat%tl_kappa(ik, abs_typ)
+      if (dtmat%is_magnetic) then
+        allocate(ylm_abs_spin(nch_f, 2))
+        ylm_abs_spin = C_ZERO
+        do ik = 1_i32, n_dirac_kappa(req%lf2)
+          kap = index_to_kappa(ik)
+          l_val = kappa_to_l(kap)
+          if (l_val < req%lf1 .or. l_val > req%lf2) cycle
+          tj = kappa_to_two_j(kap)
+          do mu = -tj, tj, 2_i32
+            ch_f = dirac_channel_index(kap, mu)
+            do two_ms = 1_i32, -1_i32, -2_i32
+              s_idx = merge(1_i32, 2_i32, two_ms == 1_i32)
+              m_val = (mu - two_ms) / 2_i32
+              if (abs(m_val) > l_val) cycle
+              cg_v = cg_spin_angular(kap, mu, two_ms)
+              ind = l_val * (l_val + 1_i32) + m_val + 1_i32
+              ylm_abs_spin(ch_f, s_idx) = ylm_abs_spin(ch_f, s_idx) + (cg_v * att_se) * ylm(ind)
+            end do
           end do
         end do
-      end do
+        do ch_f = 1_i32, nch_f
+          do ch_loc = 1_i32, nch_f
+            al_spin(ch_f, 1) = al_spin(ch_f, 1) + &
+                               ylm_abs_spin(ch_loc, 1) * dtmat%t_mat_mag(ch_loc, ch_f, abs_typ)
+            al_spin(ch_f, 2) = al_spin(ch_f, 2) + &
+                               ylm_abs_spin(ch_loc, 2) * dtmat%t_mat_mag(ch_loc, ch_f, abs_typ)
+          end do
+        end do
+        deallocate(ylm_abs_spin)
+      else
+        do ik = 1_i32, n_dirac_kappa(req%lf2)
+          kap = index_to_kappa(ik)
+          l_val = kappa_to_l(kap)
+          if (l_val < req%lf1 .or. l_val > req%lf2) cycle
+          tj = kappa_to_two_j(kap)
+          do mu = -tj, tj, 2_i32
+            ch_f = dirac_channel_index(kap, mu)
+            do two_ms = 1_i32, -1_i32, -2_i32
+              s_idx = merge(1_i32, 2_i32, two_ms == 1_i32)
+              m_val = (mu - two_ms) / 2_i32
+              if (abs(m_val) > l_val) cycle
+              cg_v = cg_spin_angular(kap, mu, two_ms)
+              ind = l_val * (l_val + 1_i32) + m_val + 1_i32
+              al_spin(ch_f, s_idx) = al_spin(ch_f, s_idx) + &
+                                     (cg_v * att_se) * ylm(ind) * dtmat%tl_kappa(ik, abs_typ)
+            end do
+          end do
+        end do
+      end if
 
       do j_at = 1_i32, nat
         j_typ = clu%atom_type(j_at)

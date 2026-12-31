@@ -24,7 +24,11 @@ from msspec.config import (
 )
 from msspec.data import parse_level
 from msspec.ped import _ALGO_CODE, _MFP_CODE, _level_to_kappa_sel
-from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_potential_and_tmatrix
+from msspec.phagen import (
+    compute_dirac_magnetic_potential_and_tmatrix,
+    compute_dirac_potential_and_tmatrix,
+    compute_potential_and_tmatrix,
+)
 from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 
 
@@ -285,50 +289,97 @@ def run_xas_dirac_point(
     capi = get_capi()
     sig_p = capi.ffi.new("double *")
     sig0_p = capi.ffi.new("double *")
-    ierr = int(
-        capi.lib.msspec_xas_dirac_point(
-            len(cluster),
-            cluster.absorber + 1,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", atypes.ctypes.data),
-            capi.ffi.cast("double *", uj2.ctypes.data),
-            float(z_surf),
-            dtmatrix.n_types,
-            dtmatrix.lmax_global,
-            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
-            float(dtmatrix.k_wave.real),
-            float(dtmatrix.k_wave.imag),
-            int(ipotc),
-            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
-            int(li),
-            int(lf1),
-            int(lf2),
-            int(istep_lf),
-            int(kap_sel),
-            int(imfp),
-            int(algo_code),
-            int(config.solver.scattering_order),
-            int(config.solver.renorm_mode),
-            int(config.solver.renorm_order),
-            float(config.solver.renorm_omega.real),
-            float(config.solver.renorm_omega.imag),
-            int(config.solver.gmres_restart),
-            float(config.solver.gmres_tol),
-            int(legacy_flag),
-            float(kinetic_energy_ev),
-            e_ph,
-            float(config.muffin_tin.interstitial_potential_ev),
-            float(xmfp0),
-            float(rad_minus.real),
-            float(rad_minus.imag),
-            float(rad_plus.real),
-            float(rad_plus.imag),
-            int(pol_mode),
-            capi.ffi.cast("double _Complex *", pol_c.ctypes.data),
-            sig_p,
-            sig0_p,
+    if dtmatrix.t_mat_mag is not None:
+        t_mag_f = np.asfortranarray(dtmatrix.t_mat_mag, dtype=np.complex128)
+        ierr = int(
+            capi.lib.msspec_xas_dirac_mag_point(
+                len(cluster),
+                cluster.absorber + 1,
+                capi.ffi.cast("double *", coords_f.ctypes.data),
+                capi.ffi.cast("int32_t *", atypes.ctypes.data),
+                capi.ffi.cast("double *", uj2.ctypes.data),
+                float(z_surf),
+                dtmatrix.n_types,
+                dtmatrix.lmax_global,
+                capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+                float(dtmatrix.k_wave.real),
+                float(dtmatrix.k_wave.imag),
+                int(ipotc),
+                capi.ffi.cast("double _Complex *", t_mag_f.ctypes.data),
+                int(li),
+                int(lf1),
+                int(lf2),
+                int(istep_lf),
+                int(kap_sel),
+                int(imfp),
+                int(algo_code),
+                int(config.solver.scattering_order),
+                int(config.solver.renorm_mode),
+                int(config.solver.renorm_order),
+                float(config.solver.renorm_omega.real),
+                float(config.solver.renorm_omega.imag),
+                int(config.solver.gmres_restart),
+                float(config.solver.gmres_tol),
+                int(legacy_flag),
+                float(kinetic_energy_ev),
+                e_ph,
+                float(config.muffin_tin.interstitial_potential_ev),
+                float(xmfp0),
+                float(rad_minus.real),
+                float(rad_minus.imag),
+                float(rad_plus.real),
+                float(rad_plus.imag),
+                int(pol_mode),
+                capi.ffi.cast("double _Complex *", pol_c.ctypes.data),
+                sig_p,
+                sig0_p,
+            )
         )
-    )
+    else:
+        ierr = int(
+            capi.lib.msspec_xas_dirac_point(
+                len(cluster),
+                cluster.absorber + 1,
+                capi.ffi.cast("double *", coords_f.ctypes.data),
+                capi.ffi.cast("int32_t *", atypes.ctypes.data),
+                capi.ffi.cast("double *", uj2.ctypes.data),
+                float(z_surf),
+                dtmatrix.n_types,
+                dtmatrix.lmax_global,
+                capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
+                float(dtmatrix.k_wave.real),
+                float(dtmatrix.k_wave.imag),
+                int(ipotc),
+                capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+                int(li),
+                int(lf1),
+                int(lf2),
+                int(istep_lf),
+                int(kap_sel),
+                int(imfp),
+                int(algo_code),
+                int(config.solver.scattering_order),
+                int(config.solver.renorm_mode),
+                int(config.solver.renorm_order),
+                float(config.solver.renorm_omega.real),
+                float(config.solver.renorm_omega.imag),
+                int(config.solver.gmres_restart),
+                float(config.solver.gmres_tol),
+                int(legacy_flag),
+                float(kinetic_energy_ev),
+                e_ph,
+                float(config.muffin_tin.interstitial_potential_ev),
+                float(xmfp0),
+                float(rad_minus.real),
+                float(rad_minus.imag),
+                float(rad_plus.real),
+                float(rad_plus.imag),
+                int(pol_mode),
+                capi.ffi.cast("double _Complex *", pol_c.ctypes.data),
+                sig_p,
+                sig0_p,
+            )
+        )
     if ierr != 0:
         raise RuntimeError(f"msspec_xas_dirac_point failed with ierr={ierr}")
     return float(sig_p[0]), float(sig0_p[0])
@@ -360,9 +411,14 @@ def run_xas(
             solver=config.solver,
         )
         if use_dirac:
-            clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
-                cluster, ped_cfg, lmaxt_override=lmaxt_override
-            )
+            if config.muffin_tin.b_xc_ev:
+                clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
+                    cluster, ped_cfg, lmaxt_override=lmaxt_override
+                )
+            else:
+                clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
+                    cluster, ped_cfg, lmaxt_override=lmaxt_override
+                )
             s_t, s_0 = run_xas_dirac_point(
                 clu_out,
                 grp_arr,
@@ -400,5 +456,157 @@ def run_xas(
             "mean_free_path": MeanFreePathModel(config.solver.mean_free_path).value,
             "ms_algorithm": MSAlgorithm(config.solver.algorithm).value,
             "relativistic_mode": config.muffin_tin.relativistic_mode,
+        },
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class XMCDResult:
+    """Result of a magnetic Dirac X-ray magnetic circular dichroism (XMCD) scan."""
+
+    energies_ev: NDArray[np.float64]
+    sigma_plus: NDArray[np.float64]
+    sigma_minus: NDArray[np.float64]
+    algorithm: str
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def xmcd(self) -> NDArray[np.float64]:
+        """Return raw circular dichroism ``sigma_plus - sigma_minus``."""
+        return self.sigma_plus - self.sigma_minus
+
+    @property
+    def xas_avg(self) -> NDArray[np.float64]:
+        """Return helicity-averaged absorption ``0.5 * (sigma_plus + sigma_minus)``."""
+        return 0.5 * (self.sigma_plus + self.sigma_minus)
+
+    @property
+    def asymmetry(self) -> NDArray[np.float64]:
+        """Return normalized XMCD asymmetry ``(sigma+ - sigma-) / (0.5 * (sigma+ + sigma-))``."""
+        avg = self.xas_avg
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(np.abs(avg) > 1e-30, self.xmcd / avg, 0.0)
+
+    def to_hdf5(self, path: Path | str) -> Path:
+        """Save XMCD arrays and metadata to HDF5."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with h5py.File(out, "w") as h5:
+            h5.create_dataset("energies_ev", data=self.energies_ev)
+            h5.create_dataset("sigma_plus", data=self.sigma_plus)
+            h5.create_dataset("sigma_minus", data=self.sigma_minus)
+            h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
+        return out
+
+    @classmethod
+    def from_hdf5(cls, path: Path | str) -> XMCDResult:
+        """Load an ``XMCDResult`` previously saved with ``to_hdf5``."""
+        with h5py.File(Path(path), "r") as h5:
+            energies = np.asarray(h5["energies_ev"], dtype=np.float64)
+            s_p = np.asarray(h5["sigma_plus"], dtype=np.float64)
+            s_m = np.asarray(h5["sigma_minus"], dtype=np.float64)
+            algo = str(h5.attrs["algorithm"])
+            meta_raw = str(h5.attrs.get("metadata_json", "{}"))
+        return cls(
+            energies_ev=energies,
+            sigma_plus=s_p,
+            sigma_minus=s_m,
+            algorithm=algo,
+            metadata=json.loads(meta_raw),
+        )
+
+    def plot(self, output_path: Path | str | None = None) -> Any:
+        """Plot helicity-resolved XAS and XMCD spectra."""
+        import matplotlib
+
+        matplotlib.use("Agg", force=False)
+        import matplotlib.pyplot as plt
+
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.4, 5.6), sharex=True)
+        ax1.plot(self.energies_ev, self.sigma_plus, lw=1.5, label="μ₊ (left)")
+        ax1.plot(self.energies_ev, self.sigma_minus, lw=1.5, ls="--", label="μ₋ (right)")
+        ax1.set_ylabel("Absorption cross section (a.u.)")
+        ax1.legend()
+        ax2.plot(self.energies_ev, self.xmcd, lw=1.6, color="#c0392b", label="XMCD (μ₊ − μ₋)")
+        ax2.axhline(0.0, color="k", lw=0.7, ls=":")
+        ax2.set_xlabel("Kinetic energy (eV)")
+        ax2.set_ylabel("XMCD (a.u.)")
+        ax2.legend()
+        fig.tight_layout()
+        if output_path is not None:
+            fig.savefig(output_path, dpi=180)
+        return fig
+
+
+def run_xmcd(
+    cluster: Cluster,
+    config: XASConfig,
+    energies_ev: ArrayLike,
+    *,
+    initl: int = 2,
+    ipotc: int = 1,
+    lmaxt_override: int | None = None,
+) -> XMCDResult:
+    """Compute X-ray magnetic circular dichroism (XMCD) via magnetic Dirac scattering."""
+    en = np.ascontiguousarray(energies_ev, dtype=np.float64)
+    if en.ndim != 1 or en.size == 0 or np.any(en <= 0.0):
+        raise ValueError("energies_ev must be a non-empty 1D array of positive values")
+
+    # Build circular polarization basis perpendicular to magnetization direction
+    th_m, ph_m = (float(np.deg2rad(x)) for x in config.muffin_tin.mag_direction_deg)
+    e_theta = np.array([np.cos(th_m) * np.cos(ph_m), np.cos(th_m) * np.sin(ph_m), -np.sin(th_m)])
+    e_phi = np.array([-np.sin(ph_m), np.cos(ph_m), 0.0])
+    pol_p = (e_theta + 1.0j * e_phi) / np.sqrt(2.0)
+    pol_m = (e_theta - 1.0j * e_phi) / np.sqrt(2.0)
+
+    cfg_p = XASConfig(
+        level=config.level,
+        polarization=(complex(pol_p[0]), complex(pol_p[1]), complex(pol_p[2])),
+        muffin_tin=config.muffin_tin,
+        tmatrix=config.tmatrix,
+        solver=config.solver,
+        photon_energy_ev=config.photon_energy_ev,
+    )
+    cfg_m = XASConfig(
+        level=config.level,
+        polarization=(complex(pol_m[0]), complex(pol_m[1]), complex(pol_m[2])),
+        muffin_tin=config.muffin_tin,
+        tmatrix=config.tmatrix,
+        solver=config.solver,
+        photon_energy_ev=config.photon_energy_ev,
+    )
+
+    s_plus = np.empty(en.size, dtype=np.float64)
+    s_minus = np.empty(en.size, dtype=np.float64)
+    for idx, ke_ev in enumerate(en):
+        ped_cfg = PEDConfig(
+            level=config.level,
+            kinetic_energy_ev=float(ke_ev),
+            muffin_tin=config.muffin_tin,
+            tmatrix=config.tmatrix,
+            solver=config.solver,
+        )
+        clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
+            cluster, ped_cfg, lmaxt_override=lmaxt_override
+        )
+        sp, _ = run_xas_dirac_point(
+            clu_out, grp_arr, dmat, cfg_p, float(ke_ev), initl=initl, ipotc=ipotc
+        )
+        sm, _ = run_xas_dirac_point(
+            clu_out, grp_arr, dmat, cfg_m, float(ke_ev), initl=initl, ipotc=ipotc
+        )
+        s_plus[idx] = sp
+        s_minus[idx] = sm
+
+    return XMCDResult(
+        energies_ev=en,
+        sigma_plus=s_plus,
+        sigma_minus=s_minus,
+        algorithm=f"Dirac-Mag-{config.solver.algorithm.value}",
+        metadata={
+            "level": config.level,
+            "b_xc_ev": dict(config.muffin_tin.b_xc_ev),
+            "mag_direction_deg": list(config.muffin_tin.mag_direction_deg),
         },
     )

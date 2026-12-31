@@ -39,6 +39,7 @@ class DiracTMatrixData:
     lmax_global: int
     rad_minus: complex = 0.0j
     rad_plus: complex = 0.0j
+    t_mat_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max, n_types), Fortran
 
 
 @dataclass(frozen=True, slots=True)

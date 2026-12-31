@@ -64,6 +64,8 @@ class MuffinTinConfig:
     interstitial_potential_ev: float = 0.0
     hydrogen_radius_ang: float = 0.9
     ionicity: dict[str, float] = field(default_factory=dict)
+    b_xc_ev: dict[str, float] = field(default_factory=dict)
+    mag_direction_deg: tuple[float, float] = (0.0, 0.0)
 
     def __post_init__(self) -> None:
         if self.relativistic_mode not in {"non_relativistic", "scalar_relativistic", "dirac"}:
