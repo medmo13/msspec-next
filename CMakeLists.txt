@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.12 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.13 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -39,46 +39,76 @@ if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     endif()
 endif()
 
-set(MSSPEC_COMMON_SRCS
-    fortran/common/spec_kinds.f90
-    fortran/common/spec_constants.f90
-    fortran/common/spec_error.f90
-    fortran/common/spec_math.f90
+# Layer 0: Core math, kinds, constants, error codes
+set(MSSPEC_CORE_SRCS
+    fortran/core/spec_kinds.f90
+    fortran/core/spec_constants.f90
+    fortran/core/spec_error.f90
+    fortran/core/spec_math.f90
 )
 
-set(MSSPEC_PHAGEN_SRCS
-    fortran/phagen/phagen_occ_data.f90
-    fortran/phagen/phagen_atomic.f90
-    fortran/phagen/phagen_muffin_tin.f90
-    fortran/phagen/phagen_xc.f90
-    fortran/phagen/phagen_scatter_f90.f90
-    fortran/phagen/phagen_driver.f90
+# Layer 1: Basis & operator descriptors
+set(MSSPEC_BASIS_SRCS
+    fortran/basis/spec_types.f90
 )
 
-set(MSSPEC_SPEC_SRCS
-    fortran/spec/spec_types.f90
-    fortran/spec/spec_propagator.f90
-    fortran/spec/spec_rehr_albers.f90
-    fortran/spec/spec_tau_mi.f90
-    fortran/spec/spec_tau_sm.f90
-    fortran/spec/spec_tau_se_re.f90
-    fortran/spec/spec_tau_ce.f90
-    fortran/spec/spec_eig.f90
-    fortran/spec/spec_ped.f90
-    fortran/spec/spec_xas.f90
-    fortran/spec/spec_leed.f90
-    fortran/spec/spec_aed.f90
+# Layer 2a: Atomic & muffin-tin potentials
+set(MSSPEC_POTENTIAL_SRCS
+    fortran/potential/phagen_occ_data.f90
+    fortran/potential/phagen_atomic.f90
+    fortran/potential/phagen_muffin_tin.f90
+    fortran/potential/phagen_xc.f90
 )
 
+# Layer 2b: Single-site radial scattering & transition integrals
+set(MSSPEC_SINGLE_SITE_SRCS
+    fortran/single_site/phagen_scatter_scalar.f90
+    fortran/single_site/phagen_driver.f90
+)
+
+# Layer 3: Free-electron & factored propagators
+set(MSSPEC_PROPAGATOR_SRCS
+    fortran/propagator/spec_propagator.f90
+    fortran/propagator/spec_rehr_albers.f90
+)
+
+# Layer 4: Basis-agnostic multiple-scattering solvers
+set(MSSPEC_SOLVER_SRCS
+    fortran/solvers/spec_tau_mi.f90
+    fortran/solvers/spec_tau_sm.f90
+    fortran/solvers/spec_tau_se_re.f90
+    fortran/solvers/spec_tau_ce.f90
+    fortran/solvers/spec_eig.f90
+)
+
+# Layer 5: Light-matter & source excitation vertices
+set(MSSPEC_COUPLING_SRCS
+    fortran/coupling/spec_dipole_scalar.f90
+)
+
+# Layer 6: Spectroscopy observable drivers
+set(MSSPEC_SPECTRO_SRCS
+    fortran/spectroscopies/spec_ped.f90
+    fortran/spectroscopies/spec_xas.f90
+    fortran/spectroscopies/spec_leed.f90
+    fortran/spectroscopies/spec_aed.f90
+)
+
+# Layer 7: C ABI
 set(MSSPEC_CAPI_SRCS
     fortran/c_api/spec_math_capi.f90
     fortran/c_api/spec_ped_capi.f90
 )
 
 add_library(msspec_spec SHARED
-    ${MSSPEC_COMMON_SRCS}
-    ${MSSPEC_PHAGEN_SRCS}
-    ${MSSPEC_SPEC_SRCS}
+    ${MSSPEC_CORE_SRCS}
+    ${MSSPEC_BASIS_SRCS}
+    ${MSSPEC_POTENTIAL_SRCS}
+    ${MSSPEC_SINGLE_SITE_SRCS}
+    ${MSSPEC_PROPAGATOR_SRCS}
+    ${MSSPEC_SOLVER_SRCS}
+    ${MSSPEC_COUPLING_SRCS}
+    ${MSSPEC_SPECTRO_SRCS}
     ${MSSPEC_CAPI_SRCS}
 )
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
