@@ -29,6 +29,19 @@ class TMatrixData:
 
 
 @dataclass(frozen=True, slots=True)
+class DiracTMatrixData:
+    """Relativistic (kappa-resolved) T-matrix matching ``spec``'s internal convention."""
+
+    k_wave: complex
+    lmax_type: NDArray[np.int32]
+    tl_kappa: NDArray[np.complex128]  # shape (2 * lmax_global + 1, n_types), Fortran order
+    n_types: int
+    lmax_global: int
+    rad_minus: complex = 0.0j
+    rad_plus: complex = 0.0j
+
+
+@dataclass(frozen=True, slots=True)
 class RadialData:
     """Parsed regular radial transition integrals from ``tmatrix.rad``."""
 

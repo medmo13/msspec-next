@@ -1,10 +1,11 @@
 module spec_math_capi
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_double_complex
   use spec_math, only: ylm_all, sph_hankel1, wigner_d, wigner_3j, gaunt_coeff, snell_refract
+  use spec_spin_angular, only: build_cg_matrix
   implicit none
   private
 
-  integer(c_int32_t), parameter :: ABI_VERSION = 8_c_int32_t
+  integer(c_int32_t), parameter :: ABI_VERSION = 9_c_int32_t
 
   public :: msspec_abi_version
   public :: msspec_ylm_all
@@ -13,6 +14,7 @@ module spec_math_capi
   public :: msspec_wigner_3j
   public :: msspec_gaunt
   public :: msspec_snell_refract
+  public :: msspec_cg_matrix
 
 contains
 
@@ -70,5 +72,14 @@ contains
 
     call snell_refract(theta_ext, e_kin, v_int, theta_int_out, ierr)
   end function msspec_snell_refract
+
+  function msspec_cg_matrix(lmax, cmat_out) bind(C, name="msspec_cg_matrix") result(ierr)
+    integer(c_int32_t), value, intent(in) :: lmax
+    real(c_double), intent(out) :: cmat_out(2_c_int32_t * (lmax + 1_c_int32_t) * (lmax + 1_c_int32_t), &
+                                            2_c_int32_t * (lmax + 1_c_int32_t) * (lmax + 1_c_int32_t))
+    integer(c_int32_t) :: ierr
+
+    call build_cg_matrix(lmax, cmat_out, ierr)
+  end function msspec_cg_matrix
 
 end module spec_math_capi

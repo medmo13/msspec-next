@@ -272,6 +272,54 @@ int32_t msspec_aed_scan(
     double *cross_out
 );
 
+int32_t msspec_cg_matrix(
+    int32_t lmax,
+    double *cmat_out
+);
+
+int32_t msspec_dirac_phase_shifts(
+    int32_t nr,
+    const double *r_mesh,
+    const double *v_pot_ry,
+    double e_kin_ry,
+    int32_t lmax,
+    int32_t z_nuc,
+    int32_t use_nr_limit,
+    double *delta_out,
+    double _Complex *tl_out
+);
+
+int32_t msspec_phagen_compute_dirac(
+    int32_t n_atoms,
+    int32_t n_types,
+    const double *coords_ang,
+    const int32_t *z_atoms,
+    const int32_t *groupn_1based,
+    const int32_t *rep_idx_1based,
+    int32_t lmaxt,
+    int32_t ihole,
+    int32_t l0i,
+    int32_t charelx_ex,
+    int32_t i_exc_pot,
+    int32_t lmax_mode,
+    int32_t use_nr_limit,
+    double e_kin_ry,
+    double gamma_ry,
+    const double *ionicity_by_z,
+    double ovlpfac,
+    int32_t *lmax_type_out,
+    double *k_re_out,
+    double *k_im_out,
+    double _Complex *tl_kappa_out,
+    double *rad_minus_re,
+    double *rad_minus_im,
+    double *rad_plus_re,
+    double *rad_plus_im,
+    double *vcon_re_out,
+    double *vcon_im_out,
+    double *eftr_out
+);
+
 #ifdef __cplusplus
 }
 #endif

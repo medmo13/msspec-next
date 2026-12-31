@@ -14,7 +14,7 @@ from msspec._capi import get_capi
 from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import ExchangeCorrelation, PEDConfig
 from msspec.data import parse_level
-from msspec.phagen_bridge import RadialData, TMatrixData
+from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 
 RY_TO_EV = 13.605693009
 
@@ -368,3 +368,187 @@ def compute_potential_and_tmatrix(
         eftr_ry=float(eftr_p[0]),
         workdir=None,
     )
+
+
+def build_cg_matrix(lmax: int) -> NDArray[np.float64]:
+    """Return the exact orthogonal Clebsch-Gordan matrix C(kappa, mu | l, m, sigma)."""
+    if lmax < 0:
+        raise ValueError(f"lmax must be >= 0, got {lmax}")
+    nch = 2 * (lmax + 1) * (lmax + 1)
+    cmat = np.empty((nch, nch), dtype=np.float64, order="F")
+    capi = get_capi()
+    ierr = int(capi.lib.msspec_cg_matrix(int(lmax), capi.ffi.cast("double *", cmat.ctypes.data)))
+    if ierr != 0:
+        raise RuntimeError(f"msspec_cg_matrix failed with ierr={ierr}")
+    return cmat
+
+
+def solve_dirac_phase_shifts(
+    r_mesh: ArrayLike,
+    v_pot_ry: ArrayLike,
+    e_kin_ry: float,
+    lmax: int,
+    *,
+    z_nuc: int = 0,
+    nr_limit: bool = False,
+) -> tuple[NDArray[np.float64], NDArray[np.complex128]]:
+    """Compute kappa-resolved phase shifts and T-matrix elements via coupled radial Dirac RK4."""
+    r = np.ascontiguousarray(r_mesh, dtype=np.float64)
+    v = np.ascontiguousarray(v_pot_ry, dtype=np.float64)
+    if r.ndim != 1 or v.shape != r.shape:
+        raise ValueError("r_mesh and v_pot_ry must be 1D arrays of equal length")
+    if lmax < 0 or e_kin_ry <= 0.0:
+        raise ValueError("lmax must be >= 0 and e_kin_ry must be > 0")
+    nk = 2 * lmax + 1
+    delta = np.empty(nk, dtype=np.float64)
+    tl = np.empty(nk, dtype=np.complex128)
+    capi = get_capi()
+    ierr = int(
+        capi.lib.msspec_dirac_phase_shifts(
+            int(r.size),
+            capi.ffi.cast("double *", r.ctypes.data),
+            capi.ffi.cast("double *", v.ctypes.data),
+            float(e_kin_ry),
+            int(lmax),
+            int(z_nuc),
+            1 if nr_limit else 0,
+            capi.ffi.cast("double *", delta.ctypes.data),
+            capi.ffi.cast("double _Complex *", tl.ctypes.data),
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_dirac_phase_shifts failed with ierr={ierr}")
+    return delta, tl
+
+
+def compute_dirac_potential_and_tmatrix(
+    cluster: Cluster,
+    config: PEDConfig,
+    *,
+    noproto: bool = True,
+    lmaxt_override: int | None = None,
+    nr_limit: bool = False,
+) -> tuple[Cluster, NDArray[np.int32], DiracTMatrixData]:
+    """Compute full muffin-tin potential and kappa-resolved Dirac T-matrix in pure F2008+."""
+    _, l0i, _, xray_name = parse_level(config.level)
+    ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
+    if ihole is None:
+        raise ValueError(f"Unsupported core-hole edge: {xray_name!r}")
+
+    ke_ry = float(config.kinetic_energy_ev) / RY_TO_EV
+    gamma_ry = float(config.tmatrix.imaginary_part_ev) / RY_TO_EV
+    lmaxt = (
+        int(lmaxt_override)
+        if lmaxt_override is not None
+        else (int(config.tmatrix.lmaxt) if config.tmatrix.lmaxt is not None else 11)
+    )
+    if lmaxt_override is not None or config.tmatrix.lmax_mode == "imposed":
+        lmax_mode_code = 0
+    elif config.tmatrix.lmax_mode == "max_ke":
+        lmax_mode_code = 1
+    else:
+        lmax_mode_code = 2
+    i_exc_pot = _XC_CODE.get(config.tmatrix.exchange_correlation, 5)
+    charelx_ex = 1 if config.muffin_tin.charge_relaxation else 0
+
+    pos_orig = cluster.atoms.get_positions().astype(np.float64)
+    z_orig = cluster.atoms.get_atomic_numbers().astype(np.int32)
+    uj2_orig = (
+        np.zeros(len(cluster), dtype=np.float64)
+        if cluster.mean_square_vibration is None
+        else np.asarray(cluster.mean_square_vibration, dtype=np.float64)
+    )
+    origin = pos_orig[cluster.absorber].copy()
+    perm_src = [cluster.absorber] + [i for i in range(len(cluster)) if i != cluster.absorber]
+    atoms_abs0 = Atoms(numbers=z_orig[perm_src], positions=pos_orig[perm_src] - origin)
+    clu_abs0 = Cluster(atoms=atoms_abs0, absorber=0, mean_square_vibration=uj2_orig[perm_src])
+
+    seq = seteqs_cluster(clu_abs0)
+    if noproto:
+        n_atoms = len(clu_abs0)
+        eq_order = np.arange(n_atoms, dtype=np.int32)
+        groupn_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+        rep_idx_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+    else:
+        eq_order = seq.order.astype(np.int32)
+        class_sorted = seq.class_ids[eq_order]
+        groupn_1based = (class_sorted + 1).astype(np.int32)
+        _, first_pos = np.unique(class_sorted, return_index=True)
+        rep_idx_1based = (first_pos + 1).astype(np.int32)
+
+    n_atoms = len(clu_abs0)
+    n_types = int(rep_idx_1based.size)
+    pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
+    z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
+    uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+
+    coords_f = np.asfortranarray(pos_sorted.T, dtype=np.float64)
+    z_arr = np.ascontiguousarray(z_sorted, dtype=np.int32)
+    grp_arr = np.ascontiguousarray(groupn_1based, dtype=np.int32)
+    rep_arr = np.ascontiguousarray(rep_idx_1based, dtype=np.int32)
+    ion_arr = np.zeros(101, dtype=np.float64)
+    for sym, chg in config.muffin_tin.ionicity.items():
+        z_sym = atomic_numbers.get(sym)
+        if z_sym is not None and 0 <= z_sym <= 100:
+            ion_arr[z_sym] = float(chg)
+
+    nk_tot = 2 * lmaxt + 1
+    lmax_type_arr = np.zeros(n_types, dtype=np.int32)
+    tl_raw = np.zeros((nk_tot, n_types), dtype=np.complex128, order="F")
+    capi = get_capi()
+    k_re, k_im = capi.ffi.new("double *"), capi.ffi.new("double *")
+    rm_re, rm_im = capi.ffi.new("double *"), capi.ffi.new("double *")
+    rp_re, rp_im = capi.ffi.new("double *"), capi.ffi.new("double *")
+    vc_re, vc_im = capi.ffi.new("double *"), capi.ffi.new("double *")
+    eftr_p = capi.ffi.new("double *")
+
+    ierr = int(
+        capi.lib.msspec_phagen_compute_dirac(
+            n_atoms,
+            n_types,
+            capi.ffi.cast("double *", coords_f.ctypes.data),
+            capi.ffi.cast("int32_t *", z_arr.ctypes.data),
+            capi.ffi.cast("int32_t *", grp_arr.ctypes.data),
+            capi.ffi.cast("int32_t *", rep_arr.ctypes.data),
+            lmaxt,
+            ihole,
+            l0i,
+            charelx_ex,
+            i_exc_pot,
+            lmax_mode_code,
+            1 if nr_limit else 0,
+            ke_ry,
+            gamma_ry,
+            capi.ffi.cast("double *", ion_arr.ctypes.data),
+            float(config.muffin_tin.radius_overlapping),
+            capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
+            k_re,
+            k_im,
+            capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
+            rm_re,
+            rm_im,
+            rp_re,
+            rp_im,
+            vc_re,
+            vc_im,
+            eftr_p,
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_phagen_compute_dirac failed with ierr={ierr}")
+
+    dmat = DiracTMatrixData(
+        k_wave=np.conj(complex(float(k_re[0]), float(k_im[0]))),
+        lmax_type=lmax_type_arr,
+        tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
+        n_types=n_types,
+        lmax_global=lmaxt,
+        rad_minus=np.conj(complex(float(rm_re[0]), float(rm_im[0]))),
+        rad_plus=np.conj(complex(float(rp_re[0]), float(rp_im[0]))),
+    )
+    clu_out = Cluster(
+        atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
+        absorber=0,
+        mean_square_vibration=uj2_sorted,
+    )
+    return clu_out, grp_arr, dmat

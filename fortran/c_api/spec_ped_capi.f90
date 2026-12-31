@@ -10,7 +10,8 @@ module spec_ped_capi
   use spec_leed, only: compute_leed_scan
   use spec_aed, only: compute_aed_scan
   use phagen_scatter_f90, only: solve_radial_phase_shifts
-  use phagen_driver, only: phagen_compute
+  use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_phase_shifts_uniform
+  use phagen_driver, only: phagen_compute, phagen_compute_dirac
   implicit none
   private
 
@@ -20,7 +21,9 @@ module spec_ped_capi
   public :: msspec_aed_scan
   public :: msspec_eig_spectral_radius
   public :: msspec_radial_phase_shifts
+  public :: msspec_dirac_phase_shifts
   public :: msspec_phagen_compute
+  public :: msspec_phagen_compute_dirac
 
 contains
 
@@ -399,5 +402,64 @@ contains
     call compute_aed_scan(clu, tmat, req, l_emit, cmplx(amp_emit_re, amp_emit_im, kind=wp), &
                           theta_deg, phi_deg, direct_out, cross_out, ierr)
   end function msspec_aed_scan
+
+  function msspec_dirac_phase_shifts(nr, r_mesh, v_pot_ry, e_kin_ry, lmax, z_nuc, &
+                                     use_nr_limit, delta_out, tl_out) &
+      bind(C, name="msspec_dirac_phase_shifts") result(ierr)
+    integer(c_int32_t), value, intent(in) :: nr, lmax, z_nuc, use_nr_limit
+    real(c_double), intent(in) :: r_mesh(nr), v_pot_ry(nr)
+    real(c_double), value, intent(in) :: e_kin_ry
+    real(c_double), intent(out) :: delta_out(2_c_int32_t * lmax + 1_c_int32_t)
+    complex(c_double_complex), intent(out) :: tl_out(2_c_int32_t * lmax + 1_c_int32_t)
+    integer(c_int32_t) :: ierr
+    real(wp) :: c_inv2
+
+    c_inv2 = merge(0.0_wp, C_RY_INV2, use_nr_limit /= 0_c_int32_t)
+    call solve_dirac_phase_shifts_uniform(nr, r_mesh, v_pot_ry, e_kin_ry, lmax, z_nuc, &
+                                          c_inv2, delta_out, tl_out, ierr)
+  end function msspec_dirac_phase_shifts
+
+  function msspec_phagen_compute_dirac( &
+      n_atoms, n_types, coords_ang, z_atoms, groupn_1based, rep_idx_1based, &
+      lmaxt, ihole, l0i, charelx_ex, i_exc_pot, lmax_mode, use_nr_limit, &
+      e_kin_ry, gamma_ry, ionicity_by_z, ovlpfac, &
+      lmax_type_out, k_re_out, k_im_out, tl_kappa_out, &
+      rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im, &
+      vcon_re_out, vcon_im_out, eftr_out) &
+      bind(C, name="msspec_phagen_compute_dirac") result(ierr)
+    integer(c_int32_t), value, intent(in) :: n_atoms, n_types, lmaxt, ihole, l0i
+    integer(c_int32_t), value, intent(in) :: charelx_ex, i_exc_pot, lmax_mode, use_nr_limit
+    real(c_double), intent(in) :: coords_ang(3, n_atoms), ionicity_by_z(101)
+    integer(c_int32_t), intent(in) :: z_atoms(n_atoms), groupn_1based(n_atoms)
+    integer(c_int32_t), intent(in) :: rep_idx_1based(n_types)
+    real(c_double), value, intent(in) :: e_kin_ry, gamma_ry, ovlpfac
+    integer(c_int32_t), intent(out) :: lmax_type_out(n_types)
+    real(c_double), intent(out) :: k_re_out, k_im_out, vcon_re_out, vcon_im_out, eftr_out
+    real(c_double), intent(out) :: rad_minus_re, rad_minus_im, rad_plus_re, rad_plus_im
+    complex(c_double_complex), intent(out) :: tl_kappa_out(2_c_int32_t * lmaxt + 1_c_int32_t, n_types)
+    integer(c_int32_t) :: ierr
+
+    real(wp) :: ion_arr(0:100)
+    complex(wp) :: k_wave, rad_m, rad_p, vcon
+    logical :: charelx_flag
+
+    ion_arr(0:100) = ionicity_by_z(1:101)
+    charelx_flag = (charelx_ex /= 0_c_int32_t)
+
+    call phagen_compute_dirac(n_atoms, n_types, coords_ang, z_atoms, groupn_1based, &
+                              rep_idx_1based, lmaxt, ihole, l0i, charelx_flag, &
+                              i_exc_pot, lmax_mode, use_nr_limit, e_kin_ry, gamma_ry, &
+                              ion_arr, ovlpfac, lmax_type_out, k_wave, tl_kappa_out, &
+                              rad_m, rad_p, vcon, eftr_out, ierr)
+
+    k_re_out = real(k_wave, kind=c_double)
+    k_im_out = aimag(k_wave)
+    rad_minus_re = real(rad_m, kind=c_double)
+    rad_minus_im = aimag(rad_m)
+    rad_plus_re = real(rad_p, kind=c_double)
+    rad_plus_im = aimag(rad_p)
+    vcon_re_out = real(vcon, kind=c_double)
+    vcon_im_out = aimag(vcon)
+  end function msspec_phagen_compute_dirac
 
 end module spec_ped_capi

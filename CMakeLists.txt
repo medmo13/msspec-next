@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.13 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.14 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -39,17 +39,19 @@ if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     endif()
 endif()
 
-# Layer 0: Core math, kinds, constants, error codes
+# Layer 0: Core math, kinds, constants, error codes, spin-angular algebra
 set(MSSPEC_CORE_SRCS
     fortran/core/spec_kinds.f90
     fortran/core/spec_constants.f90
     fortran/core/spec_error.f90
     fortran/core/spec_math.f90
+    fortran/core/spec_spin_angular.f90
 )
 
 # Layer 1: Basis & operator descriptors
 set(MSSPEC_BASIS_SRCS
     fortran/basis/spec_types.f90
+    fortran/basis/spec_basis.f90
 )
 
 # Layer 2a: Atomic & muffin-tin potentials
@@ -63,6 +65,7 @@ set(MSSPEC_POTENTIAL_SRCS
 # Layer 2b: Single-site radial scattering & transition integrals
 set(MSSPEC_SINGLE_SITE_SRCS
     fortran/single_site/phagen_scatter_scalar.f90
+    fortran/single_site/phagen_scatter_dirac.f90
     fortran/single_site/phagen_driver.f90
 )
 
