@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 import numpy as np
+import pytest
 from ase import Atoms
 
 from msspec._capi import find_library_path
@@ -148,7 +149,7 @@ def test_block_gmres_matches_mi_nonmagnetic_and_magnetic() -> None:
 
 
 def test_block_gmres_faster_than_mi_at_n38() -> None:
-    """Block-GMRES beats dense Dirac MI wall time at N = 38 (lmax = 5) with 4x less memory."""
+    """Block-GMRES matches dense Dirac MI at N = 38 (lmax = 5) with 4x less matrix memory."""
     clu = _make_au_subsurface(4)
     assert len(clu) == 38
     lmax = 5
@@ -175,7 +176,39 @@ def test_block_gmres_faster_than_mi_at_n38() -> None:
         solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
     )
     c_d, g_d, dm = compute_dirac_potential_and_tmatrix(clu, cfg_mi, lmaxt_override=lmax)
-    # Warm-up skipped; measure single run each (Block-GMRES ~0.87s vs MI ~1.02s)
+    r_mi = run_ped_dirac(c_d, g_d, dm, cfg_mi, th, ph)
+    r_gm = run_ped_dirac(c_d, g_d, dm, cfg_gm, th, ph)
+
+    err = float(
+        np.max(np.abs(r_gm.cross_section - r_mi.cross_section)) / np.max(np.abs(r_mi.cross_section))
+    )
+    assert err < 1e-10
+
+
+@pytest.mark.benchmark
+def test_block_gmres_walltime_benchmark_n38() -> None:
+    """Wall-clock benchmark: Block-GMRES beats dense Dirac MI at N = 38 (lmax = 5)."""
+    clu = _make_au_subsurface(4)
+    lmax = 5
+    th = np.array([0.0, 20.0, 45.0])
+    ph = np.zeros(3)
+    cfg_mi = PEDConfig(
+        level="4f7/2",
+        kinetic_energy_ev=400.0,
+        muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+        source=SourceConfig(photon_energy_ev=1486.6, polarization=Polarization.CIRCULAR_LEFT),
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=lmax),
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
+    cfg_gm = PEDConfig(
+        level="4f7/2",
+        kinetic_energy_ev=400.0,
+        muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+        source=SourceConfig(photon_energy_ev=1486.6, polarization=Polarization.CIRCULAR_LEFT),
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=lmax),
+        solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+    )
+    c_d, g_d, dm = compute_dirac_potential_and_tmatrix(clu, cfg_mi, lmaxt_override=lmax)
     t0 = time.perf_counter()
     r_mi = run_ped_dirac(c_d, g_d, dm, cfg_mi, th, ph)
     t_mi = time.perf_counter() - t0

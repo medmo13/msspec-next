@@ -14,6 +14,7 @@ from ase.data import atomic_numbers, chemical_symbols
 from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi, pack_ext_pot_desc
+from msspec._common import resolve_site_mag_direction_deg
 from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import PEDConfig
 from msspec.data import parse_level
@@ -228,31 +229,48 @@ def compute_dirac_tmatrix_from_potential(
     origin = pos_orig[cluster.absorber].copy()
     perm_src = [cluster.absorber] + [i for i in range(len(cluster)) if i != cluster.absorber]
     atoms_abs0 = Atoms(numbers=z_orig[perm_src], positions=pos_orig[perm_src] - origin)
-    clu_abs0 = Cluster(atoms=atoms_abs0, absorber=0, mean_square_vibration=uj2_orig[perm_src])
+    labels_abs0 = (
+        tuple(cluster.site_labels[i] for i in perm_src) if cluster.site_labels is not None else None
+    )
+    clu_abs0 = Cluster(
+        atoms=atoms_abs0,
+        absorber=0,
+        mean_square_vibration=uj2_orig[perm_src],
+        site_labels=labels_abs0,
+    )
 
-    # Keep symmetry grouping trivial (per-atom types reduced to unique Z for speed)
+    # Group atom types by (Z, label) so per-label SitePotential & AFM sublattices stay distinct
     _ = seteqs_cluster(clu_abs0)
     z_sorted = z_orig[perm_src]
-    unique_zs: list[int] = []
+    labels_sorted = (
+        tuple(cluster.site_labels[i] for i in perm_src)
+        if cluster.site_labels is not None
+        else tuple(chemical_symbols[int(zv)] for zv in z_sorted)
+    )
+    unique_keys: list[tuple[int, str]] = []
     grp_list: list[int] = []
-    for z_val in z_sorted:
-        zi = int(z_val)
-        if zi not in unique_zs:
-            unique_zs.append(zi)
-        grp_list.append(unique_zs.index(zi) + 1)
+    for z_val, lbl in zip(z_sorted, labels_sorted, strict=True):
+        key = (int(z_val), str(lbl))
+        if key not in unique_keys:
+            unique_keys.append(key)
+        grp_list.append(unique_keys.index(key) + 1)
     grp_arr = np.asarray(grp_list, dtype=np.int32)
-    n_types = len(unique_zs)
-    z_types = np.asarray(unique_zs, dtype=np.int32)
+    n_types = len(unique_keys)
+    z_types = np.asarray([k[0] for k in unique_keys], dtype=np.int32)
 
     site_list: list[SitePotential] = []
-    for zi in unique_zs:
+    for zi, lbl in unique_keys:
         sym = chemical_symbols[zi]
-        if sym in potential.sites:
+        if lbl in potential.sites:
+            site = potential.sites[lbl]
+        elif sym in potential.sites:
             site = potential.sites[sym]
         else:
             matches = [s for s in potential.sites.values() if s.z_nuc == zi]
             if not matches:
-                raise KeyError(f"No SitePotential provided for element {sym!r} (Z={zi})")
+                raise KeyError(
+                    f"No SitePotential provided for site {lbl!r} / element {sym!r} (Z={zi})"
+                )
             site = matches[0]
         site_list.append(site)
 
@@ -268,9 +286,13 @@ def compute_dirac_tmatrix_from_potential(
         v_avg_f[:nr_i, ityp] = site.v_avg_ry
         b_xc_f[:nr_i, ityp] = site.b_xc_ry
 
-    th_m_deg, ph_m_deg = config.muffin_tin.mag_direction_deg
-    th_m_rad = np.full(n_types, float(np.deg2rad(th_m_deg)), dtype=np.float64)
-    ph_m_rad = np.full(n_types, float(np.deg2rad(ph_m_deg)), dtype=np.float64)
+    th_m_rad = np.zeros(n_types, dtype=np.float64)
+    ph_m_rad = np.zeros(n_types, dtype=np.float64)
+    for ityp, (zi, lbl) in enumerate(unique_keys):
+        sym = chemical_symbols[zi]
+        th_d, ph_d = resolve_site_mag_direction_deg(config.muffin_tin.mag_direction_deg, lbl, sym)
+        th_m_rad[ityp] = float(np.deg2rad(th_d))
+        ph_m_rad[ityp] = float(np.deg2rad(ph_d))
 
     nk_tot = 2 * lmaxt + 1
     nch_max = 2 * (lmaxt + 1) * (lmaxt + 1)

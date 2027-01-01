@@ -12,11 +12,13 @@ module spec_ped_dirac
                             LEGACY_PI, LEGACY_DEG2RAD, LEGACY_ALPHA_FS
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
   use spec_math, only: ylm_all, snell_refract
-  use spec_types, only: cluster_t, ped_request_t, mfp_value
+  use spec_types, only: cluster_t, ped_request_t
+  use spec_geometry, only: init_inc_beam, rotate_inc_beam, compute_k_eff
   use spec_spin_angular, only: n_dirac_kappa, n_dirac_channels, index_to_kappa, &
                                kappa_to_l, kappa_to_two_j, dirac_channel_index, &
                                cg_spin_angular
-  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac
+  use spec_propagator_dirac, only: dirac_tmatrix_t
+  use spec_block_gmres, only: solve_tau_dirac
   use spec_dipole_dirac, only: build_e1_dirac_matrix
   implicit none
   private
@@ -24,60 +26,6 @@ module spec_ped_dirac
   public :: compute_ped_dirac_scan
 
 contains
-
-  pure function cross3(a, b) result(c)
-    real(wp), intent(in) :: a(3), b(3)
-    real(wp) :: c(3)
-    c(1) = a(2) * b(3) - a(3) * b(2)
-    c(2) = a(3) * b(1) - a(1) * b(3)
-    c(3) = a(1) * b(2) - a(2) * b(1)
-  end function cross3
-
-  pure subroutine init_inc_beam(th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, imod, deg2rad_use, &
-                              lum0, dirlum0)
-    real(wp), intent(in) :: th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, deg2rad_use
-    integer(i32), intent(in) :: imod
-    real(wp), intent(out) :: lum0(3), dirlum0(3)
-
-    real(wp) :: rth_in, rph_in, rth0, rph0, bz(3), ct, st, cp, sp, r_l(3, 3)
-
-    rth_in = th_lum_deg * deg2rad_use
-    rph_in = ph_lum_deg * deg2rad_use
-    bz = [sin(rth_in) * cos(rph_in), sin(rth_in) * sin(rph_in), cos(rth_in)]
-    dirlum0 = bz
-    if (imod == 0_i32) then
-      lum0 = bz
-    else
-      rth0 = th0_deg * deg2rad_use
-      rph0 = ph0_deg * deg2rad_use
-      ct = cos(rth0); st = sin(rth0)
-      cp = cos(rph0); sp = sin(rph0)
-      r_l(1, :) = [ct * cp * cp + sp * sp, ct * sp * cp - sp * cp, st * cp]
-      r_l(2, :) = [ct * sp * cp - sp * cp, ct * sp * sp + cp * cp, st * sp]
-      r_l(3, :) = [-st * cp, -st * sp, ct]
-      lum0 = matmul(r_l, bz)
-    end if
-  end subroutine init_inc_beam
-
-  pure subroutine rotate_inc_beam(rtheta, rphi, rth0, rph0, scan_is_theta, lum0, dirlum)
-    real(wp), intent(in) :: rtheta, rphi, rth0, rph0, lum0(3)
-    integer(i32), intent(in) :: scan_is_theta
-    real(wp), intent(out) :: dirlum(3)
-
-    real(wp) :: axis(3), eps(3), rangle, prs, ca, sa
-
-    if (scan_is_theta /= 0_i32) then
-      axis = [-sin(rph0), cos(rph0), 0.0_wp]
-      rangle = rtheta - rth0
-    else
-      axis = [0.0_wp, 0.0_wp, 1.0_wp]
-      rangle = rphi - rph0
-    end if
-    eps = cross3(axis, lum0)
-    prs = dot_product(axis, lum0)
-    ca = cos(rangle); sa = sin(rangle)
-    dirlum = lum0 * ca + prs * (1.0_wp - ca) * axis + sa * eps
-  end subroutine rotate_inc_beam
 
   subroutine compute_ped_dirac_scan(clu, dtmat, req, kappa_i_sel, theta_deg, phi_deg, &
                                     direct_out, cross_out, spin_up_out, spin_dn_out, &
@@ -129,10 +77,8 @@ contains
       pi_use = PI; deg2rad_use = DEG2RAD; alpha_use = ALPHA_FS
     end if
 
-    xmfp = mfp_value(req%imfp, req%e_kin, req%v_int, req%xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = dtmat%k_wave
-    if (dtmat%ipotc == 0_i32) k_eff = k_eff + C_I * gamma_att
+    call compute_k_eff(dtmat%k_wave, dtmat%ipotc, req%imfp, req%e_kin, req%v_int, req%xmfp0, &
+                       k_eff, xmfp, gamma_att)
     vkr = real(k_eff, kind=wp)
     k2_abs = real(k_eff * conjg(k_eff), kind=wp)
     cfm = 4.0_wp * pi_use * alpha_use * req%e_photon

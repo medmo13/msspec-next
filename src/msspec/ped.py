@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -16,175 +14,53 @@ from msspec._capi import (
     pack_solver_desc,
     pack_tmatrix_desc,
 )
+from msspec._common import (
+    ALGO_CODE,
+    expand_cone_angles,
+    extract_cluster_arrays,
+    level_to_kappa_sel,
+    mfp_code,
+)
 from msspec.cluster import Cluster
 from msspec.config import (
     _REAL_XC_SET as _REAL_XC_SET,
 )
 from msspec.config import (
-    MeanFreePathModel,
-    MSAlgorithm,
     ParityMode,
     PEDConfig,
-    average_tmatrix_debye_waller,
-    debye_mean_square_displacement,
     resolve_ipotc,
-    validate_supported_options,
 )
 from msspec.data import parse_level
+from msspec.ped_scans import (
+    run_ped_multi_emitter as run_ped_multi_emitter,
+)
+from msspec.ped_scans import (
+    scan_energy as scan_energy,
+)
+from msspec.ped_scans import (
+    scan_phi as scan_phi,
+)
+from msspec.ped_scans import (
+    scan_stereogram as scan_stereogram,
+)
+from msspec.ped_scans import (
+    scan_theta as scan_theta,
+)
 from msspec.phagen import (
     compute_dirac_magnetic_potential_and_tmatrix,
     compute_dirac_potential_and_tmatrix,
     compute_potential_and_tmatrix,
 )
 from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
-from msspec.results import EnergyScanResult, PEDResult
+from msspec.results import PEDResult
+from msspec.vibrations import resolve_vibrations
 
-_ALGO_CODE = {
-    MSAlgorithm.MI: 0,
-    MSAlgorithm.SM: 1,
-    MSAlgorithm.SE: 2,
-    MSAlgorithm.RE: 3,
-    MSAlgorithm.CE: 4,
-    MSAlgorithm.GMRES: 5,
-}
-
-_MFP_CODE = {
-    MeanFreePathModel.OFF: -1,
-    MeanFreePathModel.NUMERIC: 0,
-    MeanFreePathModel.SEAH_DENCH: 2,
-}
-
-
-def _mfp_code(model: MeanFreePathModel) -> int:
-    if model == MeanFreePathModel.MONO:
-        raise NotImplementedError("MeanFreePathModel.MONO is not implemented")
-    if model not in _MFP_CODE:
-        raise ValueError(f"Unsupported mean_free_path model: {model!r}")
-    return _MFP_CODE[model]
-
-
-def _extract_cluster_arrays(
-    cluster: Cluster,
-) -> tuple[
-    NDArray[np.float64] | None,
-    NDArray[np.float64] | None,
-    NDArray[np.int32] | None,
-]:
-    """Convert optional per-atom angular cones & RA cutoffs to C-contiguous buffers."""
-    cos_fwd = (
-        None
-        if cluster.forward_angle is None
-        else np.ascontiguousarray(np.cos(np.deg2rad(cluster.forward_angle)), dtype=np.float64)
-    )
-    cos_bwd = (
-        None
-        if cluster.backward_angle is None
-        else np.ascontiguousarray(np.cos(np.deg2rad(cluster.backward_angle)), dtype=np.float64)
-    )
-    ra_atom = (
-        None
-        if cluster.ra_cutoff is None
-        else np.ascontiguousarray(cluster.ra_cutoff, dtype=np.int32)
-    )
-    return cos_fwd, cos_bwd, ra_atom
-
-
-def _resolve_vibrations(
-    cluster: Cluster,
-    atom_types_1based: NDArray[np.int32],
-    vib_cfg: object,
-    tmat_arr: NDArray[np.complex128],
-    lmax_type: NDArray[np.int32],
-    k_wave: complex,
-    idwsph: int,
-    *,
-    is_dirac: bool,
-) -> tuple[NDArray[np.float64], NDArray[np.complex128], int]:
-    """Resolve ``uj2``, thermally averaged T-matrix, and effective ``idwsph`` flag."""
-    from msspec.config import VibrationalConfig
-
-    assert isinstance(vib_cfg, VibrationalConfig)
-    n_atoms = len(cluster)
-    if vib_cfg.mode == "off":
-        return np.zeros(n_atoms, dtype=np.float64), tmat_arr, int(idwsph)
-
-    if cluster.mean_square_vibration is not None:
-        base_uj2 = np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
-    elif vib_cfg.use_debye_model:
-        base_uj2 = np.ascontiguousarray(
-            debye_mean_square_displacement(
-                cluster.atoms.get_atomic_numbers(),
-                vib_cfg.temperature_k,
-                vib_cfg.debye_temperature_k,
-            ),
-            dtype=np.float64,
-        )
-    else:
-        base_uj2 = np.zeros(n_atoms, dtype=np.float64)
-
-    uj2_scaled = np.ascontiguousarray(base_uj2 * float(vib_cfg.vibration_scaling), dtype=np.float64)
-    if vib_cfg.mode == "averaged_tl":
-        n_types = int(lmax_type.size)
-        uj2_type = np.zeros(n_types, dtype=np.float64)
-        for ityp in range(n_types):
-            mask = atom_types_1based == (ityp + 1)
-            if np.any(mask):
-                uj2_type[ityp] = float(np.mean(uj2_scaled[mask]))
-        tl_avg = average_tmatrix_debye_waller(
-            tmat_arr, lmax_type, k_wave, uj2_type, is_dirac=is_dirac
-        )
-        return np.zeros(n_atoms, dtype=np.float64), tl_avg, 1
-    return uj2_scaled, tmat_arr, int(idwsph)
-
-
-def _cone_quadrature_offsets(
-    acceptance_fwhm_deg: float, sampling: str
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    """Return concentric-ring unit-sphere offsets ``(alpha_rad, az_rad, weights)``."""
-    fwhm_to_sigma = 1.0 / (2.0 * np.sqrt(2.0 * np.log(2.0)))
-    sigma_deg = float(acceptance_fwhm_deg) * fwhm_to_sigma
-    rings = {"low": (6,), "medium": (6, 12), "high": (6, 12, 18)}[sampling]
-    alphas = [0.0]
-    azs = [0.0]
-    for ir, n_ring in enumerate(rings, start=1):
-        ring_deg = sigma_deg * (ir / len(rings)) * 1.5
-        for j in range(n_ring):
-            alphas.append(float(np.deg2rad(ring_deg)))
-            azs.append(float(2.0 * np.pi * j / n_ring))
-    a_arr = np.asarray(alphas, dtype=np.float64)
-    z_arr = np.asarray(azs, dtype=np.float64)
-    sigma_rad = max(float(np.deg2rad(sigma_deg)), 1e-12)
-    w = np.exp(-0.5 * (a_arr / sigma_rad) ** 2)
-    w /= np.sum(w)
-    return a_arr, z_arr, w
-
-
-def _expand_cone_angles(
-    th_deg: NDArray[np.float64],
-    ph_deg: NDArray[np.float64],
-    acceptance_fwhm_deg: float,
-    sampling: str,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    """Expand ``(theta, phi)`` scan points with rotated Gaussian acceptance quadrature."""
-    alphas, azs, weights = _cone_quadrature_offsets(acceptance_fwhm_deg, sampling)
-    th_out: list[float] = []
-    ph_out: list[float] = []
-    for t_d, p_d in zip(th_deg, ph_deg, strict=True):
-        t0 = float(np.deg2rad(t_d))
-        p0 = float(np.deg2rad(p_d))
-        e_r = np.array([np.sin(t0) * np.cos(p0), np.sin(t0) * np.sin(p0), np.cos(t0)])
-        e_t = np.array([np.cos(t0) * np.cos(p0), np.cos(t0) * np.sin(p0), -np.sin(t0)])
-        e_p = np.array([-np.sin(p0), np.cos(p0), 0.0])
-        for al, az in zip(alphas, azs, strict=True):
-            v = np.cos(al) * e_r + np.sin(al) * (np.cos(az) * e_t + np.sin(az) * e_p)
-            v /= np.linalg.norm(v)
-            th_out.append(float(np.rad2deg(np.arccos(np.clip(v[2], -1.0, 1.0)))))
-            ph_out.append(float(np.rad2deg(np.arctan2(v[1], v[0]))))
-    return (
-        np.ascontiguousarray(th_out, dtype=np.float64),
-        np.ascontiguousarray(ph_out, dtype=np.float64),
-        weights,
-    )
+_ALGO_CODE = ALGO_CODE
+_mfp_code = mfp_code
+_extract_cluster_arrays = extract_cluster_arrays
+_resolve_vibrations = resolve_vibrations
+_expand_cone_angles = expand_cone_angles
+_level_to_kappa_sel = level_to_kappa_sel
 
 
 def run_ped(
@@ -204,11 +80,6 @@ def run_ped(
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run an in-memory PED scan via the clean-room Fortran 2008+ ``libspec`` engine."""
-    validate_supported_options(cluster, config)
-    if config.solver.algorithm == MSAlgorithm.GMRES:
-        raise ValueError(
-            "MSAlgorithm.GMRES is only supported in relativistic Dirac mode (run_ped_dirac)"
-        )
     if config.solver.algorithm not in _ALGO_CODE:
         raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
@@ -365,14 +236,6 @@ def run_ped(
     return result
 
 
-def _level_to_kappa_sel(level: str) -> int:
-    """Return Dirac ``kappa`` for an explicit ``j`` notation, or ``0`` for a full shell."""
-    if "/" not in level:
-        return 0
-    _, li, ji, _ = parse_level(level)
-    return -(li + 1) if ji > li else li
-
-
 def run_ped_dirac(
     cluster: Cluster,
     atom_types_1based: NDArray[np.int32],
@@ -390,7 +253,6 @@ def run_ped_dirac(
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run a full relativistic Dirac spin-resolved PED (SP-PED) scan."""
-    validate_supported_options(cluster, config)
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
@@ -603,7 +465,6 @@ def run_ped_dirac_from_atoms(
     nr_limit: bool = False,
 ) -> PEDResult:
     """End-to-end full relativistic Dirac SP-PED scan from a ``Cluster``."""
-    validate_supported_options(cluster, config)
     if config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b:
         clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
             cluster,
@@ -676,7 +537,6 @@ def run_ped_from_atoms(
             scan_is_theta=scan_is_theta,
             lmaxt_override=lmaxt_override,
         )
-    validate_supported_options(cluster, config)
     bundle = compute_potential_and_tmatrix(
         cluster,
         config,
@@ -700,295 +560,4 @@ def run_ped_from_atoms(
         idwsph=idwsph,
         iatts=iatts,
         scan_is_theta=scan_is_theta,
-    )
-
-
-def scan_theta(
-    cluster: Cluster,
-    config: PEDConfig,
-    theta_deg: ArrayLike,
-    phi_deg: float = 0.0,
-    *,
-    initl: int = 2,
-    ipotc: int | None = None,
-    idwsph: int = 0,
-    iatts: int = 1,
-    lmaxt_override: int | None = None,
-) -> PEDResult:
-    """Run a 1D polar (``theta``) scan at fixed azimuth ``phi_deg``."""
-    th = np.ascontiguousarray(theta_deg, dtype=np.float64)
-    ph = np.full_like(th, float(phi_deg))
-    return run_ped_from_atoms(
-        cluster,
-        config,
-        th,
-        ph,
-        initl=initl,
-        ipotc=ipotc,
-        idwsph=idwsph,
-        iatts=iatts,
-        scan_is_theta=True,
-        lmaxt_override=lmaxt_override,
-    )
-
-
-def scan_phi(
-    cluster: Cluster,
-    config: PEDConfig,
-    theta_deg: float,
-    phi_deg: ArrayLike,
-    *,
-    initl: int = 2,
-    ipotc: int | None = None,
-    idwsph: int = 0,
-    iatts: int = 1,
-    lmaxt_override: int | None = None,
-) -> PEDResult:
-    """Run a 1D azimuthal (``phi``) scan at fixed polar angle ``theta_deg``."""
-    ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
-    th = np.full_like(ph, float(theta_deg))
-    return run_ped_from_atoms(
-        cluster,
-        config,
-        th,
-        ph,
-        initl=initl,
-        ipotc=ipotc,
-        idwsph=idwsph,
-        iatts=iatts,
-        scan_is_theta=False,
-        lmaxt_override=lmaxt_override,
-    )
-
-
-def scan_energy(
-    cluster: Cluster,
-    config: PEDConfig,
-    kinetic_energies_ev: ArrayLike,
-    theta_deg: float = 0.0,
-    phi_deg: float = 0.0,
-    *,
-    initl: int = 2,
-    ipotc: int | None = None,
-    idwsph: int = 0,
-    iatts: int = 1,
-    lmaxt_override: int | None = None,
-) -> EnergyScanResult:
-    """Run a fixed-angle photoelectron diffraction (PhD) kinetic-energy scan.
-
-    Recomputes the pure Fortran 2008+ muffin-tin potential, T-matrix, and radial
-    integrals at each kinetic energy in ``kinetic_energies_ev``.
-    """
-    energies = np.ascontiguousarray(kinetic_energies_ev, dtype=np.float64)
-    if energies.ndim != 1 or energies.size == 0 or np.any(energies <= 0.0):
-        raise ValueError("kinetic_energies_ev must be a non-empty 1D array of positive values")
-
-    th = np.array([float(theta_deg)], dtype=np.float64)
-    ph = np.array([float(phi_deg)], dtype=np.float64)
-    direct = np.empty(energies.size, dtype=np.float64)
-    cross = np.empty(energies.size, dtype=np.float64)
-    spin_up_arr: NDArray[np.float64] | None = None
-    spin_dn_arr: NDArray[np.float64] | None = None
-    spin_pol_arr: NDArray[np.float64] | None = None
-    algorithm_name = (
-        f"Dirac-{config.solver.algorithm.value}"
-        if config.muffin_tin.relativistic_mode == "dirac"
-        else config.solver.algorithm.value
-    )
-
-    for idx, e_ev in enumerate(energies):
-        cfg_e = replace(config, kinetic_energy_ev=float(e_ev))
-        res = run_ped_from_atoms(
-            cluster,
-            cfg_e,
-            th,
-            ph,
-            initl=initl,
-            ipotc=ipotc,
-            idwsph=idwsph,
-            iatts=iatts,
-            scan_is_theta=True,
-            lmaxt_override=lmaxt_override,
-        )
-        if idx == 0:
-            algorithm_name = res.algorithm
-        direct[idx] = float(res.direct_signal[0])
-        cross[idx] = float(res.cross_section[0])
-        if res.spin_up is not None:
-            if spin_up_arr is None:
-                spin_up_arr = np.empty(energies.size, dtype=np.float64)
-            spin_up_arr[idx] = float(res.spin_up[0])
-        if res.spin_down is not None:
-            if spin_dn_arr is None:
-                spin_dn_arr = np.empty(energies.size, dtype=np.float64)
-            spin_dn_arr[idx] = float(res.spin_down[0])
-        if res.spin_polarization is not None:
-            if spin_pol_arr is None:
-                spin_pol_arr = np.empty((3, energies.size), dtype=np.float64)
-            spin_pol_arr[:, idx] = res.spin_polarization[:, 0]
-
-    return EnergyScanResult(
-        energies_ev=energies,
-        theta_deg=float(theta_deg),
-        phi_deg=float(phi_deg),
-        direct_signal=direct,
-        cross_section=cross,
-        algorithm=algorithm_name,
-        metadata=config.to_canonical_dict(),
-        spin_up=spin_up_arr,
-        spin_down=spin_dn_arr,
-        spin_polarization=spin_pol_arr,
-    )
-
-
-def scan_stereogram(
-    cluster: Cluster,
-    config: PEDConfig,
-    theta_max_deg: float = 70.0,
-    dtheta_deg: float = 2.0,
-    dphi_deg: float | None = None,
-    *,
-    equal_solid_angle: bool = True,
-    initl: int = 2,
-    ipotc: int | None = None,
-    idwsph: int = 0,
-    iatts: int = 1,
-    lmaxt_override: int | None = None,
-) -> PEDResult:
-    """Run a 2D hemisphere ``(theta, phi)`` stereographic PED scan.
-
-    When ``equal_solid_angle=True`` (default), each polar ring uses
-    ``n_phi = max(1, round(360 / dtheta_deg * sin(theta)))`` azimuthal samples.
-    When ``equal_solid_angle=False``, uniform spacing ``dphi_deg`` (default ``dtheta_deg``)
-    is used on every ring with ``theta > 0``.
-    """
-    if not (0.0 < theta_max_deg <= 90.0):
-        raise ValueError("theta_max_deg must be in (0, 90]")
-    if dtheta_deg <= 0.0:
-        raise ValueError("dtheta_deg must be > 0")
-
-    step_phi = dtheta_deg if dphi_deg is None else dphi_deg
-    if step_phi <= 0.0:
-        raise ValueError("dphi_deg must be > 0")
-
-    n_rings = int(np.floor(theta_max_deg / dtheta_deg + 1e-9))
-    thetas_grid = np.linspace(0.0, n_rings * dtheta_deg, n_rings + 1)
-    th_list: list[float] = []
-    ph_list: list[float] = []
-    for th_val in thetas_grid:
-        if th_val <= 1e-9:
-            th_list.append(0.0)
-            ph_list.append(0.0)
-            continue
-        if equal_solid_angle:
-            n_phi = max(1, round((360.0 / dtheta_deg) * float(np.sin(np.deg2rad(th_val)))))
-        else:
-            n_phi = max(1, round(360.0 / step_phi))
-        for ph_val in np.linspace(0.0, 360.0, n_phi, endpoint=False):
-            th_list.append(float(th_val))
-            ph_list.append(float(ph_val))
-
-    return run_ped_from_atoms(
-        cluster,
-        config,
-        np.asarray(th_list, dtype=np.float64),
-        np.asarray(ph_list, dtype=np.float64),
-        initl=initl,
-        ipotc=ipotc,
-        idwsph=idwsph,
-        iatts=iatts,
-        scan_is_theta=True,
-        lmaxt_override=lmaxt_override,
-    )
-
-
-def run_ped_multi_emitter(
-    clusters: Sequence[Cluster],
-    weights: Sequence[float] | ArrayLike,
-    config: PEDConfig,
-    theta_deg: ArrayLike,
-    phi_deg: ArrayLike,
-    *,
-    initl: int = 2,
-    ipotc: int | None = None,
-    idwsph: int = 0,
-    iatts: int = 1,
-    scan_is_theta: bool = True,
-    lmaxt_override: int | None = None,
-) -> PEDResult:
-    """Compute a normalized weighted incoherent sum over inequivalent emitter clusters."""
-    if len(clusters) == 0:
-        raise ValueError("clusters cannot be empty")
-    w = np.asarray(weights, dtype=np.float64)
-    if w.ndim != 1 or w.size != len(clusters):
-        raise ValueError("weights must be a 1D sequence matching len(clusters)")
-    if np.any(w < 0.0) or float(np.sum(w)) <= 0.0:
-        raise ValueError("weights must be non-negative with positive sum")
-    w_norm = w / float(np.sum(w))
-
-    th = np.ascontiguousarray(theta_deg, dtype=np.float64)
-    ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
-    if th.shape != ph.shape or th.ndim != 1 or th.size == 0:
-        raise ValueError("theta_deg and phi_deg must be non-empty 1D arrays of matching length")
-    direct_sum = np.zeros(th.size, dtype=np.float64)
-    cross_sum = np.zeros(th.size, dtype=np.float64)
-    spin_up_sum: NDArray[np.float64] | None = None
-    spin_dn_sum: NDArray[np.float64] | None = None
-    spin_pol_num: NDArray[np.float64] | None = None
-    algorithm_name = (
-        f"Dirac-{config.solver.algorithm.value}"
-        if config.muffin_tin.relativistic_mode == "dirac"
-        else config.solver.algorithm.value
-    )
-
-    for clu, wt in zip(clusters, w_norm, strict=True):
-        if wt == 0.0:
-            continue
-        res = run_ped_from_atoms(
-            clu,
-            config,
-            th,
-            ph,
-            initl=initl,
-            ipotc=ipotc,
-            idwsph=idwsph,
-            iatts=iatts,
-            scan_is_theta=scan_is_theta,
-            lmaxt_override=lmaxt_override,
-        )
-        algorithm_name = res.algorithm
-        direct_sum += float(wt) * res.direct_signal
-        cross_sum += float(wt) * res.cross_section
-        if res.spin_up is not None and res.spin_down is not None:
-            if spin_up_sum is None:
-                spin_up_sum = np.zeros(th.size, dtype=np.float64)
-            if spin_dn_sum is None:
-                spin_dn_sum = np.zeros(th.size, dtype=np.float64)
-            spin_up_sum += float(wt) * res.spin_up
-            spin_dn_sum += float(wt) * res.spin_down
-            if res.spin_polarization is not None:
-                if spin_pol_num is None:
-                    spin_pol_num = np.zeros((3, th.size), dtype=np.float64)
-                spin_pol_num += float(wt) * res.spin_polarization * (res.spin_up + res.spin_down)
-
-    spin_pol_out: NDArray[np.float64] | None = None
-    if spin_up_sum is not None and spin_dn_sum is not None and spin_pol_num is not None:
-        tot_spin = spin_up_sum + spin_dn_sum
-        with np.errstate(divide="ignore", invalid="ignore"):
-            spin_pol_out = np.where(tot_spin > 1e-30, spin_pol_num / tot_spin, 0.0)
-
-    meta = config.to_canonical_dict()
-    meta["n_emitters"] = len(clusters)
-    meta["emitter_weights"] = [float(x) for x in w_norm]
-    return PEDResult(
-        theta_deg=th.copy(),
-        phi_deg=ph.copy(),
-        energy_ev=config.kinetic_energy_ev,
-        direct_signal=direct_sum,
-        cross_section=cross_sum,
-        algorithm=algorithm_name,
-        metadata=meta,
-        spin_up=spin_up_sum,
-        spin_down=spin_dn_sum,
-        spin_polarization=spin_pol_out,
     )

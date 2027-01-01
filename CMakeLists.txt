@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.32 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.33 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -46,6 +46,7 @@ set(MSSPEC_CORE_SRCS
     fortran/core/spec_error.f90
     fortran/core/spec_math.f90
     fortran/core/spec_spin_angular.f90
+    fortran/core/spec_geometry.f90
 )
 
 # Layer 1: Basis & operator descriptors
@@ -82,6 +83,7 @@ set(MSSPEC_SOLVER_SRCS
     fortran/solvers/spec_tau_sm.f90
     fortran/solvers/spec_tau_se_re.f90
     fortran/solvers/spec_tau_ce.f90
+    fortran/solvers/spec_block_gmres.f90
     fortran/solvers/spec_eig.f90
 )
 

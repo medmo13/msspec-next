@@ -3,13 +3,15 @@ module spec_aed
   use spec_constants, only: DEG2RAD, C_I, C_ZERO, LEGACY_DEG2RAD
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
   use spec_math, only: ylm_all, snell_refract
-  use spec_types, only: cluster_t, tmatrix_t, ped_request_t, mfp_value
+  use spec_types, only: cluster_t, tmatrix_t, ped_request_t
+  use spec_geometry, only: compute_k_eff
   use spec_propagator, only: build_tg_matrix
   use spec_rehr_albers, only: solve_tau_ra_se_re
   use spec_tau_mi, only: solve_tau_mi
   use spec_tau_sm, only: solve_tau_sm
   use spec_tau_se_re, only: compute_renorm_coeffs, solve_tau_se_re
   use spec_tau_ce, only: solve_tau_ce
+  use spec_block_gmres, only: solve_tau_scalar_gmres
   implicit none
   private
 
@@ -58,12 +60,8 @@ contains
     end if
 
     d2r = merge(LEGACY_DEG2RAD, DEG2RAD, req%legacy_compat /= 0_i32)
-    xmfp = mfp_value(req%imfp, req%e_kin, req%v_int, req%xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = tmat%k_wave
-    if (tmat%ipotc == 0_i32) then
-      k_eff = k_eff + C_I * gamma_att
-    end if
+    call compute_k_eff(tmat%k_wave, tmat%ipotc, req%imfp, req%e_kin, req%v_int, req%xmfp0, &
+                       k_eff, xmfp, gamma_att)
     k2_abs = abs(k_eff * k_eff)
 
     if (nat == 1_i32) then
@@ -108,6 +106,9 @@ contains
                              tau, ierr)
       else if (req%algorithm == 4_i32) then
         call solve_tau_ce(clu, tmat, tg_mat, offsets, l_emit, l_emit, req%ce_ngr, tau, ierr)
+      else if (req%algorithm == 5_i32) then
+        call solve_tau_scalar_gmres(clu, tmat, tg_mat, offsets, l_emit, l_emit, 1_i32, &
+                                    max(req%gmres_restart, 2_i32), req%gmres_tol, tau, ierr)
       else
         ierr = MSSPEC_ERR_INVALID_ARG
         return

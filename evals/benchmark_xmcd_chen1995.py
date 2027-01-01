@@ -87,7 +87,7 @@ def _run_pair(
         pot_use = potential
 
     mt = MuffinTinConfig(relativistic_mode="dirac")
-    sol = SolverConfig(algorithm=MSAlgorithm.MI)
+    sol = SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10)
     tm_l3 = TMatrixConfig(imaginary_part_ev=gamma_l3_ev, lmax_mode="imposed", lmaxt=lmax)
     tm_l2 = TMatrixConfig(imaginary_part_ev=gamma_l2_ev, lmax_mode="imposed", lmaxt=lmax)
     t0 = time.perf_counter()

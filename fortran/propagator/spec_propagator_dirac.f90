@@ -3,21 +3,19 @@ module spec_propagator_dirac
   !   algorithm = 0 : dense matrix inversion (MI) via LAPACK zgetrf/zgetrs
   !   algorithm = 2 : matrix-free-in-Dirac series expansion (SE) via 4x-smaller G_sc
   !   algorithm = 3 : renormalized expansion (RE, modes i_ren = 0..5) via G_sc
-  !   algorithm = 5 : restarted Block-GMRES(m) with Kahan-Parlett MGS via G_sc
+  !   algorithm = 5 : delegated to spec_block_gmres (shell-block Jacobi Block-GMRES)
   !
   ! All iterative solvers apply T_dirac * G_dirac * X through the exact sparse
   ! orthogonal Clebsch-Gordan transform C * (I_2 x G_sc) * C^T without allocating
   ! the dense (n_tot_d, n_tot_d) Dirac matrix (4x memory savings vs dense MI).
   use spec_kinds, only: wp, i32
   use spec_constants, only: C_ZERO, C_ONE
-  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, &
-                        MSSPEC_ERR_NUMERIC, MSSPEC_ERR_NOT_CONVERGED
-  use spec_types, only: cluster_t, tmatrix_t, ped_request_t
+  use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, MSSPEC_ERR_NUMERIC
+  use spec_types, only: cluster_t, tmatrix_t
   use spec_spin_angular, only: n_dirac_channels, n_dirac_kappa, index_to_kappa, &
                                kappa_to_l, kappa_to_two_j, dirac_channel_index, &
                                cg_spin_angular
   use spec_propagator, only: build_tg_matrix
-  use spec_tau_se_re, only: compute_renorm_coeffs
   implicit none
   private
 
@@ -47,15 +45,6 @@ module spec_propagator_dirac
       complex(wp), intent(in) :: a(lda, *), b(ldb, *)
       complex(wp), intent(inout) :: c(ldc, *)
     end subroutine zgemm
-
-    subroutine zgels(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info)
-      import :: wp, i32
-      character(len=1), intent(in) :: trans
-      integer(i32), intent(in) :: m, n, nrhs, lda, ldb, lwork
-      complex(wp), intent(inout) :: a(lda, *), b(ldb, *)
-      complex(wp), intent(out) :: work(*)
-      integer(i32), intent(out) :: info
-    end subroutine zgels
   end interface
 
   type, public :: dirac_tmatrix_t
@@ -69,7 +58,7 @@ module spec_propagator_dirac
     integer(i32) :: ipotc = 1_i32
   end type dirac_tmatrix_t
 
-  type :: cg_table_t
+  type, public :: cg_table_t
     integer(i32) :: nch_max = 0_i32
     integer(i32), allocatable :: ik_of_ch(:)
     integer(i32), allocatable :: lm_up(:)
@@ -78,7 +67,7 @@ module spec_propagator_dirac
     real(wp), allocatable :: cg_dn(:)
   end type cg_table_t
 
-  type :: dirac_ws_t
+  type, public :: dirac_ws_t
     complex(wp), allocatable :: x_sc(:, :)
     complex(wp), allocatable :: y_sc(:, :)
     complex(wp), allocatable :: y_tmp(:, :)
@@ -86,11 +75,12 @@ module spec_propagator_dirac
   end type dirac_ws_t
 
   public :: build_dirac_offsets
+  public :: build_scalar_g
+  public :: fill_emitter_rhs
+  public :: build_cg_table
   public :: apply_td_gd_batch
   public :: solve_tau_dirac_mi
   public :: solve_tau_dirac_se_re
-  public :: solve_tau_dirac_gmres
-  public :: solve_tau_dirac
 
 contains
 
@@ -610,333 +600,5 @@ contains
       tau_dirac(:, act_cols(c_idx)) = x_sum(:, c_idx)
     end do
   end subroutine solve_tau_dirac_se_re
-
-  subroutine orthonormalize_block_mgs(w_in, n_rows, n_cols, norm_thresh, q_out, r_out, ld_r, &
-                                      rank_out, ref_norms)
-    ! Two-pass Kahan-Parlett modified Gram-Schmidt with rank-revealing column deflation.
-    ! Accepts explicit ld_r so callers can pass contiguous slices without copy-in/copy-out.
-    integer(i32), intent(in) :: n_rows, n_cols, ld_r
-    complex(wp), intent(inout) :: w_in(n_rows, n_cols)
-    real(wp), intent(in) :: norm_thresh
-    complex(wp), intent(out) :: q_out(n_rows, n_cols), r_out(ld_r, n_cols)
-    integer(i32), intent(out) :: rank_out
-    real(wp), intent(in), optional :: ref_norms(n_cols)
-
-    integer(i32) :: j, i
-    real(wp) :: nrm, col_thresh
-    complex(wp) :: dot_val
-
-    r_out(1:ld_r, 1:n_cols) = C_ZERO
-    q_out = C_ZERO
-    rank_out = 0_i32
-    do j = 1_i32, n_cols
-      if (present(ref_norms)) then
-        col_thresh = max(norm_thresh * ref_norms(j), 1.0e-30_wp)
-      else
-        col_thresh = norm_thresh
-      end if
-      do i = 1_i32, rank_out
-        dot_val = dot_product(q_out(:, i), w_in(:, j))
-        r_out(i, j) = dot_val
-        w_in(:, j) = w_in(:, j) - dot_val * q_out(:, i)
-      end do
-      do i = 1_i32, rank_out
-        dot_val = dot_product(q_out(:, i), w_in(:, j))
-        r_out(i, j) = r_out(i, j) + dot_val
-        w_in(:, j) = w_in(:, j) - dot_val * q_out(:, i)
-      end do
-      nrm = sqrt(real(dot_product(w_in(:, j), w_in(:, j)), wp))
-      if (nrm > col_thresh) then
-        rank_out = rank_out + 1_i32
-        q_out(:, rank_out) = w_in(:, j) / nrm
-        r_out(rank_out, j) = cmplx(nrm, 0.0_wp, kind=wp)
-      end if
-    end do
-  end subroutine orthonormalize_block_mgs
-
-  subroutine solve_tau_dirac_gmres(clu, dtmat, k_eff, lf_max, restart_m, max_iter, tol, &
-                                   legacy_compat, tau_dirac, d_offsets, ierr, lf1_in, istep_in)
-    ! Restarted Block-GMRES(m) solver for (I - T_dirac * G_dirac) * tau = T_dirac.
-    ! Solves all active emitter columns jointly using column-equilibrated RHS blocks,
-    ! BLAS-3 apply_td_gd_batch on the 4x-smaller scalar propagator G_sc, rank-revealing
-    ! two-pass Kahan-Parlett MGS, and LAPACK zgels for the block Hessenberg least-squares solve.
-    type(cluster_t), intent(in) :: clu
-    type(dirac_tmatrix_t), intent(in) :: dtmat
-    complex(wp), intent(in) :: k_eff
-    integer(i32), intent(in) :: lf_max, restart_m, max_iter, legacy_compat
-    real(wp), intent(in) :: tol
-    complex(wp), allocatable, intent(out) :: tau_dirac(:, :)
-    integer(i32), allocatable, intent(out) :: d_offsets(:)
-    integer(i32), intent(out) :: ierr
-    integer(i32), intent(in), optional :: lf1_in, istep_in
-
-    complex(wp), allocatable :: g_sc(:, :), rhs(:, :), b_act(:, :), x_blk(:, :), ax_blk(:, :)
-    complex(wp), allocatable :: w_blk(:, :), q_tmp(:, :), v_basis(:, :), h_mat(:, :), h_blk(:, :)
-    complex(wp), allocatable :: b0_mat(:, :), h_work(:, :), g_work(:, :), work(:), y_sol(:, :)
-    complex(wp), allocatable :: r_tri(:, :)
-    real(wp), allocatable :: b_norms(:), w_raw_norms(:), unit_norms(:)
-    integer(i32), allocatable :: sc_offsets(:), act_cols(:), blk_start(:), blk_size(:)
-    integer(i32) :: nat, n_tot_d, n_sc, abs_typ, nch_f, p_act, col, c_idx, alloc_stat
-    integer(i32) :: max_basis, max_blk_steps, max_cycles, cyc, n_blk, k_cols, r_cur, r_next
-    integer(i32) :: s_cur, n_rows_h, lwork, info, total_iters
-    real(wp) :: nrm_c, max_rel_res, res_c, rel_thresh
-    complex(wp) :: neg_one, work_query(1)
-    type(cg_table_t) :: cg_tbl
-    type(dirac_ws_t) :: ws
-
-    ierr = MSSPEC_OK
-    nat = clu%n_atoms
-    if (nat <= 0_i32 .or. dtmat%n_types <= 0_i32 .or. tol <= 0.0_wp .or. &
-        clu%absorber_idx < 1_i32 .or. clu%absorber_idx > nat) then
-      ierr = MSSPEC_ERR_INVALID_ARG
-      return
-    end if
-
-    abs_typ = clu%atom_type(clu%absorber_idx)
-    nch_f = n_dirac_channels(min(lf_max, dtmat%lmax_type(abs_typ)))
-    allocate(d_offsets(nat + 1_i32), stat=alloc_stat)
-    if (alloc_stat /= 0) then
-      ierr = MSSPEC_ERR_ALLOC
-      return
-    end if
-    call build_dirac_offsets(clu, dtmat, d_offsets, n_tot_d)
-
-    call build_scalar_g(clu, dtmat, k_eff, legacy_compat, g_sc, sc_offsets, ierr)
-    if (ierr /= MSSPEC_OK) return
-
-    allocate(rhs(n_tot_d, nch_f), tau_dirac(n_tot_d, nch_f), act_cols(nch_f), stat=alloc_stat)
-    if (alloc_stat /= 0) then
-      ierr = MSSPEC_ERR_ALLOC
-      return
-    end if
-    call fill_emitter_rhs(clu, dtmat, lf_max, d_offsets, rhs, lf1_in, istep_in)
-    tau_dirac = C_ZERO
-
-    p_act = 0_i32
-    do col = 1_i32, nch_f
-      nrm_c = sqrt(real(dot_product(rhs(:, col), rhs(:, col)), wp))
-      if (nrm_c > 1.0e-30_wp) then
-        p_act = p_act + 1_i32
-        act_cols(p_act) = col
-      end if
-    end do
-    if (p_act == 0_i32) return
-
-    rel_thresh = 1.0e-14_wp
-    neg_one = (-1.0_wp, 0.0_wp)
-    ! Honor caller restart_m up to bounded basis budget (no silent <= 12 clamp)
-    max_blk_steps = max(2_i32, restart_m)
-    max_basis = min(n_tot_d, max(2_i32 * p_act, min(max_blk_steps * p_act, 640_i32)))
-    max_blk_steps = max(1_i32, max_basis / p_act)
-    max_cycles = max(1_i32, (max(max_iter, max_blk_steps) + max_blk_steps - 1_i32) / max_blk_steps)
-
-    n_sc = size(g_sc, 1)
-    call build_cg_table(dtmat%lmax_global, cg_tbl)
-    allocate(b_act(n_tot_d, p_act), x_blk(n_tot_d, p_act), ax_blk(n_tot_d, p_act), &
-             w_blk(n_tot_d, p_act), q_tmp(n_tot_d, p_act), r_tri(p_act, p_act), &
-             b_norms(p_act), w_raw_norms(p_act), unit_norms(p_act), &
-             v_basis(n_tot_d, max_basis + p_act), &
-             h_mat(max_basis + p_act, max_basis), h_blk(p_act, p_act), &
-             b0_mat(p_act, p_act), h_work(max_basis + p_act, max_basis), &
-             g_work(max_basis + p_act, p_act), y_sol(max_basis, p_act), &
-             blk_start(max_blk_steps + 2_i32), blk_size(max_blk_steps + 2_i32), &
-             ws%x_sc(n_sc, 2_i32 * p_act), ws%y_sc(n_sc, 2_i32 * p_act), stat=alloc_stat)
-    if (alloc_stat /= 0) then
-      ierr = MSSPEC_ERR_ALLOC
-      return
-    end if
-    if (dtmat%is_magnetic) then
-      allocate(ws%y_tmp(size(dtmat%t_mat_mag, 1), p_act), &
-               ws%y_blk(size(dtmat%t_mat_mag, 1), p_act), stat=alloc_stat)
-      if (alloc_stat /= 0) then
-        ierr = MSSPEC_ERR_ALLOC
-        return
-      end if
-    end if
-
-    ! Column-equilibrate active RHS columns so deflation thresholds are scale-invariant
-    do c_idx = 1_i32, p_act
-      b_norms(c_idx) = sqrt(real(dot_product(rhs(:, act_cols(c_idx)), &
-                                             rhs(:, act_cols(c_idx))), wp))
-      b_act(:, c_idx) = rhs(:, act_cols(c_idx)) / b_norms(c_idx)
-    end do
-    unit_norms = 1.0_wp
-    ! Initial guess X_0 = B_act (exact single-scattering solution)
-    x_blk = b_act
-    y_sol = C_ZERO
-    h_work = C_ZERO
-    g_work = C_ZERO
-
-    ! Query optimal zgels workspace once
-    call zgels("N", max_basis + p_act, max_basis, p_act, h_work, max_basis + p_act, &
-               g_work, max_basis + p_act, work_query, -1_i32, info)
-    lwork = max(1_i32, int(real(work_query(1), wp), i32) + p_act)
-    allocate(work(lwork), stat=alloc_stat)
-    if (alloc_stat /= 0) then
-      ierr = MSSPEC_ERR_ALLOC
-      return
-    end if
-
-    total_iters = 0_i32
-    max_rel_res = 1.0_wp
-    do cyc = 1_i32, max_cycles
-      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
-      w_blk = b_act - (x_blk - ax_blk)
-
-      max_rel_res = 0.0_wp
-      do c_idx = 1_i32, p_act
-        res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
-        if (res_c > max_rel_res) max_rel_res = res_c
-      end do
-      if (max_rel_res <= tol) exit
-
-      call orthonormalize_block_mgs(w_blk, n_tot_d, p_act, rel_thresh, q_tmp, r_tri, p_act, &
-                                    r_cur, unit_norms)
-      if (r_cur == 0_i32) exit
-
-      v_basis(:, 1:r_cur) = q_tmp(:, 1:r_cur)
-      b0_mat = C_ZERO
-      b0_mat(1:r_cur, 1:p_act) = r_tri(1:r_cur, 1:p_act)
-      h_mat = C_ZERO
-      y_sol = C_ZERO
-      blk_start(1) = 1_i32
-      blk_size(1) = r_cur
-      k_cols = r_cur
-      n_blk = 0_i32
-
-      do while (n_blk < max_blk_steps .and. k_cols <= max_basis .and. total_iters < max_iter)
-        n_blk = n_blk + 1_i32
-        total_iters = total_iters + 1_i32
-        s_cur = blk_start(n_blk)
-        r_cur = blk_size(n_blk)
-
-        ! Single batched operator application for the current Krylov block
-        call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, &
-                               v_basis(:, s_cur:s_cur + r_cur - 1_i32), ax_blk(:, 1:r_cur), &
-                               cg_tbl, ws)
-        w_blk(:, 1:r_cur) = v_basis(:, s_cur:s_cur + r_cur - 1_i32) - ax_blk(:, 1:r_cur)
-        do c_idx = 1_i32, r_cur
-          w_raw_norms(c_idx) = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
-        end do
-
-        ! Two-pass Kahan-Parlett block MGS via BLAS-3 zgemm against all previous basis columns
-        call zgemm("C", "N", k_cols, r_cur, n_tot_d, C_ONE, v_basis, n_tot_d, &
-                   w_blk, n_tot_d, C_ZERO, h_mat(1, s_cur), max_basis + p_act)
-        call zgemm("N", "N", n_tot_d, r_cur, k_cols, neg_one, v_basis, n_tot_d, &
-                   h_mat(1, s_cur), max_basis + p_act, C_ONE, w_blk, n_tot_d)
-
-        call zgemm("C", "N", k_cols, r_cur, n_tot_d, C_ONE, v_basis, n_tot_d, &
-                   w_blk, n_tot_d, C_ZERO, h_work(1, s_cur), max_basis + p_act)
-        call zgemm("N", "N", n_tot_d, r_cur, k_cols, neg_one, v_basis, n_tot_d, &
-                   h_work(1, s_cur), max_basis + p_act, C_ONE, w_blk, n_tot_d)
-        h_mat(1:k_cols, s_cur:s_cur + r_cur - 1_i32) = &
-            h_mat(1:k_cols, s_cur:s_cur + r_cur - 1_i32) + &
-            h_work(1:k_cols, s_cur:s_cur + r_cur - 1_i32)
-
-        call orthonormalize_block_mgs(w_blk, n_tot_d, r_cur, rel_thresh, &
-                                      q_tmp, h_blk, p_act, r_next, w_raw_norms(1:r_cur))
-        if (r_next > 0_i32) then
-          v_basis(:, k_cols + 1_i32:k_cols + r_next) = q_tmp(:, 1:r_next)
-          h_mat(k_cols + 1_i32:k_cols + r_next, s_cur:s_cur + r_cur - 1_i32) = &
-              h_blk(1:r_next, 1:r_cur)
-        end if
-
-        n_rows_h = k_cols + r_next
-        blk_start(n_blk + 1_i32) = k_cols + 1_i32
-        blk_size(n_blk + 1_i32) = r_next
-
-        ! Solve small least-squares problem periodically (and on exit) to cut zgels overhead
-        if (r_next == 0_i32 .or. n_blk >= max_blk_steps .or. k_cols + r_next > max_basis .or. &
-            mod(n_blk, 2_i32) == 0_i32 .or. total_iters >= max_iter) then
-          h_work(1:n_rows_h, 1:k_cols) = h_mat(1:n_rows_h, 1:k_cols)
-          g_work(1:n_rows_h, 1:p_act) = C_ZERO
-          g_work(1:blk_size(1), 1:p_act) = b0_mat(1:blk_size(1), 1:p_act)
-          call zgels("N", n_rows_h, k_cols, p_act, h_work, max_basis + p_act, &
-                     g_work, max_basis + p_act, work, lwork, info)
-          if (info /= 0_i32) then
-            ierr = MSSPEC_ERR_NUMERIC
-            return
-          end if
-          y_sol(1:k_cols, 1:p_act) = g_work(1:k_cols, 1:p_act)
-
-          max_rel_res = 0.0_wp
-          if (n_rows_h > k_cols) then
-            do c_idx = 1_i32, p_act
-              res_c = sqrt(real(dot_product(g_work(k_cols + 1_i32:n_rows_h, c_idx), &
-                                            g_work(k_cols + 1_i32:n_rows_h, c_idx)), wp))
-              if (res_c > max_rel_res) max_rel_res = res_c
-            end do
-          end if
-          if (max_rel_res <= tol) exit
-        end if
-
-        if (r_next == 0_i32 .or. n_blk >= max_blk_steps .or. k_cols + r_next > max_basis .or. &
-            total_iters >= max_iter) exit
-        k_cols = k_cols + r_next
-      end do
-
-      ! Update X_blk = X_blk + V(:, 1:k_cols) * Y_sol(1:k_cols, 1:p_act)
-      if (k_cols > 0_i32) then
-        call zgemm("N", "N", n_tot_d, p_act, k_cols, C_ONE, v_basis, n_tot_d, &
-                   y_sol, max_basis, C_ONE, x_blk, n_tot_d)
-      end if
-
-      if (max_rel_res <= tol .or. total_iters >= max_iter) exit
-    end do
-
-    ! Final true residual check so non-convergence is never silently masked
-    call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
-    w_blk = b_act - (x_blk - ax_blk)
-    max_rel_res = 0.0_wp
-    do c_idx = 1_i32, p_act
-      res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
-      if (res_c > max_rel_res) max_rel_res = res_c
-    end do
-    if (max_rel_res > tol) ierr = MSSPEC_ERR_NOT_CONVERGED
-
-    do c_idx = 1_i32, p_act
-      tau_dirac(:, act_cols(c_idx)) = b_norms(c_idx) * x_blk(:, c_idx)
-    end do
-  end subroutine solve_tau_dirac_gmres
-
-  subroutine solve_tau_dirac(clu, dtmat, req, k_eff, tau_dirac, d_offsets, ierr)
-    ! Unified dispatcher for Dirac MS solvers:
-    !   0 = MI (dense LU), 2 = SE, 3 = RE (modes 0..5), 5 = restarted GMRES(m).
-    type(cluster_t), intent(in) :: clu
-    type(dirac_tmatrix_t), intent(in) :: dtmat
-    type(ped_request_t), intent(in) :: req
-    complex(wp), intent(in) :: k_eff
-    complex(wp), allocatable, intent(out) :: tau_dirac(:, :)
-    integer(i32), allocatable, intent(out) :: d_offsets(:)
-    integer(i32), intent(out) :: ierr
-
-    complex(wp), allocatable :: c_ren(:)
-    integer(i32) :: max_it
-
-    select case (req%algorithm)
-    case (0_i32)
-      call solve_tau_dirac_mi(clu, dtmat, k_eff, req%lf2, req%legacy_compat, &
-                              tau_dirac, d_offsets, ierr)
-    case (2_i32)
-      call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
-      if (ierr /= MSSPEC_OK) return
-      call solve_tau_dirac_se_re(clu, dtmat, k_eff, req%lf2, req%n_scat, c_ren, &
-                                 req%legacy_compat, tau_dirac, d_offsets, ierr, &
-                                 req%lf1, req%istep_lf)
-    case (3_i32)
-      call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
-      if (ierr /= MSSPEC_OK) return
-      call solve_tau_dirac_se_re(clu, dtmat, k_eff, req%lf2, req%n_scat, c_ren, &
-                                 req%legacy_compat, tau_dirac, d_offsets, ierr, &
-                                 req%lf1, req%istep_lf)
-    case (5_i32)
-      max_it = max(200_i32, 6_i32 * max(req%gmres_restart, 2_i32))
-      call solve_tau_dirac_gmres(clu, dtmat, k_eff, req%lf2, max(req%gmres_restart, 2_i32), &
-                                 max_it, req%gmres_tol, req%legacy_compat, &
-                                 tau_dirac, d_offsets, ierr, req%lf1, req%istep_lf)
-    case default
-      ierr = MSSPEC_ERR_INVALID_ARG
-    end select
-  end subroutine solve_tau_dirac
 
 end module spec_propagator_dirac

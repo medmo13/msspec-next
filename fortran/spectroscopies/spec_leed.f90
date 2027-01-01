@@ -3,7 +3,8 @@ module spec_leed
   use spec_constants, only: DEG2RAD, C_I, C_ZERO, C_ONE, LEGACY_DEG2RAD
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, MSSPEC_ERR_NUMERIC
   use spec_math, only: ylm_all
-  use spec_types, only: cluster_t, tmatrix_t, mfp_value
+  use spec_types, only: cluster_t, tmatrix_t
+  use spec_geometry, only: compute_k_eff
   use spec_propagator, only: build_tg_matrix, build_atom_offsets
   implicit none
   private
@@ -77,12 +78,8 @@ contains
     end if
 
     d2r = merge(LEGACY_DEG2RAD, DEG2RAD, legacy_compat /= 0_i32)
-    xmfp = mfp_value(imfp, e_kin, v_int, xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = tmat%k_wave
-    if (tmat%ipotc == 0_i32) then
-      k_eff = k_eff + C_I * gamma_att
-    end if
+    call compute_k_eff(tmat%k_wave, tmat%ipotc, imfp, e_kin, v_int, xmfp0, &
+                       k_eff, xmfp, gamma_att)
     vkr = real(k_eff, kind=wp)
 
     allocate(offsets(nat + 1_i32), ylm_in(nlm_g), ylm_out(nlm_g), stat=alloc_stat)

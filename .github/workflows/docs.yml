@@ -19,17 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Install Fortran and BLAS/LAPACK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      - name: Build docs strictly
+      - name: Build docs strictly (AST only, no Fortran build)
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python -e ".[docs]"
+          uv pip install --python .venv/bin/python "mkdocs-material>=9.5" "mkdocstrings[python]>=0.26"
           .venv/bin/mkdocs build --strict
       - uses: actions/upload-pages-artifact@v5
         with:

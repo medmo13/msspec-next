@@ -506,6 +506,11 @@ def compute_potential_and_tmatrix(
         forward_angle=fwd_s,
         backward_angle=bwd_s,
         ra_cutoff=ra_s,
+        site_labels=(
+            tuple(cluster.site_labels[perm_src[int(i)]] for i in eq_order)
+            if cluster.site_labels is not None
+            else None
+        ),
     )
     return PhagenBundle(
         cluster=clu_out,
@@ -721,6 +726,11 @@ def compute_dirac_potential_and_tmatrix(
         forward_angle=fwd_s,
         backward_angle=bwd_s,
         ra_cutoff=ra_s,
+        site_labels=(
+            tuple(cluster.site_labels[perm_src[int(i)]] for i in eq_order)
+            if cluster.site_labels is not None
+            else None
+        ),
     )
     return clu_out, grp_arr, dmat
 
@@ -874,16 +884,34 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     use_radial_lsda = bool(config.muffin_tin.magnetic_moments_mu_b)
     b_xc_mode = 1 if use_radial_lsda else 0
     b_xc_type_ry = np.zeros(n_types, dtype=np.float64)
-    th_m_deg, ph_m_deg = config.muffin_tin.mag_direction_deg
-    th_m_rad = np.full(n_types, float(np.deg2rad(th_m_deg)), dtype=np.float64)
-    ph_m_rad = np.full(n_types, float(np.deg2rad(ph_m_deg)), dtype=np.float64)
+    from msspec._common import resolve_site_mag_direction_deg
+
+    labels_orig = cluster.site_labels
+    labels_sorted = (
+        tuple(labels_orig[perm_src[int(i)]] for i in eq_order)
+        if labels_orig is not None
+        else tuple(chemical_symbols[int(zv)] for zv in z_sorted)
+    )
+    th_m_rad = np.zeros(n_types, dtype=np.float64)
+    ph_m_rad = np.zeros(n_types, dtype=np.float64)
     for ityp in range(n_types):
-        rep_z = int(z_sorted[int(rep_idx_1based[ityp]) - 1])
+        rep_pos = int(rep_idx_1based[ityp]) - 1
+        rep_z = int(z_sorted[rep_pos])
         sym = chemical_symbols[rep_z]
+        lbl = labels_sorted[rep_pos]
+        th_d, ph_d = resolve_site_mag_direction_deg(config.muffin_tin.mag_direction_deg, lbl, sym)
+        th_m_rad[ityp] = float(np.deg2rad(th_d))
+        ph_m_rad[ityp] = float(np.deg2rad(ph_d))
         if use_radial_lsda:
-            b_xc_type_ry[ityp] = float(config.muffin_tin.magnetic_moments_mu_b.get(sym, 0.0))
+            b_xc_type_ry[ityp] = float(
+                config.muffin_tin.magnetic_moments_mu_b.get(
+                    lbl, config.muffin_tin.magnetic_moments_mu_b.get(sym, 0.0)
+                )
+            )
         else:
-            b_ev = float(config.muffin_tin.b_xc_ev.get(sym, 0.0))
+            b_ev = float(
+                config.muffin_tin.b_xc_ev.get(lbl, config.muffin_tin.b_xc_ev.get(sym, 0.0))
+            )
             b_xc_type_ry[ityp] = b_ev / RY_TO_EV
 
     nk_tot = 2 * lmaxt + 1
@@ -979,5 +1007,10 @@ def compute_dirac_magnetic_potential_and_tmatrix(
         forward_angle=fwd_s,
         backward_angle=bwd_s,
         ra_cutoff=ra_s,
+        site_labels=(
+            tuple(cluster.site_labels[perm_src[int(i)]] for i in eq_order)
+            if cluster.site_labels is not None
+            else None
+        ),
     )
     return clu_out, grp_arr, dmat

@@ -1,14 +1,16 @@
 module spec_xas
   use spec_kinds, only: wp, i32
-  use spec_constants, only: PI, ALPHA_FS, C_I, C_ZERO, LEGACY_PI, LEGACY_ALPHA_FS
+  use spec_constants, only: PI, ALPHA_FS, C_ZERO, LEGACY_PI, LEGACY_ALPHA_FS
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
-  use spec_types, only: cluster_t, tmatrix_t, ped_request_t, mfp_value
+  use spec_types, only: cluster_t, tmatrix_t, ped_request_t
+  use spec_geometry, only: compute_k_eff
   use spec_propagator, only: build_tg_matrix
   use spec_rehr_albers, only: solve_tau_ra_se_re
   use spec_tau_mi, only: solve_tau_mi
   use spec_tau_sm, only: solve_tau_sm
   use spec_tau_se_re, only: compute_renorm_coeffs, solve_tau_se_re
   use spec_tau_ce, only: solve_tau_ce
+  use spec_block_gmres, only: solve_tau_scalar_gmres
   use spec_ped, only: build_e1_matrix
   implicit none
   private
@@ -151,12 +153,8 @@ contains
       alpha_use = ALPHA_FS
     end if
 
-    xmfp = mfp_value(req%imfp, req%e_kin, req%v_int, req%xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = tmat%k_wave
-    if (tmat%ipotc == 0_i32) then
-      k_eff = k_eff + C_I * gamma_att
-    end if
+    call compute_k_eff(tmat%k_wave, tmat%ipotc, req%imfp, req%e_kin, req%v_int, req%xmfp0, &
+                       k_eff, xmfp, gamma_att)
     vkr = real(k_eff, kind=wp)
     c_xas = 4.0_wp * pi_use * alpha_use * max(req%e_photon, 1.0_wp) * max(vkr, 1.0e-12_wp)
 
@@ -206,6 +204,9 @@ contains
                              tau, ierr)
       else if (req%algorithm == 4_i32) then
         call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
+      else if (req%algorithm == 5_i32) then
+        call solve_tau_scalar_gmres(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%istep_lf, &
+                                    max(req%gmres_restart, 2_i32), req%gmres_tol, tau, ierr)
       else
         ierr = MSSPEC_ERR_INVALID_ARG
         return

@@ -20,7 +20,7 @@ jobs:
       - name: Install Python tooling
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python ruff pyright pytest numpy scipy ase cffi threadpoolctl h5py matplotlib
+          uv sync --frozen --extra dev --extra plot --no-install-project
       - name: Ruff check & format check
         run: |
           .venv/bin/ruff check src tests evals
@@ -48,7 +48,12 @@ jobs:
           uv venv --python ${{ matrix.python-version }} .venv
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
       - name: Run pytest (release build)
-        run: .venv/bin/pytest -v
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.11" ]; then
+            .venv/bin/pytest -v -m "not benchmark" --cov=msspec --cov-report=term-missing
+          else
+            .venv/bin/pytest -v -m "not benchmark"
+          fi
       - name: Execute quickstart notebook code cells
         if: matrix.python-version == '3.11'
         env:
@@ -70,7 +75,7 @@ jobs:
         run: |
           cmake -S . -B build_debug -G Ninja -DMSSPEC_DEBUG_CHECKS=ON
           cmake --build build_debug
-          MSSPEC_LIB_PATH="$PWD/build_debug/libmsspec_spec.so" .venv/bin/pytest -v
+          MSSPEC_LIB_PATH="$PWD/build_debug/libmsspec_spec.so" .venv/bin/pytest -v -m "not benchmark"
           rm -rf build_debug
 
   test-asan-ubsan:
@@ -99,7 +104,7 @@ jobs:
             ASAN_OPTIONS=detect_leaks=0 \
             UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             MSSPEC_LIB_PATH="$PWD/build_asan/libmsspec_spec.so" \
-            .venv/bin/pytest -v
+            .venv/bin/pytest -v -m "not benchmark"
           rm -rf build_asan
 
   evals-ci:
@@ -124,15 +129,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Install Fortran and BLAS/LAPACK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      - name: Build docs strictly
+      - name: Build docs strictly (AST only, no Fortran build)
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python -e ".[docs]"
+          uv pip install --python .venv/bin/python "mkdocs-material>=9.5" "mkdocstrings[python]>=0.26"
           .venv/bin/mkdocs build --strict

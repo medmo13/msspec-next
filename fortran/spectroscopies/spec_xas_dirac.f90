@@ -3,12 +3,14 @@ module spec_xas_dirac
   ! Supports j_i-resolved edges (kappa_i_sel != 0) and full-shell sum (kappa_i_sel == 0,
   ! reducing identically to scalar XAS when t_{l+1/2} == t_{l-1/2}).
   use spec_kinds, only: wp, i32
-  use spec_constants, only: PI, ALPHA_FS, C_I, C_ZERO, LEGACY_PI, LEGACY_ALPHA_FS
+  use spec_constants, only: PI, ALPHA_FS, C_ZERO, LEGACY_PI, LEGACY_ALPHA_FS
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG
-  use spec_types, only: cluster_t, ped_request_t, mfp_value
+  use spec_types, only: cluster_t, ped_request_t
+  use spec_geometry, only: compute_k_eff
   use spec_spin_angular, only: n_dirac_kappa, index_to_kappa, kappa_to_l, &
                                kappa_to_two_j, kappa_to_index, dirac_channel_index
-  use spec_propagator_dirac, only: dirac_tmatrix_t, solve_tau_dirac
+  use spec_propagator_dirac, only: dirac_tmatrix_t
+  use spec_block_gmres, only: solve_tau_dirac
   use spec_dipole_dirac, only: build_e1_dirac_matrix
   implicit none
   private
@@ -177,10 +179,8 @@ contains
       pi_use = PI; alpha_use = ALPHA_FS
     end if
 
-    xmfp = mfp_value(req%imfp, req%e_kin, req%v_int, req%xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = dtmat%k_wave
-    if (dtmat%ipotc == 0_i32) k_eff = k_eff + C_I * gamma_att
+    call compute_k_eff(dtmat%k_wave, dtmat%ipotc, req%imfp, req%e_kin, req%v_int, req%xmfp0, &
+                       k_eff, xmfp, gamma_att)
     vkr = real(k_eff, kind=wp)
     c_xas = 4.0_wp * pi_use * alpha_use * max(req%e_photon, 1.0_wp) * max(vkr, 1.0e-12_wp)
     wt_i = 0.5_wp

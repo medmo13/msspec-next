@@ -4,7 +4,8 @@ module spec_ped
                             LEGACY_PI, LEGACY_DEG2RAD, LEGACY_ALPHA_FS
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
   use spec_math, only: ylm_all, snell_refract
-  use spec_types, only: cluster_t, tmatrix_t, ped_request_t, mfp_value
+  use spec_types, only: cluster_t, tmatrix_t, ped_request_t
+  use spec_geometry, only: init_inc_beam, rotate_inc_beam, compute_k_eff
   use spec_dipole_scalar, only: build_e1_matrix
   use spec_propagator, only: build_tg_matrix
   use spec_rehr_albers, only: solve_tau_ra_se_re
@@ -12,6 +13,7 @@ module spec_ped
   use spec_tau_sm, only: solve_tau_sm
   use spec_tau_se_re, only: compute_renorm_coeffs, solve_tau_se_re
   use spec_tau_ce, only: solve_tau_ce
+  use spec_block_gmres, only: solve_tau_scalar_gmres
   implicit none
   private
 
@@ -19,77 +21,6 @@ module spec_ped
   public :: build_e1_matrix
 
 contains
-
-  pure function cross3(a, b) result(c)
-    real(wp), intent(in) :: a(3), b(3)
-    real(wp) :: c(3)
-    c(1) = a(2) * b(3) - a(3) * b(2)
-    c(2) = a(3) * b(1) - a(1) * b(3)
-    c(3) = a(1) * b(2) - a(2) * b(1)
-  end function cross3
-
-  pure subroutine init_inc_beam(th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, imod, deg2rad_use, &
-                              lum0, dirlum0)
-    real(wp), intent(in) :: th_lum_deg, ph_lum_deg, th0_deg, ph0_deg, deg2rad_use
-    integer(i32), intent(in) :: imod
-    real(wp), intent(out) :: lum0(3), dirlum0(3)
-
-    real(wp) :: rth_in, rph_in, rth0, rph0
-    real(wp) :: bz(3), ct, st, cp, sp, r_l(3, 3)
-
-    rth_in = th_lum_deg * deg2rad_use
-    rph_in = ph_lum_deg * deg2rad_use
-    bz(1) = sin(rth_in) * cos(rph_in)
-    bz(2) = sin(rth_in) * sin(rph_in)
-    bz(3) = cos(rth_in)
-
-    dirlum0 = bz
-    if (imod == 0_i32) then
-      lum0 = bz
-    else
-      rth0 = th0_deg * deg2rad_use
-      rph0 = ph0_deg * deg2rad_use
-      ct = cos(rth0)
-      st = sin(rth0)
-      cp = cos(rph0)
-      sp = sin(rph0)
-      r_l(1, 1) = ct * cp * cp + sp * sp
-      r_l(1, 2) = ct * sp * cp - sp * cp
-      r_l(1, 3) = st * cp
-      r_l(2, 1) = ct * sp * cp - sp * cp
-      r_l(2, 2) = ct * sp * sp + cp * cp
-      r_l(2, 3) = st * sp
-      r_l(3, 1) = -st * cp
-      r_l(3, 2) = -st * sp
-      r_l(3, 3) = ct
-      lum0 = matmul(r_l, bz)
-    end if
-  end subroutine init_inc_beam
-
-  pure subroutine rotate_inc_beam(rtheta, rphi, rth0, rph0, scan_is_theta, lum0, dirlum)
-    real(wp), intent(in) :: rtheta, rphi, rth0, rph0, lum0(3)
-    integer(i32), intent(in) :: scan_is_theta
-    real(wp), intent(out) :: dirlum(3)
-
-    real(wp) :: axis(3), eps(3), rangle, prs, ca, sa
-
-    if (scan_is_theta /= 0_i32) then
-      axis(1) = -sin(rph0)
-      axis(2) = cos(rph0)
-      axis(3) = 0.0_wp
-      rangle = rtheta - rth0
-    else
-      axis(1) = 0.0_wp
-      axis(2) = 0.0_wp
-      axis(3) = 1.0_wp
-      rangle = rphi - rph0
-    end if
-    eps = cross3(axis, lum0)
-    prs = dot_product(axis, lum0)
-    ca = cos(rangle)
-    sa = sin(rangle)
-    dirlum = lum0 * ca + prs * (1.0_wp - ca) * axis + sa * eps
-  end subroutine rotate_inc_beam
 
   subroutine compute_ped_scan(clu, tmat, req, theta_deg, phi_deg, direct_out, cross_out, ierr)
     ! Pure in-memory PED scan over n_pts (theta_deg, phi_deg) directions.
@@ -141,12 +72,8 @@ contains
     end if
 
     ! Inelastic mean free path and effective wavenumber (Angstrom^-1)
-    xmfp = mfp_value(req%imfp, req%e_kin, req%v_int, req%xmfp0)
-    gamma_att = 0.5_wp / xmfp
-    k_eff = tmat%k_wave
-    if (tmat%ipotc == 0_i32) then
-      k_eff = k_eff + C_I * gamma_att
-    end if
+    call compute_k_eff(tmat%k_wave, tmat%ipotc, req%imfp, req%e_kin, req%v_int, req%xmfp0, &
+                       k_eff, xmfp, gamma_att)
     vkr = real(k_eff, kind=wp)
     k2_abs = abs(k_eff * k_eff)
     cfm = 8.0_wp * pi_use * req%e_photon * alpha_use
@@ -183,6 +110,9 @@ contains
                              tau, ierr)
       else if (req%algorithm == 4_i32) then
         call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
+      else if (req%algorithm == 5_i32) then
+        call solve_tau_scalar_gmres(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%istep_lf, &
+                                    max(req%gmres_restart, 2_i32), req%gmres_tol, tau, ierr)
       else
         ierr = MSSPEC_ERR_INVALID_ARG
         return

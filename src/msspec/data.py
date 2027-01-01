@@ -1249,6 +1249,18 @@ def parse_level(notation: str) -> tuple[int, int, float, str]:
     return n, l_val, j_val, xray_name
 
 
+def edge_binding_energy(element: int | str, level: str) -> float:
+    """Return experimental core-level binding energy (eV) from ``ELECTRON_BE``."""
+    z = atomic_numbers[element] if isinstance(element, str) else int(element)
+    if z not in ELECTRON_BE:
+        raise KeyError(f"No binding energy data for element Z={z}")
+    _, _, _, xray_name = parse_level(level)
+    table = ELECTRON_BE[z]
+    if xray_name not in table:
+        raise KeyError(f"Level {level!r} ({xray_name!r}) not found for Z={z}")
+    return float(table[xray_name])
+
+
 def guess_kinetic_energy(
     element: int | str,
     level: str,

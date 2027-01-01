@@ -103,19 +103,25 @@ def test_load_tmatrix_tl_rejects_blank_and_truncated(tmp_path: Path, content: st
 
 
 def test_unimplemented_scalar_gmres_mono_and_arnoldi() -> None:
-    """Explicit errors replace silent fallbacks for GMRES (scalar), MONO, and arnoldi."""
+    """Scalar GMRES matches MI; explicit errors remain for MONO and arnoldi."""
     clu = _tiny_cu_cluster()
     atypes, tmat, rad = _tiny_tmat_rad()
     th = np.array([0.0, 30.0])
     ph = np.zeros(2)
 
+    cfg_mi = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=400.0,
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
     cfg_gmres = PEDConfig(
         level="2p",
         kinetic_energy_ev=400.0,
-        solver=SolverConfig(algorithm=MSAlgorithm.GMRES),
+        solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_tol=1e-11),
     )
-    with pytest.raises(ValueError):
-        run_ped(clu, atypes, tmat, rad, cfg_gmres, th, ph, z_surf=1.8)
+    res_mi = run_ped(clu, atypes, tmat, rad, cfg_mi, th, ph, z_surf=1.8)
+    res_gm = run_ped(clu, atypes, tmat, rad, cfg_gmres, th, ph, z_surf=1.8)
+    np.testing.assert_allclose(res_gm.cross_section, res_mi.cross_section, rtol=1e-10)
 
     cfg_mono = PEDConfig(
         level="2p",

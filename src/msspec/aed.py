@@ -8,10 +8,15 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi, pack_cluster_desc, pack_solver_desc, pack_tmatrix_desc
+from msspec._common import (
+    ALGO_CODE,
+    expand_cone_angles,
+    extract_cluster_arrays,
+    mfp_code,
+)
 from msspec.cluster import Cluster
 from msspec.config import (
     DetectorConfig,
-    MSAlgorithm,
     MuffinTinConfig,
     ParityMode,
     PEDConfig,
@@ -19,18 +24,11 @@ from msspec.config import (
     TMatrixConfig,
     VibrationalConfig,
     resolve_ipotc,
-    validate_supported_options,
-)
-from msspec.ped import (
-    _ALGO_CODE,
-    _expand_cone_angles,
-    _extract_cluster_arrays,
-    _mfp_code,
-    _resolve_vibrations,
 )
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import TMatrixData
 from msspec.results import PEDResult
+from msspec.vibrations import resolve_vibrations
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,10 +66,7 @@ def run_aed(
     iatts: int = 1,
 ) -> PEDResult:
     """Run an AED scan from a precomputed T-matrix."""
-    validate_supported_options(cluster, config)
-    if config.solver.algorithm == MSAlgorithm.GMRES:
-        raise ValueError("MSAlgorithm.GMRES is not supported for scalar AED")
-    if config.solver.algorithm not in _ALGO_CODE:
+    if config.solver.algorithm not in ALGO_CODE:
         raise ValueError(f"Unsupported algorithm: {config.solver.algorithm.value!r}")
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
 
@@ -82,13 +77,13 @@ def run_aed(
 
     coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
-    cos_fwd, cos_bwd, ra_atom = _extract_cluster_arrays(cluster)
+    cos_fwd, cos_bwd, ra_atom = extract_cluster_arrays(cluster)
     if z_surf is None:
         z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
 
     tl_f = np.asfortranarray(tmatrix.tl, dtype=np.complex128)
     lmax_t = np.ascontiguousarray(tmatrix.lmax_type, dtype=np.int32)
-    uj2, tl_f, idwsph_eff = _resolve_vibrations(
+    uj2, tl_f, idwsph_eff = resolve_vibrations(
         cluster, atypes, config.vibrations, tl_f, lmax_t, tmatrix.k_wave, idwsph, is_dirac=False
     )
 
@@ -98,7 +93,7 @@ def run_aed(
     )
     if use_quad:
         assert config.detector.average_sampling is not None
-        th_run, ph_run, q_weights = _expand_cone_angles(
+        th_run, ph_run, q_weights = expand_cone_angles(
             th, ph, config.detector.angular_acceptance_deg, config.detector.average_sampling
         )
     else:
@@ -107,7 +102,7 @@ def run_aed(
     direct = np.empty(th_run.size, dtype=np.float64)
     cross = np.empty(th_run.size, dtype=np.float64)
 
-    imfp = _mfp_code(config.solver.mean_free_path)
+    imfp = mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
@@ -129,7 +124,7 @@ def run_aed(
     )
     sol_d = pack_solver_desc(
         capi,
-        algorithm=_ALGO_CODE[config.solver.algorithm],
+        algorithm=ALGO_CODE[config.solver.algorithm],
         n_scat=config.solver.scattering_order,
         i_ren=config.solver.renorm_mode,
         n_ren=config.solver.renorm_order,

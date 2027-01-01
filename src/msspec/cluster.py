@@ -32,6 +32,7 @@ class Cluster:
     forward_angle: NDArray[np.float64] | None = None
     backward_angle: NDArray[np.float64] | None = None
     ra_cutoff: NDArray[np.int32] | None = None
+    site_labels: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         n = len(self.atoms)
@@ -50,6 +51,11 @@ class Cluster:
             arr = getattr(self, name)
             if arr is not None and len(arr) != n:
                 raise ValueError(f"{name} length {len(arr)} does not match atom count {n}")
+        if self.site_labels is not None:
+            labels = tuple(str(lbl) for lbl in self.site_labels)
+            if len(labels) != n:
+                raise ValueError(f"site_labels length {len(labels)} does not match atom count {n}")
+            self.site_labels = labels
 
     def __len__(self) -> int:
         return len(self.atoms)
@@ -67,6 +73,7 @@ class Cluster:
             forward_angle=None if self.forward_angle is None else self.forward_angle.copy(),
             backward_angle=None if self.backward_angle is None else self.backward_angle.copy(),
             ra_cutoff=None if self.ra_cutoff is None else self.ra_cutoff.copy(),
+            site_labels=None if self.site_labels is None else tuple(self.site_labels),
         )
 
 

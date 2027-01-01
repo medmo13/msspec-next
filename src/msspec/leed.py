@@ -12,6 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi, pack_cluster_desc, pack_solver_desc, pack_tmatrix_desc
+from msspec._common import ALGO_CODE, mfp_code
 from msspec.cluster import Cluster
 from msspec.config import (
     MSAlgorithm,
@@ -21,9 +22,7 @@ from msspec.config import (
     SolverConfig,
     TMatrixConfig,
     resolve_ipotc,
-    validate_supported_options,
 )
-from msspec.ped import _ALGO_CODE, _mfp_code
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import TMatrixData
 from msspec.results import _h5_float_attr
@@ -130,7 +129,6 @@ def run_leed(
     z_surf: float | None = None,
 ) -> LEEDResult:
     """Compute elastic LEED scattering amplitude and intensity from precomputed T-matrix."""
-    validate_supported_options(cluster, config)
     if config.solver.algorithm not in {MSAlgorithm.MI, MSAlgorithm.SM, MSAlgorithm.SE}:
         raise ValueError(
             f"LEED currently supports MI, SM, or SE; got {config.solver.algorithm.value!r}"
@@ -153,7 +151,7 @@ def run_leed(
     amp_im = np.empty(th.size, dtype=np.float64)
     intensity = np.empty(th.size, dtype=np.float64)
 
-    imfp = _mfp_code(config.solver.mean_free_path)
+    imfp = mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
     iatts = 1 if config.surface_attenuation else 0
@@ -165,7 +163,7 @@ def run_leed(
     )
     sol_d = pack_solver_desc(
         capi,
-        algorithm=_ALGO_CODE[config.solver.algorithm],
+        algorithm=ALGO_CODE[config.solver.algorithm],
         n_scat=config.solver.scattering_order,
         imfp=imfp,
         iatts=iatts,

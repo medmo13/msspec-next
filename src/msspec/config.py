@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from enum import Enum, StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    import numpy as np
-    from numpy.typing import NDArray
+from msspec.vibrations import (
+    average_tmatrix_debye_waller as average_tmatrix_debye_waller,
+)
+from msspec.vibrations import (
+    debye_mean_square_displacement as debye_mean_square_displacement,
+)
 
 
 class ParityMode(StrEnum):
@@ -87,7 +90,7 @@ class MuffinTinConfig:
     ionicity: dict[str, float] = field(default_factory=dict)
     b_xc_ev: dict[str, float] = field(default_factory=dict)
     magnetic_moments_mu_b: dict[str, float] = field(default_factory=dict)
-    mag_direction_deg: tuple[float, float] = (0.0, 0.0)
+    mag_direction_deg: tuple[float, float] | dict[str, tuple[float, float]] = (0.0, 0.0)
 
     def __post_init__(self) -> None:
         if self.relativistic_mode not in {"non_relativistic", "scalar_relativistic", "dirac"}:
@@ -246,133 +249,6 @@ def _normalize_for_json(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [_normalize_for_json(x) for x in obj]
     return obj
-
-
-def debye_mean_square_displacement(
-    atomic_numbers: Any,
-    temperature_k: float,
-    debye_temperature_k: float,
-) -> NDArray[np.float64]:
-    """Compute 1D Cartesian Debye mean-square displacement ``<u_x^2>`` (Å²).
-
-    Evaluates:
-        <u_x^2> = (3 hbar^2 / (M k_B Theta_D))
-                  * [1/4 + (T/Theta_D)^2 * int_0^{Theta_D/T} x/(e^x - 1) dx]
-    with exact zero-point value ``1/4`` at ``T = 0`` and ``0.0`` for empty spheres (``Z = 0``).
-    """
-    import numpy as np
-    from ase.data import atomic_masses
-    from scipy.integrate import quad
-
-    if temperature_k < 0.0:
-        raise ValueError(f"temperature_k must be >= 0, got {temperature_k}")
-    if debye_temperature_k <= 0.0:
-        raise ValueError(f"debye_temperature_k must be > 0, got {debye_temperature_k}")
-
-    z_arr = np.asarray(atomic_numbers, dtype=np.int32)
-    # 3 hbar^2 / (u k_B) in Å² · K (CODATA 2018 exact constants)
-    hbar_j_s = 1.054571817e-34
-    k_b_j_k = 1.380649e-23
-    amu_kg = 1.66053906660e-27
-    pref_ang2_k = (3.0 * hbar_j_s * hbar_j_s / (amu_kg * k_b_j_k)) * 1.0e20
-
-    if temperature_k == 0.0:
-        bracket = 0.25
-    else:
-        y = float(debye_temperature_k) / float(temperature_k)
-        # Split integrand safely for large y to avoid exp overflow
-        upper = min(y, 700.0)
-        integral, _ = quad(
-            lambda x: x / float(np.expm1(x)) if x > 1e-12 else 1.0,
-            0.0,
-            upper,
-            epsabs=1e-12,
-            epsrel=1e-12,
-            limit=200,
-        )
-        bracket = 0.25 + (1.0 / (y * y)) * float(integral)
-
-    out = np.zeros(z_arr.shape, dtype=np.float64)
-    for idx in np.ndindex(z_arr.shape):
-        z_val = int(z_arr[idx])
-        if z_val > 0:
-            mass_amu = float(atomic_masses[z_val])
-            out[idx] = (pref_ang2_k / (mass_amu * float(debye_temperature_k))) * bracket
-    return out
-
-
-def average_tmatrix_debye_waller(
-    tl: NDArray[np.complex128],
-    lmax_type: NDArray[np.int32],
-    k_wave: complex,
-    uj2_type: NDArray[np.float64],
-    *,
-    is_dirac: bool = False,
-) -> NDArray[np.complex128]:
-    """Compute thermally averaged T-matrix via Pendry / MsSpec ``DWSPH`` convolution.
-
-    Applies:
-        t_l^avg = sum_{l1} [ sum_{l2=|l1-l|}^{l1+l}' sqrt(4*pi*(2*l1+1)*(2*l2+1)/(2*l+1))
-                             * G(l,0; l1,0; l2,0) * exp(-x) * i_{l2}(x) ] * t_{l1}
-    where ``x = |k|^2 * <u_x^2>`` (1D Cartesian MSD per atom type). Uses ``scipy.special.ive``
-    for overflow-safe evaluation of ``exp(-x) * i_{l2}(x)``.
-    """
-    import numpy as np
-    from scipy.special import ive
-
-    from msspec.math import gaunt
-
-    tl_out = np.array(tl, dtype=np.complex128, order="F", copy=True)
-    k2_abs = float(abs(k_wave * k_wave))
-    n_types = int(lmax_type.size)
-    pi4 = 4.0 * np.pi
-
-    def _exp_i_sph(ell2: int, x: float) -> float:
-        return float(ive(ell2 + 0.5, x) * np.sqrt(np.pi / (2.0 * x)))
-
-    def _build_kernel(lm: int, x: float) -> NDArray[np.float64]:
-        kmat = np.zeros((lm + 1, lm + 1), dtype=np.float64)
-        exp_i = [_exp_i_sph(l2, x) for l2 in range(2 * lm + 1)]
-        for ell in range(lm + 1):
-            xl = float(2 * ell + 1)
-            for l1 in range(lm + 1):
-                xl1 = float(2 * l1 + 1)
-                acc = 0.0
-                for l2 in range(abs(l1 - ell), l1 + ell + 1, 2):
-                    xl2 = float(2 * l2 + 1)
-                    coef = float(np.sqrt(pi4 * xl1 * xl2 / xl))
-                    acc += coef * gaunt(ell, 0, l1, 0, l2, 0) * exp_i[l2]
-                kmat[ell, l1] = acc
-        return kmat
-
-    for ityp in range(n_types):
-        x = k2_abs * max(0.0, float(uj2_type[ityp]))
-        if x <= 1e-10:
-            continue
-        lm = int(lmax_type[ityp])
-        if lm < 0:
-            continue
-        kmat = _build_kernel(lm, x)
-        if is_dirac:
-            # Convolve j = l - 1/2 and j = l + 1/2 radial channels independently
-            t_minus = np.array(
-                [tl[0, ityp]] + [tl[2 * ell - 1, ityp] for ell in range(1, lm + 1)],
-                dtype=np.complex128,
-            )
-            t_plus = np.array(
-                [tl[0, ityp]] + [tl[2 * ell, ityp] for ell in range(1, lm + 1)],
-                dtype=np.complex128,
-            )
-            avg_m = kmat @ t_minus
-            avg_p = kmat @ t_plus
-            tl_out[0, ityp] = 0.5 * (avg_m[0] + avg_p[0])
-            for ell in range(1, lm + 1):
-                tl_out[2 * ell - 1, ityp] = avg_m[ell]
-                tl_out[2 * ell, ityp] = avg_p[ell]
-        else:
-            tl_out[: lm + 1, ityp] = kmat @ tl[: lm + 1, ityp]
-
-    return np.asfortranarray(tl_out, dtype=np.complex128)
 
 
 def validate_supported_options(cluster: Any, config: Any) -> None:
