@@ -440,4 +440,9 @@ def test_public_all_unchanged_v0033() -> None:
         "import_vasp_locpot_chgcar",
         "importers",
         "set_num_threads",
+        "FitResult",
+        "build_slab_emitters",
+        "fit",
+        "fit_structure",
+        "run_ped_dirac_exchange_split",
     }

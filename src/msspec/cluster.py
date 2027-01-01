@@ -507,3 +507,121 @@ def add_empty_spheres(
         backward_angle=bwd,
         ra_cutoff=ra_cut,
     )
+
+
+def build_slab_emitters(
+    slab: Atoms,
+    radius: float = 8.0,
+    *,
+    emitter_symbol: str | None = None,
+    max_layers: int | None = None,
+    mfp_ang: float = 12.0,
+    min_above_surface_ang: float = 1.5,
+    sym_tol_ang: float = 0.05,
+    layer_tol_ang: float = 0.15,
+) -> list[tuple[Cluster, float]]:
+    """Build concentric flat-top hemispherical slab-emitter clusters with IMFP weights.
+
+    Enforces the flat-top hemisphere invariant (``z <= z_surf`` and
+    ``||r - (x_e, y_e, z_surf)|| <= radius`` with
+    ``radius >= d_emitter + min_above_surface_ang``), deduplicates
+    symmetry-equivalent emitter sites (combining multiplicities), and returns
+    normalized ``[(Cluster, weight), ...]`` pairs with ``sum(weights) == 1``.
+    """
+    if radius <= 0.0:
+        raise ValueError("radius must be > 0")
+    if mfp_ang <= 0.0:
+        raise ValueError("mfp_ang must be > 0")
+    if len(slab) == 0:
+        raise ValueError("slab cannot be empty")
+
+    # Tile in-plane if periodic so the hemisphere stays filled around every emitter
+    if bool(slab.pbc[0]) or bool(slab.pbc[1]):
+        cell = slab.cell.array
+        lx = float(np.linalg.norm(cell[0]))
+        ly = float(np.linalg.norm(cell[1]))
+        nx = int(np.ceil((radius + 1.0) / max(lx, 1e-8))) if bool(slab.pbc[0]) else 0
+        ny = int(np.ceil((radius + 1.0) / max(ly, 1e-8))) if bool(slab.pbc[1]) else 0
+        work = slab.repeat((2 * nx + 1, 2 * ny + 1, 1))
+        # Candidate emitters come from the central periodic tile
+        pos_w = work.get_positions()
+        center_xy = np.mean(pos_w[:, :2], axis=0)
+        d_xy = np.linalg.norm(pos_w[:, :2] - center_xy, axis=1)
+        ref_xy = pos_w[int(np.argmin(d_xy)), :2]
+        cand_pool = np.flatnonzero(
+            (np.abs(pos_w[:, 0] - ref_xy[0]) <= 0.5 * lx + 1e-4)
+            & (np.abs(pos_w[:, 1] - ref_xy[1]) <= 0.5 * ly + 1e-4)
+        )
+    else:
+        work = slab.copy()
+        pos_w = work.get_positions()
+        cand_pool = np.arange(len(work))
+
+    if emitter_symbol is not None:
+        z_t = atomic_numbers[emitter_symbol]
+        cand_pool = cand_pool[work.numbers[cand_pool] == z_t]
+    if cand_pool.size == 0:
+        raise ValueError("No matching emitter atoms found in slab")
+
+    z_surf = float(np.max(pos_w[:, 2]))
+    # Group candidate emitters by z-layer (top to bottom)
+    z_cands = pos_w[cand_pool, 2]
+    order = np.argsort(-z_cands)
+    layers: list[list[int]] = []
+    for idx in cand_pool[order]:
+        z_i = float(pos_w[idx, 2])
+        if not layers or abs(z_i - float(pos_w[layers[-1][0], 2])) > layer_tol_ang:
+            layers.append([int(idx)])
+        else:
+            layers[-1].append(int(idx))
+    if max_layers is not None:
+        layers = layers[: max(0, int(max_layers))]
+
+    results: list[tuple[Cluster, float]] = []
+    for layer_idxs in layers:
+        # Deduplicate symmetry-equivalent sites by rounded sorted neighbor distance signature
+        sigs: dict[tuple[object, ...], tuple[int, int, float]] = {}
+        for idx in layer_idxs:
+            pe = pos_w[idx]
+            d_emit = z_surf - float(pe[2])
+            if radius < d_emit + min_above_surface_ang - 1e-8:
+                continue
+            dists = np.linalg.norm(pos_w - pe, axis=1)
+            surf_pt = np.array([pe[0], pe[1], z_surf], dtype=np.float64)
+            mask = (
+                (pos_w[:, 2] <= z_surf + 1e-6)
+                & (np.linalg.norm(pos_w - surf_pt, axis=1) <= radius + 1e-6)
+                & (dists > 1e-6)
+            )
+            nbr_d = dists[mask]
+            nbr_z = work.numbers[mask]
+            pairs = sorted(
+                (int(z_n), int(round(float(dn) / sym_tol_ang)))
+                for z_n, dn in zip(nbr_z, nbr_d, strict=True)
+            )
+            sig = (int(work.numbers[idx]), int(round(d_emit / sym_tol_ang)), tuple(pairs[:24]))
+            if sig in sigs:
+                rep_idx, mult, d_rep = sigs[sig]
+                sigs[sig] = (rep_idx, mult + 1, d_rep)
+            else:
+                sigs[sig] = (idx, 1, d_emit)
+
+        for rep_idx, mult, d_emit in sigs.values():
+            pe = pos_w[rep_idx]
+            surf_center = np.array([pe[0], pe[1], z_surf], dtype=np.float64)
+            mask = (pos_w[:, 2] <= z_surf + 1e-6) & (
+                np.linalg.norm(pos_w - surf_center, axis=1) <= radius + 1e-6
+            )
+            sub_atoms, new_abs = _apply_mask(work, mask, rep_idx)
+            # Translate emitter to origin while preserving flat-top z_surf >= z_emit
+            sub_atoms = center_cluster(sub_atoms, new_abs)
+            weight = float(mult) * float(np.exp(-max(0.0, d_emit) / mfp_ang))
+            results.append((Cluster(atoms=sub_atoms, absorber=new_abs), weight))
+
+    if not results:
+        raise ValueError(
+            f"No slab emitters satisfy flat-top hemisphere radius={radius} "
+            f">= d_emit + {min_above_surface_ang} Å"
+        )
+    w_sum = sum(w for _, w in results)
+    return [(clu, w / w_sum) for clu, w in results]

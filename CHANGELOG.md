@@ -2,6 +2,12 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.39
+- **Slab emitter builder (`build_slab_emitters` in `src/msspec/cluster.py`):** Builds concentric flat-top hemispherical clusters (`z <= z_surf`, `||r - (x_e, y_e, z_surf)|| <= R`, `R >= d_emit + min_above_surface_ang`) for slab/surface calculations, applies IMFP layer weights `exp(-d_z / mfp_ang)`, deduplicates symmetry-equivalent emitter sites (combining multiplicities), and returns normalized `[(Cluster, weight), ...]`.
+- **Frozen-potential R-factor fitter (`src/msspec/fit.py`):** Added `FitResult` and `fit_structure(...)` backed by `scipy.optimize.minimize` (single-emitter or weighted multi-emitter slab) reusing a frozen `TMatrixData` / `PotentialCache` across geometry evaluations with `r_pendry`, `r1`, `r2`, or `pearson_r`.
+- **Exchange-split core-state MLDAD (`run_ped_dirac_exchange_split` in `src/msspec/ped.py`):** Models exchange/Zeeman-split core sublevels (e.g., Fe `3p`) and computes MLDAD asymmetry under magnetization reversal `M -> -M`.
+- **Verified gates (`tests/test_v0039_features.py`, `ABI v17` frozen):** Flat-top hemisphere/IMFP/dedup invariants pass; `fit_structure` recovers displaced Cu2 bond length (`r_factor < 1e-3`); Fe `3p` MLDAD vanishes at `ΔE = 0` (`< 1e-15`) and reverses identically under `±ŷ` magnetization flip (`rtol=1e-12`); `121/121` pytest pass; `ruff`/`pyright` 0 errors (`77` files); `mkdocs build --strict` in `0.46 s`; `E0–E8` + `20/20` legacy oracles PASS (`evals/reports/v0.0.39.json`); `v0.0.37` GitHub Actions `CI` (`6m8s`) and `Docs` (`25 s`) green.
+
 ## v0.0.38
 - **Static thread-safety audit & BLAS/OpenMP isolation:** Confirmed zero mutable module globals (`save`/`common`/`data`) across `fortran/` (only immutable parameters in `phagen_occ_data.f90` and `_Thread_local` error state in `spec_last_error.c`). Scoped `single_thread_blas()` in `src/msspec/_capi.py` to `user_api="blas"` so OpenMP teams run unconstrained without BLAS oversubscription.
 - **Runtime thread control (`ABI v17` frozen, zero struct layout changes):** Added `msspec_set_num_threads` (using pure Fortran `!$` OpenMP sentinels, no `-cpp` required) in `fortran/c_api/spec_spectro_capi.f90`, exported `set_num_threads()` in `src/msspec/__init__.py`, wired `SolverConfig.num_threads` through the existing `msspec_solver_desc_t.num_threads` slot across `ped.py`, `xas.py`, `leed.py`, and `aed.py` (restoring the previous thread count on exit).

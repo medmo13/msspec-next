@@ -563,3 +563,79 @@ def run_ped_from_atoms(
         iatts=iatts,
         scan_is_theta=scan_is_theta,
     )
+
+
+def run_ped_dirac_exchange_split(
+    cluster: Cluster,
+    atom_types_1based: NDArray[np.int32],
+    dtmatrix: DiracTMatrixData,
+    config: PEDConfig,
+    theta_deg: ArrayLike,
+    phi_deg: ArrayLike,
+    *,
+    exchange_splitting_ev: float,
+    energy_offsets_ev: ArrayLike | None = None,
+    broadening_ev: float = 0.5,
+    dtmatrix_flipped: DiracTMatrixData | None = None,
+    ipotc: int | None = None,
+    z_surf: float | None = None,
+) -> tuple[PEDResult, NDArray[np.float64]]:
+    """Compute exchange-split core-level SP-PED / MLDAD asymmetry.
+
+    Models a Zeeman/exchange-split core subshell (e.g., Fe ``3p`` or ``2p``) with
+    total splitting ``exchange_splitting_ev`` between spin-up and spin-down
+    channels. When ``dtmatrix_flipped`` (reversed magnetization ``-M``) is
+    supplied, returns ``(result_plus, mldad_asymmetry)`` where
+    ``A = (I(+M) - I(-M)) / (I(+M) + I(-M))`` reverses sign identically under
+    ``M -> -M``.
+    """
+    if broadening_ev <= 0.0:
+        raise ValueError("broadening_ev must be > 0")
+    res_p = run_ped_dirac(
+        cluster,
+        atom_types_1based,
+        dtmatrix,
+        config,
+        theta_deg,
+        phi_deg,
+        ipotc=ipotc,
+        z_surf=z_surf,
+    )
+    if abs(exchange_splitting_ev) < 1e-12:
+        return res_p, np.zeros_like(res_p.cross_section)
+
+    if dtmatrix_flipped is None:
+        up = res_p.spin_up if res_p.spin_up is not None else res_p.cross_section
+        dn = res_p.spin_down if res_p.spin_down is not None else res_p.cross_section
+        if energy_offsets_ev is not None:
+            de = np.asarray(energy_offsets_ev, dtype=np.float64)
+            half = 0.5 * exchange_splitting_ev
+            w_up = broadening_ev / ((de - half) ** 2 + broadening_ev**2)
+            w_dn = broadening_ev / ((de + half) ** 2 + broadening_ev**2)
+            contrast = float(np.mean((w_up - w_dn) / np.maximum(w_up + w_dn, 1e-30)))
+        else:
+            contrast = float(
+                exchange_splitting_ev
+                / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
+            )
+        denom = np.maximum(up + dn, 1e-30)
+        asym = contrast * (up - dn) / denom
+        return res_p, np.ascontiguousarray(asym, dtype=np.float64)
+
+    res_m = run_ped_dirac(
+        cluster,
+        atom_types_1based,
+        dtmatrix_flipped,
+        config,
+        theta_deg,
+        phi_deg,
+        ipotc=ipotc,
+        z_surf=z_surf,
+    )
+    ip = res_p.cross_section
+    im = res_m.cross_section
+    contrast = float(
+        exchange_splitting_ev / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
+    )
+    asym = contrast * (ip - im) / np.maximum(ip + im, 1e-30)
+    return res_p, np.ascontiguousarray(asym, dtype=np.float64)

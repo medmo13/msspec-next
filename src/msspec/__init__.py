@@ -8,6 +8,7 @@ from msspec import (
     config,
     data,
     eig,
+    fit,
     importers,
     leed,
     math,
@@ -22,7 +23,13 @@ from msspec import (
 )
 from msspec._capi import set_num_threads
 from msspec.aed import AEDConfig, run_aed, run_aed_from_atoms, scan_aed_stereogram, scan_aed_theta
-from msspec.cluster import Cluster, EmptySphere, add_empty_spheres, hemispherical_cluster
+from msspec.cluster import (
+    Cluster,
+    EmptySphere,
+    add_empty_spheres,
+    build_slab_emitters,
+    hemispherical_cluster,
+)
 from msspec.config import (
     DetectorConfig,
     EIGConfig,
@@ -41,6 +48,7 @@ from msspec.config import (
     debye_mean_square_displacement,
 )
 from msspec.eig import run_eig
+from msspec.fit import FitResult, fit_structure
 from msspec.importers import (
     apply_radial_hl_overlay,
     apply_z_plus_1_core_hole,
@@ -52,6 +60,7 @@ from msspec.leed import LEEDConfig, LEEDResult, run_leed, scan_leed_iv
 from msspec.ped import (
     run_ped,
     run_ped_dirac,
+    run_ped_dirac_exchange_split,
     run_ped_dirac_from_atoms,
     run_ped_from_atoms,
     run_ped_multi_emitter,
@@ -83,7 +92,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.38"
+__version__ = "0.0.39"
 
 __all__ = [
     "__version__",
@@ -95,6 +104,7 @@ __all__ = [
     "EmptySphere",
     "EnergyScanResult",
     "ExchangeCorrelation",
+    "FitResult",
     "LEEDConfig",
     "LEEDResult",
     "MSAlgorithm",
@@ -123,12 +133,15 @@ __all__ = [
     "apply_z_plus_1_core_hole",
     "average_tmatrix_debye_waller",
     "build_scf_3d_potential",
+    "build_slab_emitters",
     "compute_dirac_tmatrix_from_potential",
     "cluster",
     "config",
     "data",
     "debye_mean_square_displacement",
     "eig",
+    "fit",
+    "fit_structure",
     "hemispherical_cluster",
     "import_qe_ppx",
     "import_sprkkr_pot",
@@ -152,6 +165,7 @@ __all__ = [
     "run_leed",
     "run_ped",
     "run_ped_dirac",
+    "run_ped_dirac_exchange_split",
     "run_ped_dirac_from_atoms",
     "run_ped_from_atoms",
     "run_ped_multi_emitter",
