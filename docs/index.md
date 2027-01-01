@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.32`)
+# msspec-next (`v0.0.41`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
@@ -12,7 +12,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 - **Five spectroscopies**: `PED`/`XPD`/`SP-PED`/`PhD`, dipole `XAS`/`XANES`/`EXAFS`, `XMCD`, elastic `LEED` & `I(V)`, and Auger electron diffraction `AED`.
 - **In-memory pure Fortran 2008+ `phagen` engine** (Desclaux Dirac–Fock atom, Mattheiss muffin-tin superposition, `Z = 1` `hydrogen_radius_ang` + per-atom `mt_radius`/`mt_radius_scale` overrides, Hedin–Lundqvist/Dirac–Hara/Xα XC, NR/SR/Dirac/magnetic-Dirac regular + irregular radial Green's function scattering, dynamic `lmax_mode`, `max_tl`/`tl_threshold` truncation, dipole + quadrupole radial integrals) — zero subprocesses, zero temp files, and strictly positive `HL_COMPLEX` XAS and magnetic `XMCD` across `2..150 eV`.
 - **High-level spectroscopy workflows**: `scan_theta`, `scan_phi`, `scan_energy` (PhD), `scan_stereogram`, `run_ped_multi_emitter`, Debye MSD model (`use_debye_model` / `debye_mean_square_displacement`), `vibration_scaling`, `averaged_tl` (`average_tmatrix_debye_waller`), `AEDConfig.vibrations`, per-atom angular cones & `ra_cutoff`/`ra_cutoff_damping`, spherical-distance Gaussian analyzer broadening (`angular_acceptance_deg` + `average_sampling`), and Delaunay empty-sphere packing (`add_empty_spheres`).
-- **Nine-tier evaluation harness (`E0–E8`)** including 37-case differential matrix, `mpmath` 128-bit precision checks, exact 2-atom analytic references, `KNOWN_LEGACY_BUGS.json`, full Dirac & spin-orbit verification (`E8`), metamorphic/Hypothesis fuzzing, GitHub Actions CI & Docs workflows (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`), and `examples/quickstart.ipynb`.
+- **Ten-tier evaluation harness (`E0–E9`)** including 37-case differential matrix, `mpmath` 128-bit precision checks, exact 2-atom analytic references, `KNOWN_LEGACY_BUGS.json`, full Dirac & spin-orbit verification (`E8`), 5-dataset experimental validation (`E9`), frozen `ABI v17`, 2-level OpenMP (`set_num_threads`), matrix-free Dirac Rehr–Albers, `PotentialCache`, DFT/KKR importers, `E2` quadrupole, `build_slab_emitters`, `fit_structure`, `cibuildwheel` + `mike` + nightly/release workflows.
 
 ## Quick Navigation
 
@@ -32,9 +32,9 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 | Layer 4: Solvers | `fortran/solvers/` | `spec_tau_mi`, `spec_tau_sm`, `spec_tau_se_re`, `spec_tau_ce`, `spec_eig` |
 | Layer 5: Coupling | `fortran/coupling/` | `spec_dipole_scalar`, `spec_dipole_dirac` |
 | Layer 6: Spectroscopies | `fortran/spectroscopies/` | `spec_ped`, `spec_ped_dirac`, `spec_xas`, `spec_xas_dirac`, `spec_leed`, `spec_aed` |
-| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | Struct-based `ISO_C_BINDING` ABI (`v16`) for `cffi` |
-| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `phagen_bridge`, `potential`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
-| Evaluation Suite | `evals/` | `E0–E8` gates + 20 frozen material oracles + scaling & parity audit figures |
+| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | Frozen struct-based `ISO_C_BINDING` ABI (`v17`) with `struct_size` + TLS `msspec_last_error` |
+| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `phagen_bridge`, `potential`, `importers`, `fit`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
+| Evaluation Suite | `evals/` | `E0–E9` gates + 20 frozen material oracles + scaling & parity audit figures |
 
 !!! note "Versioning"
     `msspec-next` starts at `v0.0.1` and remains in `0.0.x` until explicitly promoted.

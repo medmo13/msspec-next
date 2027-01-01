@@ -1,0 +1,31 @@
+name: Nightly Evals
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  nightly_evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fortran, BLAS, and LAPACK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev ninja-build cmake
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Set up Python 3.11 and install msspec-next
+        run: |
+          uv venv --python 3.11 .venv
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv pip install --python .venv/bin/python -e ".[dev,plot]"
+      - name: Run full pytest suite and fast evaluation tiers
+        run: |
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/pytest -q -m "not benchmark"
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m evals.runner --fast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-eval-report
+          path: evals/reports/v*.json

@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "msspec-next"
-version = "0.0.40"
+version = "0.0.41"
 description = "Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -98,3 +98,17 @@ pythonpath = ["."]
 markers = [
     "benchmark: wall-clock performance benchmarks (excluded from default CI runs)",
 ]
+
+[tool.cibuildwheel]
+build = "cp311-* cp312-* cp313-*"
+skip = "*musllinux* *i686* *win32*"
+test-requires = ["pytest"]
+test-command = "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 pytest -q {project}/tests/test_capi_layout.py"
+
+[tool.cibuildwheel.linux]
+before-all = "yum install -y gcc-gfortran openblas-devel lapack-devel || apk add gfortran openblas-dev lapack-dev || (apt-get update && apt-get install -y gfortran libopenblas-dev liblapack-dev)"
+repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+before-all = "brew install gcc openblas"
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}"

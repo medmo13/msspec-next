@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.32`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.41`, frozen **C ABI `v17`**).
 
 ## Key Capabilities
 
@@ -11,9 +11,11 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Six multiple-scattering solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free Rehr–Albers:** matrix inversion (`MI`), Sherman–Morrison (`SM`), unified series/renormalized expansion (`SE`/`RE` with modes `0..5`), general recursive Möbius cluster expansion (`CE`), restarted `GMRES(m)` (Dirac propagator), and **matrix-free Rehr–Albers (`ra_cutoff >= 1`)** enabling `N = 181, lmax = 11` (`10.4 GB` dense `TG`) and `N = 50, lmax = 25` (`17.4 GB` dense `TG`) in `RA2/RA3 < 30 s (~27–30 s incl. RA1)` with flat memory.
 - **High-level spectroscopy workflows:** `scan_theta`, `scan_phi`, `scan_energy` (PhD `EnergyScanResult`), `scan_stereogram`, `run_ped_multi_emitter`, Debye MSD model (`use_debye_model` / `debye_mean_square_displacement`), `vibration_scaling`, `averaged_tl` (`average_tmatrix_debye_waller` / `DWSPH`), `AEDConfig.vibrations`, per-atom angular cones (`forward_angle`, `backward_angle`) and `ra_cutoff` / `ra_cutoff_damping`, spherical-distance Gaussian analyzer broadening (`angular_acceptance_deg` + `average_sampling` concentric-ring quadrature), and Delaunay empty-sphere packing (`add_empty_spheres`).
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
-- **CI & Docs:** Struct-based C ABI `v16` (including external spin-resolved `SpinResolvedPotential` / HDF5 interchange & SCF `3d` white-line `build_scf_3d_potential`), Node-24 GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
+- **Six MS solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free hybrid Dirac Rehr–Albers + 2-level OpenMP:** Includes shell-block Jacobi right-preconditioned `Block-GMRES`, scalar `GMRES` via `spec_basis.f90`, matrix-free hybrid Dirac Rehr–Albers (`spec_rehr_albers_dirac.f90`, `Au(001) 4f` `N = 200, lmax = 8` in `13.05 s` at `406.9 MB` peak RSS), and runtime OpenMP thread control (`set_num_threads` / `SolverConfig.num_threads`, `2.77×` on 4 threads at `N = 125`).
+- **Two-stage `PotentialCache`, DFT/KKR importers, `E2` quadrupole, slab/fit & `E9` workflows:** `PotentialCache` (`mt_context_t`, `2.7–3.0×` faster energy scans), SPR-KKR `.pot` / QE `pp.x` / VASP `LOCPOT+CHGCAR` importers (`msspec.importers`), full `(P_c, Q_c)` relativistic dipole integrals, scalar `E2` quadrupole & `E1–E2` XNCD interference (`spec_quadrupole_scalar.f90`), versioned JSON/HDF5 serialization (`schema_version = 1`), `build_slab_emitters`, frozen-potential R-factor fitting (`msspec.fit`), and exchange-split Fe `3p` MLDAD (`run_ped_dirac_exchange_split`).
+- **CI, Packaging & Docs:** Frozen struct-based C ABI `v17` (field-0 `struct_size` + TLS `msspec_last_error`), modular `< 650L` split `phagen_atomic*` / `phagen_scatter_dirac*` modules, `cibuildwheel` workflow, automated GitHub Releases, nightly evals, `mike`-configured `MkDocs Material` docs, and `E0–E9` evaluation harness.
 
-## Verified Evaluation Summary (`v0.0.32`)
+## Verified Evaluation Summary (`v0.0.41`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
@@ -28,7 +30,8 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 | `E8` | Full Dirac (spin-orbit, Block-`GMRES` & radial LSDA `XMCD`) | CG `2.2e-16`; `c→∞` PED/XAS `≤ 3.6e-16`; `Block-GMRES↔MI` `< 1e-10` (beats `MI` at `N ≥ 34`); `LSDA XMCD` flip `4.3e-16`; sum rules verified |
 | `Exp` | Real experimental validation | `Ag(001)` 2D XPD `R_a = 0.570, r = 0.466`; `Sb/Ag(111)` `90 eV` `R_a = 0.0048, r = 0.991` |
 | `Val` | Relativistic benchmarks | Subsurface `Au(001)` `4f` (`46°` vs `[101] 45.0°`) & `Pt(111)` `4f` (`35°` vs `[110] 35.3°`); bcc `Fe(001)` SCF `3d` white-line `L2,3` `XMCD` (`N = 9..51`, `m_L/m_S = +0.028..+0.031` vs Chen 1995 `+0.043`, `0` warnings, `v0.0.32`) |
-| `San` | Runtime sanitizers | `ASan + UBSan` and `-finit-real=snan -fcheck=all -ffpe-trap` clean |
+| `E9` | 5-dataset experimental & canonical validation | `Ag(001) 3d` PED `r = 0.9745, R_P = 0.0203`; Fe `L2,3` XMCD flip; Cu `E2` `C4v` (`0.0`); `Cu(001)` LEED `I(V)`; `Au(001) 4f` SP-PED (`|P| = 0.469`, RA vs MI `1.16e-15`) |
+| `San` | Runtime sanitizers | `ASan + UBSan` and `-finit-real=snan -fcheck=all -ffpe-trap` clean (incl. `OMP_NUM_THREADS=4`) |
 
 ## Quickstart
 

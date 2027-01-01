@@ -1,0 +1,47 @@
+name: Wheels
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v0.0.*"
+
+jobs:
+  build_wheels:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: manylinux x86_64
+            os: ubuntu-latest
+            arch: x86_64
+            experimental: false
+          - name: manylinux aarch64
+            os: ubuntu-24.04-arm
+            arch: aarch64
+            experimental: false
+          - name: macOS arm64
+            os: macos-14
+            arch: arm64
+            experimental: false
+          - name: macOS x86_64
+            os: macos-15-intel
+            arch: x86_64
+            experimental: false
+          - name: Windows amd64 (best-effort)
+            os: windows-latest
+            arch: AMD64
+            experimental: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v2.22.0
+        env:
+          CIBW_ARCHS: ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}-${{ matrix.arch }}
+          path: wheelhouse/*.whl

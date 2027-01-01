@@ -2,6 +2,11 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.41
+- **Binary wheel packaging (`pyproject.toml` `[tool.cibuildwheel]` + `.github/workflows/wheels.yml`):** Added `cibuildwheel` configuration for Python `3.11–3.13` (`manylinux_{x86_64,aarch64}` and `macosx_{arm64,x86_64}` hard gates; `win_amd64` best-effort) bundling `libgfortran`/`libgomp`/`libopenblas` via `auditwheel`/`delocate`.
+- **Automated Releases, Nightly Evals & Versioned Docs:** Added `.github/workflows/release.yml` (automated GitHub Release notes on `v0.0.*` tags), `.github/workflows/nightly.yml` (daily `03:00 UTC` `pytest` + `evals.runner --fast`), and `mike` versioned-docs provider in `mkdocs.yml`.
+- **Documentation refresh:** Updated `README.md` and `docs/index.md` for `v0.0.41` (`ABI v17` frozen, `PotentialCache`, DFT/KKR importers, `E2` quadrupole, matrix-free Dirac Rehr–Albers, 2-level OpenMP, `build_slab_emitters`, `fit_structure`, `E0–E9`).
+
 ## v0.0.40
 - **Modular `< 650L` Fortran splits (`ABI v17` frozen, zero numerical drift):** Split `phagen_atomic.f90` (`2,223L`) into `phagen_atomic_{types,integrals,dirac,soldir,scf}.f90` + public entry `phagen_atomic.f90` (`227–578L` each), and split `phagen_scatter_dirac.f90` (`1,264L`) into `phagen_scatter_dirac_{nm,mag,irreg}.f90` + thin re-export facade `phagen_scatter_dirac.f90` (`23–507L` each).
 - **`E9` 5-dataset experimental & canonical validation suite (`evals/e9_experimental.py`, wired into `evals/runner.py` as `E0–E9`):**
