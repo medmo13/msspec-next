@@ -16,11 +16,12 @@ from evals.e5_perf_mem import run_e5
 from evals.e6_engineering import run_e6
 from evals.e7_differential_matrix import run_e7
 from evals.e8_dirac_spin_orbit import run_e8
+from evals.e9_experimental import run_e9
 from evals.oracle import verify_oracle_manifest
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run msspec-next evaluation tiers E0-E8.")
+    parser = argparse.ArgumentParser(description="Run msspec-next evaluation tiers E0-E9.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--fast",
@@ -60,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             run_e6(),
             run_e7(include_matrix=True),
             run_e8(),
+            run_e9(),
         ]
         oracle_status = verify_oracle_manifest()
 

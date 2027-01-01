@@ -2,6 +2,16 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.40
+- **Modular `< 650L` Fortran splits (`ABI v17` frozen, zero numerical drift):** Split `phagen_atomic.f90` (`2,223L`) into `phagen_atomic_{types,integrals,dirac,soldir,scf}.f90` + public entry `phagen_atomic.f90` (`227–578L` each), and split `phagen_scatter_dirac.f90` (`1,264L`) into `phagen_scatter_dirac_{nm,mag,irreg}.f90` + thin re-export facade `phagen_scatter_dirac.f90` (`23–507L` each).
+- **`E9` 5-dataset experimental & canonical validation suite (`evals/e9_experimental.py`, wired into `evals/runner.py` as `E0–E9`):**
+  - `Ag(001) 3d` PED vs frozen `Tests4MsSpec` (`pearson_r = 0.97447`, `r_pendry = 0.02031`, SHA-256 `3249b98e71f75fef`).
+  - `bcc Fe L2,3` XMCD helicity/magnetization flip invariance (Chen 1995 ref, `fe_bcc_sprkkr.pot` SHA-256 `95ec2e664517c9d4`).
+  - `Cu K-edge` `1s → 3d` `E2` pre-edge (`C4v` spread `0.0`, `sigma = 0.4375`).
+  - `Cu(001)` LEED `I(V)` positive reflectivity (`10.19..45.63`).
+  - `Au(001) 4f` relativistic SP-PED (`|P|_max = 0.4693`, Dirac RA vs `MI` `1.16e-15`).
+- **Verified gates (`tests/test_v0040_features.py`):** `123/123` pytest pass; `E0–E9` + `20/20` legacy oracles PASS (`evals/reports/v0.0.40.json`); `ruff`/`pyright` 0 errors (`79` files); `mkdocs build --strict` in `0.49 s`; `v0.0.38` (`CI 6m8s`, `Docs 28s`) and `v0.0.39` (`CI 6m10s`, `Docs 27s`) green.
+
 ## v0.0.39
 - **Slab emitter builder (`build_slab_emitters` in `src/msspec/cluster.py`):** Builds concentric flat-top hemispherical clusters (`z <= z_surf`, `||r - (x_e, y_e, z_surf)|| <= R`, `R >= d_emit + min_above_surface_ang`) for slab/surface calculations, applies IMFP layer weights `exp(-d_z / mfp_ang)`, deduplicates symmetry-equivalent emitter sites (combining multiplicities), and returns normalized `[(Cluster, weight), ...]`.
 - **Frozen-potential R-factor fitter (`src/msspec/fit.py`):** Added `FitResult` and `fit_structure(...)` backed by `scipy.optimize.minimize` (single-emitter or weighted multi-emitter slab) reusing a frozen `TMatrixData` / `PotentialCache` across geometry evaluations with `r_pendry`, `r1`, `r2`, or `pearson_r`.

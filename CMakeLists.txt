@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.39 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.40 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -58,6 +58,11 @@ set(MSSPEC_BASIS_SRCS
 # Layer 2a: Atomic & muffin-tin potentials
 set(MSSPEC_POTENTIAL_SRCS
     fortran/potential/phagen_occ_data.f90
+    fortran/potential/phagen_atomic_types.f90
+    fortran/potential/phagen_atomic_integrals.f90
+    fortran/potential/phagen_atomic_dirac.f90
+    fortran/potential/phagen_atomic_soldir.f90
+    fortran/potential/phagen_atomic_scf.f90
     fortran/potential/phagen_atomic.f90
     fortran/potential/phagen_muffin_tin.f90
     fortran/potential/phagen_xc.f90
@@ -66,6 +71,9 @@ set(MSSPEC_POTENTIAL_SRCS
 # Layer 2b: Single-site radial scattering & transition integrals
 set(MSSPEC_SINGLE_SITE_SRCS
     fortran/single_site/phagen_scatter_scalar.f90
+    fortran/single_site/phagen_scatter_dirac_nm.f90
+    fortran/single_site/phagen_scatter_dirac_mag.f90
+    fortran/single_site/phagen_scatter_dirac_irreg.f90
     fortran/single_site/phagen_scatter_dirac.f90
     fortran/single_site/phagen_driver.f90
 )
