@@ -15,6 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi, pack_ext_pot_desc, raise_for_capi_error
 from msspec._common import resolve_site_mag_direction_deg
+from msspec._io import SCHEMA_VERSION
 from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import PEDConfig
 from msspec.data import parse_level
@@ -139,6 +140,7 @@ class SpinResolvedPotential:
         with h5py.File(out, "w") as h5:
             h5.attrs["v_con_ry"] = float(self.v_con_ry)
             h5.attrs["e_fermi_ry"] = float(self.e_fermi_ry)
+            h5.attrs["msspec_schema_version"] = SCHEMA_VERSION
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
             grp = h5.create_group("sites")
             for key, site in self.sites.items():

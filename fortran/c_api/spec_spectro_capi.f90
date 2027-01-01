@@ -239,6 +239,7 @@ contains
       allocate(req%rad_rel(ped%rad_rel_len))
       req%rad_rel = rrel_p
     end if
+    req%flags = ped%flags
 
     req%algorithm = sol%algorithm
     req%n_scat = sol%n_scat

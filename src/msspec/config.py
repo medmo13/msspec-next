@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from enum import Enum, StrEnum
+from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
+from msspec._io import (
+    decode_complex,
+    dump_versioned_json,
+    load_versioned_json,
+    normalize_json_value,
+)
 from msspec.vibrations import (
     average_tmatrix_debye_waller as average_tmatrix_debye_waller,
 )
@@ -221,7 +228,49 @@ class PEDConfig:
 
     def to_canonical_dict(self) -> dict[str, Any]:
         """Serialize to a JSON-stable canonical dictionary for E0 parity checks."""
-        return _normalize_for_json(asdict(self))
+        return normalize_json_value(asdict(self))
+
+    def to_json(self, path: Path | str | None = None) -> str:
+        """Serialize ``PEDConfig`` to JSON (``schema_version = 1``)."""
+        return dump_versioned_json(self, path)
+
+    @classmethod
+    def from_json(cls, raw_or_path: Path | str) -> PEDConfig:
+        """Deserialize ``PEDConfig`` from a JSON string or file path."""
+        data = load_versioned_json(raw_or_path)
+        mt_d = dict(data.get("muffin_tin", {}))
+        mag_dir = mt_d.get("mag_direction_deg", (0.0, 0.0))
+        if isinstance(mag_dir, dict):
+            mt_d["mag_direction_deg"] = {
+                str(k): (float(v[0]), float(v[1])) for k, v in mag_dir.items()
+            }
+        else:
+            mt_d["mag_direction_deg"] = (float(mag_dir[0]), float(mag_dir[1]))
+        tm_d = dict(data.get("tmatrix", {}))
+        if "exchange_correlation" in tm_d:
+            tm_d["exchange_correlation"] = ExchangeCorrelation(tm_d["exchange_correlation"])
+        sr_d = dict(data.get("source", {}))
+        if "polarization" in sr_d:
+            sr_d["polarization"] = Polarization(sr_d["polarization"])
+        sv_d = dict(data.get("solver", {}))
+        if "algorithm" in sv_d:
+            sv_d["algorithm"] = MSAlgorithm(sv_d["algorithm"])
+        if "mean_free_path" in sv_d:
+            sv_d["mean_free_path"] = MeanFreePathModel(sv_d["mean_free_path"])
+        if "parity_mode" in sv_d:
+            sv_d["parity_mode"] = ParityMode(sv_d["parity_mode"])
+        if "renorm_omega" in sv_d:
+            sv_d["renorm_omega"] = decode_complex(sv_d["renorm_omega"])
+        return cls(
+            level=str(data["level"]),
+            kinetic_energy_ev=float(data["kinetic_energy_ev"]),
+            muffin_tin=MuffinTinConfig(**mt_d),
+            tmatrix=TMatrixConfig(**tm_d),
+            source=SourceConfig(**sr_d),
+            detector=DetectorConfig(**data.get("detector", {})),
+            vibrations=VibrationalConfig(**data.get("vibrations", {})),
+            solver=SolverConfig(**sv_d),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,17 +287,14 @@ class EIGConfig:
         if self.max_iter <= 0:
             raise ValueError("max_iter must be > 0")
 
+    def to_json(self, path: Path | str | None = None) -> str:
+        """Serialize ``EIGConfig`` to JSON (``schema_version = 1``)."""
+        return dump_versioned_json(self, path)
 
-def _normalize_for_json(obj: Any) -> Any:
-    if isinstance(obj, Enum):
-        return obj.value
-    if isinstance(obj, complex):
-        return {"real": obj.real, "imag": obj.imag}
-    if isinstance(obj, dict):
-        return {str(k): _normalize_for_json(v) for k, v in sorted(obj.items())}
-    if isinstance(obj, (list, tuple)):
-        return [_normalize_for_json(x) for x in obj]
-    return obj
+    @classmethod
+    def from_json(cls, raw_or_path: Path | str) -> EIGConfig:
+        """Deserialize ``EIGConfig`` from a JSON string or file path."""
+        return cls(**load_versioned_json(raw_or_path))
 
 
 def validate_supported_options(cluster: Any, config: Any) -> None:

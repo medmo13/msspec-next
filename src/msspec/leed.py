@@ -39,6 +39,52 @@ class LEEDConfig:
     solver: SolverConfig = field(default_factory=SolverConfig)
     surface_attenuation: bool = True
 
+    def to_json(self, path: Path | str | None = None) -> str:
+        """Serialize ``LEEDConfig`` to JSON (``schema_version = 1``)."""
+        from msspec._io import dump_versioned_json
+
+        return dump_versioned_json(self, path)
+
+    @classmethod
+    def from_json(cls, raw_or_path: Path | str) -> LEEDConfig:
+        """Deserialize ``LEEDConfig`` from a JSON string or file path."""
+        from msspec._io import decode_complex, load_versioned_json
+        from msspec.config import (
+            ExchangeCorrelation,
+            MeanFreePathModel,
+            MSAlgorithm,
+            ParityMode,
+        )
+
+        data = load_versioned_json(raw_or_path)
+        mt_d = dict(data.get("muffin_tin", {}))
+        mag_dir = mt_d.get("mag_direction_deg", (0.0, 0.0))
+        mt_d["mag_direction_deg"] = (
+            {str(k): (float(v[0]), float(v[1])) for k, v in mag_dir.items()}
+            if isinstance(mag_dir, dict)
+            else (float(mag_dir[0]), float(mag_dir[1]))
+        )
+        tm_d = dict(data.get("tmatrix", {}))
+        if "exchange_correlation" in tm_d:
+            tm_d["exchange_correlation"] = ExchangeCorrelation(tm_d["exchange_correlation"])
+        sv_d = dict(data.get("solver", {}))
+        if "algorithm" in sv_d:
+            sv_d["algorithm"] = MSAlgorithm(sv_d["algorithm"])
+        if "mean_free_path" in sv_d:
+            sv_d["mean_free_path"] = MeanFreePathModel(sv_d["mean_free_path"])
+        if "parity_mode" in sv_d:
+            sv_d["parity_mode"] = ParityMode(sv_d["parity_mode"])
+        if "renorm_omega" in sv_d:
+            sv_d["renorm_omega"] = decode_complex(sv_d["renorm_omega"])
+        return cls(
+            theta_in_deg=float(data.get("theta_in_deg", 0.0)),
+            phi_in_deg=float(data.get("phi_in_deg", 0.0)),
+            muffin_tin=MuffinTinConfig(**mt_d),
+            tmatrix=TMatrixConfig(**tm_d),
+            solver=SolverConfig(**sv_d),
+            surface_attenuation=bool(data.get("surface_attenuation", True)),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class LEEDResult:
@@ -81,6 +127,7 @@ class LEEDResult:
             h5.create_dataset("intensity", data=self.intensity)
             h5.attrs["energy_ev"] = float(self.energy_ev)
             h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["msspec_schema_version"] = 1
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
         return out
 

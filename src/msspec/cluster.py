@@ -76,6 +76,81 @@ class Cluster:
             site_labels=None if self.site_labels is None else tuple(self.site_labels),
         )
 
+    def to_hdf5(self, path: str | object) -> object:
+        """Save ``Cluster`` geometry and per-atom arrays to HDF5 (``msspec_schema_version=1``)."""
+        import json
+        from pathlib import Path
+
+        import h5py
+
+        out = Path(str(path))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with h5py.File(out, "w") as h5:
+            h5.attrs["msspec_schema_version"] = 1
+            h5.attrs["absorber"] = int(self.absorber)
+            h5.create_dataset("numbers", data=self.atoms.get_atomic_numbers().astype(np.int32))
+            h5.create_dataset("positions", data=self.atoms.get_positions().astype(np.float64))
+            for name in (
+                "mt_radius",
+                "mt_radius_scale",
+                "mean_square_vibration",
+                "forward_angle",
+                "backward_angle",
+                "ra_cutoff",
+            ):
+                arr = getattr(self, name)
+                if arr is not None:
+                    h5.create_dataset(name, data=arr)
+            if self.site_labels is not None:
+                h5.attrs["site_labels_json"] = json.dumps(list(self.site_labels))
+        return out
+
+    @classmethod
+    def from_hdf5(cls, path: str | object) -> Cluster:
+        """Load a ``Cluster`` previously saved with ``to_hdf5``."""
+        import json
+        from pathlib import Path
+
+        import h5py
+
+        with h5py.File(Path(str(path)), "r") as h5:
+            numbers = np.asarray(h5["numbers"], dtype=np.int32)
+            positions = np.asarray(h5["positions"], dtype=np.float64)
+            absorber = int(np.asarray(h5.attrs["absorber"]).item())
+            labels_raw = h5.attrs.get("site_labels_json")
+            site_labels = None if labels_raw is None else tuple(json.loads(str(labels_raw)))
+            return cls(
+                atoms=Atoms(numbers=numbers, positions=positions),
+                absorber=absorber,
+                mt_radius=(
+                    np.asarray(h5["mt_radius"], dtype=np.float64) if "mt_radius" in h5 else None
+                ),
+                mt_radius_scale=(
+                    np.asarray(h5["mt_radius_scale"], dtype=np.float64)
+                    if "mt_radius_scale" in h5
+                    else None
+                ),
+                mean_square_vibration=(
+                    np.asarray(h5["mean_square_vibration"], dtype=np.float64)
+                    if "mean_square_vibration" in h5
+                    else None
+                ),
+                forward_angle=(
+                    np.asarray(h5["forward_angle"], dtype=np.float64)
+                    if "forward_angle" in h5
+                    else None
+                ),
+                backward_angle=(
+                    np.asarray(h5["backward_angle"], dtype=np.float64)
+                    if "backward_angle" in h5
+                    else None
+                ),
+                ra_cutoff=(
+                    np.asarray(h5["ra_cutoff"], dtype=np.int32) if "ra_cutoff" in h5 else None
+                ),
+                site_labels=site_labels,
+            )
+
 
 def get_atom_index(
     atoms: Atoms,

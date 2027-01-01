@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.35 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.36 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -90,6 +90,7 @@ set(MSSPEC_SOLVER_SRCS
 # Layer 5: Light-matter & source excitation vertices
 set(MSSPEC_COUPLING_SRCS
     fortran/coupling/spec_dipole_scalar.f90
+    fortran/coupling/spec_quadrupole_scalar.f90
     fortran/coupling/spec_dipole_dirac.f90
 )
 

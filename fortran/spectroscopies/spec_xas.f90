@@ -12,6 +12,7 @@ module spec_xas
   use spec_tau_ce, only: solve_tau_ce
   use spec_block_gmres, only: solve_tau_scalar_gmres
   use spec_ped, only: build_e1_matrix
+  use spec_quadrupole_scalar, only: build_e2_matrix, e2_coupling_prefactor
   implicit none
   private
 
@@ -128,12 +129,14 @@ contains
     integer(i32), intent(out) :: ierr
 
     integer(i32) :: abs_idx, abs_typ, nlm_g, nlm_f, i, alloc_stat
-    real(wp) :: pi_use, alpha_use, xmfp, gamma_att, vkr, c_xas
+    integer(i32) :: lf1_use, lf2_use, step_use, lf_max_e, mi, lf, mf, ind_f, ind_fp
+    logical :: use_e2, e2_only, flip_k
+    real(wp) :: pi_use, alpha_use, xmfp, gamma_att, vkr, c_xas, th_k, ph_k, k_hat(3)
     real(wp) :: s_t, s_0
     type(ped_request_t) :: req_unit
-    complex(wp) :: k_eff, pvec(3)
+    complex(wp) :: k_eff, pvec(3), e2_pref, acc_tot, acc_atom
     complex(wp), allocatable :: tg_mat(:, :), tau(:, :, :), mlfli_e1(:, :, :, :), c_ren(:)
-    complex(wp), allocatable :: mlfli_unit(:, :, :, :)
+    complex(wp), allocatable :: mlfli_unit(:, :, :, :), m_e2(:, :, :), rad_q(:), dvec(:)
     integer(i32), allocatable :: offsets(:)
 
     sigma_out = 0.0_wp
@@ -141,6 +144,20 @@ contains
     if (clu%n_atoms <= 0_i32 .or. (pol_mode /= 0_i32 .and. pol_mode /= 1_i32)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
+    end if
+
+    use_e2 = btest(req%flags, 0)
+    e2_only = use_e2 .and. btest(req%flags, 1)
+    flip_k = btest(req%flags, 2)
+    lf_max_e = min(tmat%lmax_global, max(req%lf2, req%li + 2_i32))
+    if (use_e2) then
+      lf1_use = 0_i32
+      lf2_use = lf_max_e
+      step_use = 1_i32
+    else
+      lf1_use = req%lf1
+      lf2_use = req%lf2
+      step_use = req%istep_lf
     end if
 
     abs_idx = clu%absorber_idx
@@ -160,14 +177,14 @@ contains
 
     if (clu%n_atoms == 1_i32) then
       nlm_g = (tmat%lmax_global + 1_i32) * (tmat%lmax_global + 1_i32)
-      nlm_f = (req%lf2 + 1_i32) * (req%lf2 + 1_i32)
+      nlm_f = (lf2_use + 1_i32) * (lf2_use + 1_i32)
       allocate(tau(nlm_g, nlm_f, 1), stat=alloc_stat)
       if (alloc_stat /= 0) then
         ierr = MSSPEC_ERR_ALLOC
         return
       end if
       tau = C_ZERO
-      do i = 0_i32, req%lf2
+      do i = 0_i32, lf2_use
         do alloc_stat = -i, i
           tau(i * (i + 1_i32) + alloc_stat + 1_i32, &
               i * (i + 1_i32) + alloc_stat + 1_i32, 1) = tmat%tl(i, abs_typ)
@@ -182,30 +199,30 @@ contains
       end if
       if (ierr /= MSSPEC_OK) return
       call solve_tau_ra_se_re(clu, tmat, k_eff, req%ra_cutoff, req%n_scat, c_ren, &
-                              req%lf1, req%lf2, tau, ierr, &
+                              lf1_use, lf2_use, tau, ierr, &
                               ra_cutoff_damping=req%ra_cutoff_damping)
       if (ierr /= MSSPEC_OK) return
     else
       call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)
       if (ierr /= MSSPEC_OK) return
       if (req%algorithm == 0_i32) then
-        call solve_tau_mi(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, tau, ierr)
+        call solve_tau_mi(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, tau, ierr)
       else if (req%algorithm == 1_i32) then
-        call solve_tau_sm(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, tau, ierr)
+        call solve_tau_sm(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, req%n_scat, tau, ierr)
       else if (req%algorithm == 2_i32) then
         call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
         if (ierr /= MSSPEC_OK) return
-        call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, &
+        call solve_tau_se_re(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, req%n_scat, c_ren, &
                              tau, ierr)
       else if (req%algorithm == 3_i32) then
         call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
         if (ierr /= MSSPEC_OK) return
-        call solve_tau_se_re(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%n_scat, c_ren, &
+        call solve_tau_se_re(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, req%n_scat, c_ren, &
                              tau, ierr)
       else if (req%algorithm == 4_i32) then
-        call solve_tau_ce(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%ce_ngr, tau, ierr)
+        call solve_tau_ce(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, req%ce_ngr, tau, ierr)
       else if (req%algorithm == 5_i32) then
-        call solve_tau_scalar_gmres(clu, tmat, tg_mat, offsets, req%lf1, req%lf2, req%istep_lf, &
+        call solve_tau_scalar_gmres(clu, tmat, tg_mat, offsets, lf1_use, lf2_use, step_use, &
                                     max(req%gmres_restart, 2_i32), req%gmres_tol, tau, ierr)
       else
         ierr = MSSPEC_ERR_INVALID_ARG
@@ -215,6 +232,77 @@ contains
     end if
 
     call build_e1_matrix(req, pi_use, mlfli_e1)
+    if (use_e2) then
+      th_k = req%th_lum_deg * (pi_use / 180.0_wp)
+      ph_k = req%ph_lum_deg * (pi_use / 180.0_wp)
+      k_hat = [sin(th_k) * cos(ph_k), sin(th_k) * sin(ph_k), cos(th_k)]
+      if (flip_k) k_hat = -k_hat
+      e2_pref = merge((1.0_wp, 0.0_wp), e2_coupling_prefactor(req%e_photon), e2_only)
+      allocate(rad_q(0:lf_max_e), dvec((lf_max_e + 1_i32) * (lf_max_e + 1_i32)))
+      rad_q = (1.0_wp, 0.0_wp)
+      if (allocated(req%rad_rel)) then
+        if (size(req%rad_rel) >= 1_i32 .and. req%li + 2_i32 <= lf_max_e) then
+          rad_q(req%li + 2_i32) = req%rad_rel(1)
+        end if
+        if (size(req%rad_rel) >= 2_i32 .and. req%li <= lf_max_e) then
+          rad_q(req%li) = req%rad_rel(2)
+        end if
+      end if
+      nlm_f = (lf_max_e + 1_i32) * (lf_max_e + 1_i32)
+      do i = 1_i32, merge(3_i32, 1_i32, pol_mode == 0_i32)
+        if (pol_mode == 0_i32) then
+          pvec = C_ZERO
+          pvec(i) = (1.0_wp, 0.0_wp)
+        else
+          pvec = pol_vec_in
+        end if
+        call build_e2_matrix(req%li, lf_max_e, k_hat, pvec, pi_use, rad_q, m_e2)
+        acc_tot = C_ZERO
+        acc_atom = C_ZERO
+        do mi = -req%li, req%li
+          dvec = C_ZERO
+          if (.not. e2_only) then
+            do lf = req%lf1, req%lf2, req%istep_lf
+              if (lf > lf_max_e) cycle
+              do mf = -lf, lf
+                if (abs(mf - mi) > 1_i32) cycle
+                ind_f = lf * (lf + 1_i32) + mf + 1_i32
+                dvec(ind_f) = dvec(ind_f) + mlfli_e1(mi, mf, lf, 1) * pvec(1) + &
+                              mlfli_e1(mi, mf, lf, 2) * pvec(2) + &
+                              mlfli_e1(mi, mf, lf, 3) * pvec(3)
+              end do
+            end do
+          end if
+          do lf = 0_i32, lf_max_e
+            if (abs(lf - req%li) /= 0_i32 .and. abs(lf - req%li) /= 2_i32) cycle
+            do mf = -lf, lf
+              ind_f = lf * (lf + 1_i32) + mf + 1_i32
+              dvec(ind_f) = dvec(ind_f) + e2_pref * m_e2(mi, mf, lf)
+            end do
+          end do
+          do ind_f = 1_i32, nlm_f
+            if (abs(dvec(ind_f)) <= 0.0_wp) cycle
+            lf = int(floor(sqrt(real(ind_f - 1_i32, wp))), i32)
+            acc_atom = acc_atom + conjg(dvec(ind_f)) * tmat%tl(lf, abs_typ) * dvec(ind_f)
+            do ind_fp = 1_i32, nlm_f
+              if (abs(dvec(ind_fp)) <= 0.0_wp) cycle
+              acc_tot = acc_tot + conjg(dvec(ind_f)) * tau(ind_f, ind_fp, abs_idx) * dvec(ind_fp)
+            end do
+          end do
+        end do
+        s_t = c_xas * aimag(acc_tot)
+        s_0 = c_xas * aimag(acc_atom)
+        if (pol_mode == 0_i32) then
+          sigma_out = sigma_out + s_t / 3.0_wp
+          sigma0_out = sigma0_out + s_0 / 3.0_wp
+        else
+          sigma_out = s_t
+          sigma0_out = s_0
+        end if
+      end do
+      ierr = MSSPEC_OK
+      return
+    end if
     req_unit = req
     req_unit%rad_minus = (1.0_wp, 0.0_wp)
     req_unit%rad_plus = (1.0_wp, 0.0_wp)

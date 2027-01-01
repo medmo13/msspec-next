@@ -153,6 +153,7 @@ class PEDResult:
                 h5.create_dataset("spin_polarization", data=self.spin_polarization)
             h5.attrs["energy_ev"] = float(self.energy_ev)
             h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["msspec_schema_version"] = 1
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
         return out
 
@@ -308,6 +309,7 @@ class EnergyScanResult:
             h5.attrs["theta_deg"] = float(self.theta_deg)
             h5.attrs["phi_deg"] = float(self.phi_deg)
             h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["msspec_schema_version"] = 1
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
         return out
 
@@ -351,3 +353,30 @@ class EIGResult:
     n_iter: int
     converged: bool
     energy_ev: float | None = None
+
+    def to_hdf5(self, path: Path | str) -> Path:
+        """Save ``EIGResult`` to HDF5 (``msspec_schema_version = 1``)."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with h5py.File(out, "w") as h5:
+            h5.attrs["msspec_schema_version"] = 1
+            h5.attrs["spectral_radius"] = float(self.spectral_radius)
+            h5.attrs["n_iter"] = int(self.n_iter)
+            h5.attrs["converged"] = bool(self.converged)
+            h5.attrs["has_energy_ev"] = self.energy_ev is not None
+            if self.energy_ev is not None:
+                h5.attrs["energy_ev"] = float(self.energy_ev)
+        return out
+
+    @classmethod
+    def from_hdf5(cls, path: Path | str) -> EIGResult:
+        """Load an ``EIGResult`` previously saved with ``to_hdf5``."""
+        with h5py.File(Path(path), "r") as h5:
+            has_e = bool(h5.attrs.get("has_energy_ev", False))
+            e_val = float(np.asarray(h5.attrs["energy_ev"]).item()) if has_e else None
+            return cls(
+                spectral_radius=float(np.asarray(h5.attrs["spectral_radius"]).item()),
+                n_iter=int(np.asarray(h5.attrs["n_iter"]).item()),
+                converged=bool(np.asarray(h5.attrs["converged"]).item()),
+                energy_ev=e_val,
+            )

@@ -73,6 +73,7 @@ class XMCDResult:
             h5.create_dataset("sigma_plus", data=self.sigma_plus)
             h5.create_dataset("sigma_minus", data=self.sigma_minus)
             h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["msspec_schema_version"] = 1
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
         return out
 
@@ -262,6 +263,46 @@ class XMCDSumRuleResult:
     m_orb_over_m_spin: float
     t_z_mu_b: float = 0.0
     m_spin_mu_b: float = 0.0
+
+    def to_hdf5(self, path: Path | str) -> Path:
+        """Save ``XMCDSumRuleResult`` to HDF5 (``msspec_schema_version = 1``)."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with h5py.File(out, "w") as h5:
+            h5.attrs["msspec_schema_version"] = 1
+            for name in (
+                "p",
+                "q",
+                "r",
+                "n_holes",
+                "polarization_degree",
+                "m_orb_mu_b",
+                "m_spin_eff_mu_b",
+                "m_orb_over_m_spin",
+                "t_z_mu_b",
+                "m_spin_mu_b",
+            ):
+                h5.attrs[name] = float(getattr(self, name))
+        return out
+
+    @classmethod
+    def from_hdf5(cls, path: Path | str) -> XMCDSumRuleResult:
+        """Load an ``XMCDSumRuleResult`` previously saved with ``to_hdf5``."""
+        with h5py.File(Path(path), "r") as h5:
+            return cls(
+                p=float(np.asarray(h5.attrs["p"]).item()),
+                q=float(np.asarray(h5.attrs["q"]).item()),
+                r=float(np.asarray(h5.attrs["r"]).item()),
+                n_holes=float(np.asarray(h5.attrs["n_holes"]).item()),
+                polarization_degree=float(
+                    np.asarray(h5.attrs.get("polarization_degree", 1.0)).item()
+                ),
+                m_orb_mu_b=float(np.asarray(h5.attrs["m_orb_mu_b"]).item()),
+                m_spin_eff_mu_b=float(np.asarray(h5.attrs["m_spin_eff_mu_b"]).item()),
+                m_orb_over_m_spin=float(np.asarray(h5.attrs["m_orb_over_m_spin"]).item()),
+                t_z_mu_b=float(np.asarray(h5.attrs.get("t_z_mu_b", 0.0)).item()),
+                m_spin_mu_b=float(np.asarray(h5.attrs.get("m_spin_mu_b", 0.0)).item()),
+            )
 
 
 def xmcd_sum_rules(

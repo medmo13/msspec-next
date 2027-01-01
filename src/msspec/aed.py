@@ -51,6 +51,60 @@ class AEDConfig:
         if self.l_emit < 0:
             raise ValueError("l_emit must be >= 0")
 
+    def to_json(self, path: str | object | None = None) -> str:
+        """Serialize ``AEDConfig`` to JSON (``schema_version = 1``)."""
+        from pathlib import Path
+
+        from msspec._io import dump_versioned_json
+
+        return dump_versioned_json(self, None if path is None else Path(str(path)))
+
+    @classmethod
+    def from_json(cls, raw_or_path: str | object) -> AEDConfig:
+        """Deserialize ``AEDConfig`` from a JSON string or file path."""
+        from pathlib import Path
+
+        from msspec._io import decode_complex, load_versioned_json
+        from msspec.config import (
+            ExchangeCorrelation,
+            MeanFreePathModel,
+            MSAlgorithm,
+            ParityMode,
+        )
+
+        src = raw_or_path if isinstance(raw_or_path, Path) else str(raw_or_path)
+        data = load_versioned_json(src)
+        mt_d = dict(data.get("muffin_tin", {}))
+        mag_dir = mt_d.get("mag_direction_deg", (0.0, 0.0))
+        mt_d["mag_direction_deg"] = (
+            {str(k): (float(v[0]), float(v[1])) for k, v in mag_dir.items()}
+            if isinstance(mag_dir, dict)
+            else (float(mag_dir[0]), float(mag_dir[1]))
+        )
+        tm_d = dict(data.get("tmatrix", {}))
+        if "exchange_correlation" in tm_d:
+            tm_d["exchange_correlation"] = ExchangeCorrelation(tm_d["exchange_correlation"])
+        sv_d = dict(data.get("solver", {}))
+        if "algorithm" in sv_d:
+            sv_d["algorithm"] = MSAlgorithm(sv_d["algorithm"])
+        if "mean_free_path" in sv_d:
+            sv_d["mean_free_path"] = MeanFreePathModel(sv_d["mean_free_path"])
+        if "parity_mode" in sv_d:
+            sv_d["parity_mode"] = ParityMode(sv_d["parity_mode"])
+        if "renorm_omega" in sv_d:
+            sv_d["renorm_omega"] = decode_complex(sv_d["renorm_omega"])
+        return cls(
+            kinetic_energy_ev=float(data["kinetic_energy_ev"]),
+            l_emit=int(data.get("l_emit", 0)),
+            amp_emit=decode_complex(data.get("amp_emit", 1.0)),
+            level=str(data.get("level", "2p")),
+            muffin_tin=MuffinTinConfig(**mt_d),
+            tmatrix=TMatrixConfig(**tm_d),
+            detector=DetectorConfig(**data.get("detector", {})),
+            vibrations=VibrationalConfig(**data.get("vibrations", {})),
+            solver=SolverConfig(**sv_d),
+        )
+
 
 def run_aed(
     cluster: Cluster,

@@ -76,6 +76,68 @@ class XASConfig:
     )
     solver: SolverConfig = field(default_factory=SolverConfig)
     photon_energy_ev: float | None = None
+    multipole: str = "E1"
+    k_ph_dir_deg: tuple[float, float] = (0.0, 0.0)
+    quadrupole_rad: complex | None = None
+    flip_k_ph: bool = False
+
+    def __post_init__(self) -> None:
+        if self.multipole not in {"E1", "E2", "E1+E2"}:
+            raise ValueError(f"multipole must be 'E1', 'E2', or 'E1+E2'; got {self.multipole!r}")
+
+    def to_json(self, path: Path | str | None = None) -> str:
+        """Serialize ``XASConfig`` to JSON (``schema_version = 1``)."""
+        from msspec._io import dump_versioned_json
+
+        return dump_versioned_json(self, path)
+
+    @classmethod
+    def from_json(cls, raw_or_path: Path | str) -> XASConfig:
+        """Deserialize ``XASConfig`` from a JSON string or file path."""
+        from msspec._io import decode_complex, load_versioned_json
+
+        data = load_versioned_json(raw_or_path)
+        pol = data.get("polarization", "isotropic")
+        if isinstance(pol, list):
+            p_tup = (decode_complex(pol[0]), decode_complex(pol[1]), decode_complex(pol[2]))
+            pol_val: str | tuple[complex, complex, complex] = p_tup
+        else:
+            pol_val = str(pol)
+        mt_d = dict(data.get("muffin_tin", {}))
+        mag_dir = mt_d.get("mag_direction_deg", (0.0, 0.0))
+        mt_d["mag_direction_deg"] = (
+            {str(k): (float(v[0]), float(v[1])) for k, v in mag_dir.items()}
+            if isinstance(mag_dir, dict)
+            else (float(mag_dir[0]), float(mag_dir[1]))
+        )
+        tm_d = dict(data.get("tmatrix", {}))
+        if "exchange_correlation" in tm_d:
+            tm_d["exchange_correlation"] = ExchangeCorrelation(tm_d["exchange_correlation"])
+        sv_d = dict(data.get("solver", {}))
+        if "algorithm" in sv_d:
+            sv_d["algorithm"] = MSAlgorithm(sv_d["algorithm"])
+        if "mean_free_path" in sv_d:
+            sv_d["mean_free_path"] = MeanFreePathModel(sv_d["mean_free_path"])
+        if "parity_mode" in sv_d:
+            sv_d["parity_mode"] = ParityMode(sv_d["parity_mode"])
+        if "renorm_omega" in sv_d:
+            sv_d["renorm_omega"] = decode_complex(sv_d["renorm_omega"])
+        kp_raw = data.get("k_ph_dir_deg", (0.0, 0.0))
+        qr_raw = data.get("quadrupole_rad")
+        return cls(
+            level=str(data["level"]),
+            polarization=pol_val,
+            muffin_tin=MuffinTinConfig(**mt_d),
+            tmatrix=TMatrixConfig(**tm_d),
+            solver=SolverConfig(**sv_d),
+            photon_energy_ev=(
+                None if data.get("photon_energy_ev") is None else float(data["photon_energy_ev"])
+            ),
+            multipole=str(data.get("multipole", "E1")),
+            k_ph_dir_deg=(float(kp_raw[0]), float(kp_raw[1])),
+            quadrupole_rad=None if qr_raw is None else decode_complex(qr_raw),
+            flip_k_ph=bool(data.get("flip_k_ph", False)),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +181,7 @@ class XASResult:
             h5.create_dataset("sigma", data=self.sigma)
             h5.create_dataset("sigma0", data=self.sigma0)
             h5.attrs["algorithm"] = self.algorithm
+            h5.attrs["msspec_schema_version"] = 1
             h5.attrs["metadata_json"] = json.dumps(self.metadata, sort_keys=True)
         return out
 
@@ -265,6 +328,16 @@ def run_xas_point(
         gmres_tol=config.solver.gmres_tol,
         xmfp0=xmfp0,
     )
+    e2_flags = 0
+    rad_rel_e2: NDArray[np.complex128] | None = None
+    if config.multipole in {"E2", "E1+E2"}:
+        e2_flags |= 1
+        if config.multipole == "E2":
+            e2_flags |= 2
+        if config.flip_k_ph:
+            e2_flags |= 4
+        q_val = 1.0 + 0.0j if config.quadrupole_rad is None else complex(config.quadrupole_rad)
+        rad_rel_e2 = np.array([q_val, q_val], dtype=np.complex128)
     ped_d = pack_ped_desc(
         capi,
         li=li,
@@ -278,6 +351,10 @@ def run_xas_point(
         rad_plus=rad_plus,
         irreg_minus=radial.irreg_minus,
         irreg_plus=radial.irreg_plus,
+        rad_rel=rad_rel_e2,
+        flags=e2_flags,
+        th_lum_deg=float(config.k_ph_dir_deg[0]),
+        ph_lum_deg=float(config.k_ph_dir_deg[1]),
     )
     ierr = int(
         capi.lib.msspec_xas_point(
