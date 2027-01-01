@@ -25,6 +25,7 @@ from msspec.config import (
     MSAlgorithm,
     ParityMode,
     PEDConfig,
+    debye_mean_square_displacement,
     resolve_ipotc,
     validate_supported_options,
 )
@@ -97,11 +98,19 @@ def run_ped(
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
     if atypes.shape != (n_atoms,):
         raise ValueError(f"atom_types_1based must have shape ({n_atoms},)")
-    uj2 = (
-        np.zeros(n_atoms, dtype=np.float64)
-        if cluster.mean_square_vibration is None
-        else np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
-    )
+    if cluster.mean_square_vibration is not None:
+        uj2 = np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
+    elif config.vibrations.use_debye_model and config.vibrations.mode == "debye_waller":
+        uj2 = np.ascontiguousarray(
+            debye_mean_square_displacement(
+                cluster.atoms.get_atomic_numbers(),
+                config.vibrations.temperature_k,
+                config.vibrations.debye_temperature_k,
+            ),
+            dtype=np.float64,
+        )
+    else:
+        uj2 = np.zeros(n_atoms, dtype=np.float64)
 
     if z_surf is None:
         z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
@@ -250,11 +259,19 @@ def run_ped_dirac(
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
     if atypes.shape != (n_atoms,):
         raise ValueError(f"atom_types_1based must have shape ({n_atoms},)")
-    uj2 = (
-        np.zeros(n_atoms, dtype=np.float64)
-        if cluster.mean_square_vibration is None
-        else np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
-    )
+    if cluster.mean_square_vibration is not None:
+        uj2 = np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
+    elif config.vibrations.use_debye_model and config.vibrations.mode == "debye_waller":
+        uj2 = np.ascontiguousarray(
+            debye_mean_square_displacement(
+                cluster.atoms.get_atomic_numbers(),
+                config.vibrations.temperature_k,
+                config.vibrations.debye_temperature_k,
+            ),
+            dtype=np.float64,
+        )
+    else:
+        uj2 = np.zeros(n_atoms, dtype=np.float64)
     if z_surf is None:
         z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
 

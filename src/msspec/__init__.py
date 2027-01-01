@@ -34,6 +34,7 @@ from msspec.config import (
     SourceConfig,
     TMatrixConfig,
     VibrationalConfig,
+    debye_mean_square_displacement,
 )
 from msspec.eig import run_eig
 from msspec.leed import LEEDConfig, LEEDResult, run_leed, scan_leed_iv
@@ -63,7 +64,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.27"
+__version__ = "0.0.28"
 
 __all__ = [
     "__version__",
@@ -98,6 +99,7 @@ __all__ = [
     "cluster",
     "config",
     "data",
+    "debye_mean_square_displacement",
     "eig",
     "hemispherical_cluster",
     "leed",

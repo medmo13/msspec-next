@@ -216,6 +216,83 @@ def write_phagen_input(
     return out
 
 
+def _apply_tmatrix_truncation(
+    lmax_type: NDArray[np.int32],
+    tl_arr: NDArray[np.complex128],
+    z_types: NDArray[np.int32],
+    config: PEDConfig,
+    li: int,
+    *,
+    is_dirac: bool,
+    t_mat_mag: NDArray[np.complex128] | None = None,
+) -> tuple[NDArray[np.int32], NDArray[np.complex128], NDArray[np.complex128] | None]:
+    """Enforce ``TMatrixConfig.max_tl`` and ``TMatrixConfig.tl_threshold`` per atom type.
+
+    Preserves at least ``li + 1`` on the absorber (type 0) so dipole transition channels stay valid,
+    and zeros truncated entries beyond each type's effective ``lmax_type[ityp]``.
+    """
+    max_tl_map = config.tmatrix.max_tl
+    thr = config.tmatrix.tl_threshold
+    if max_tl_map is None and thr is None:
+        return lmax_type, tl_arr, t_mat_mag
+
+    lmax_out = lmax_type.copy()
+    tl_out = tl_arr.copy()
+    tmag_out = None if t_mat_mag is None else t_mat_mag.copy()
+    lmax_global = int(lmax_out.max()) if not is_dirac else int((tl_out.shape[0] - 1) // 2)
+    if not is_dirac:
+        lmax_global = int(tl_out.shape[0] - 1)
+
+    for ityp in range(int(lmax_out.size)):
+        floor_l = (li + 1) if ityp == 0 else 0
+        cap = int(lmax_out[ityp])
+        sym = "ES" if int(z_types[ityp]) == 0 else chemical_symbols[int(z_types[ityp])]
+        if max_tl_map is not None and sym in max_tl_map:
+            user_cap = int(max_tl_map[sym])
+            if user_cap < 0:
+                raise ValueError(f"max_tl[{sym!r}] must be >= 0, got {user_cap}")
+            cap = min(cap, max(floor_l, user_cap))
+        if thr is not None:
+            thr_f = float(thr)
+            if thr_f < 0.0:
+                raise ValueError(f"tl_threshold must be >= 0, got {thr_f}")
+            keep_l = floor_l
+            for ell in range(cap, floor_l - 1, -1):
+                if is_dirac:
+                    if ell == 0:
+                        mag = float(abs(tl_out[0, ityp]))
+                    else:
+                        mag = max(
+                            float(abs(tl_out[2 * ell - 1, ityp])),
+                            float(abs(tl_out[2 * ell, ityp])),
+                        )
+                else:
+                    mag = float(abs(tl_out[ell, ityp]))
+                if mag >= thr_f:
+                    keep_l = ell
+                    break
+            cap = min(cap, keep_l)
+        cap = min(cap, lmax_global)
+        lmax_out[ityp] = cap
+        if is_dirac:
+            for ell in range(cap + 1, lmax_global + 1):
+                tl_out[2 * ell - 1, ityp] = 0.0j
+                tl_out[2 * ell, ityp] = 0.0j
+            if tmag_out is not None:
+                n_keep = 2 * (cap + 1) * (cap + 1)
+                tmag_out[n_keep:, :, ityp] = 0.0j
+                tmag_out[:, n_keep:, ityp] = 0.0j
+        else:
+            if cap + 1 <= lmax_global:
+                tl_out[cap + 1 :, ityp] = 0.0j
+
+    return (
+        lmax_out,
+        np.asfortranarray(tl_out),
+        (None if tmag_out is None else np.asfortranarray(tmag_out)),
+    )
+
+
 def compute_potential_and_tmatrix(
     cluster: Cluster,
     config: PEDConfig,
@@ -351,6 +428,10 @@ def compute_potential_and_tmatrix(
     # Match load_tmatrix_tl / load_tmatrix_rad conjugate convention for libspec
     k_wave = np.conj(complex(float(k_re[0]), float(k_im[0])))
     tl_conj = np.asfortranarray(np.conj(tl_raw), dtype=np.complex128)
+    z_types = z_sorted[rep_idx_1based - 1]
+    lmax_type_arr, tl_conj, _ = _apply_tmatrix_truncation(
+        lmax_type_arr, tl_conj, z_types, config, l0i, is_dirac=False
+    )
     rad_reg = np.conj(rad_raw).astype(np.complex128)
     tmat = TMatrixData(
         k_wave=k_wave,
@@ -368,7 +449,7 @@ def compute_potential_and_tmatrix(
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
-        mean_square_vibration=uj2_sorted,
+        mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
     )
     return PhagenBundle(
         cluster=clu_out,
@@ -553,10 +634,15 @@ def compute_dirac_potential_and_tmatrix(
     if ierr != 0:
         raise RuntimeError(f"msspec_phagen_compute_dirac failed with ierr={ierr}")
 
+    tl_kap_conj = np.asfortranarray(np.conj(tl_raw), dtype=np.complex128)
+    z_types = z_sorted[rep_idx_1based - 1]
+    lmax_type_arr, tl_kap_conj, _ = _apply_tmatrix_truncation(
+        lmax_type_arr, tl_kap_conj, z_types, config, l0i, is_dirac=True
+    )
     dmat = DiracTMatrixData(
         k_wave=np.conj(complex(float(k_re[0]), float(k_im[0]))),
         lmax_type=lmax_type_arr,
-        tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
+        tl_kappa=tl_kap_conj,
         n_types=n_types,
         lmax_global=lmaxt,
         rad_minus=complex(np.conj(rad_raw[0])),
@@ -567,7 +653,7 @@ def compute_dirac_potential_and_tmatrix(
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
-        mean_square_vibration=uj2_sorted,
+        mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
     )
     return clu_out, grp_arr, dmat
 
@@ -786,21 +872,27 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     if ierr != 0:
         raise RuntimeError(f"msspec_phagen_compute_dirac (magnetic) failed with ierr={ierr}")
 
+    tl_kap_mag = np.asfortranarray(np.conj(tl_raw), dtype=np.complex128)
+    tmag_conj = np.asfortranarray(np.conj(t_mag_raw), dtype=np.complex128)
+    z_types = z_sorted[rep_idx_1based - 1]
+    lmax_type_arr, tl_kap_mag, tmag_conj = _apply_tmatrix_truncation(
+        lmax_type_arr, tl_kap_mag, z_types, config, l0i, is_dirac=True, t_mat_mag=tmag_conj
+    )
     dmat = DiracTMatrixData(
         k_wave=np.conj(complex(float(k_re[0]), float(k_im[0]))),
         lmax_type=lmax_type_arr,
-        tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
+        tl_kappa=tl_kap_mag,
         n_types=n_types,
         lmax_global=lmaxt,
         rad_minus=complex(np.conj(rad_raw[0])),
         rad_plus=complex(np.conj(rad_raw[1])),
         irreg_minus=complex(np.conj(irreg_raw[0])),
         irreg_plus=complex(np.conj(irreg_raw[1])),
-        t_mat_mag=np.asfortranarray(np.conj(t_mag_raw), dtype=np.complex128),
+        t_mat_mag=tmag_conj,
     )
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
-        mean_square_vibration=uj2_sorted,
+        mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
     )
     return clu_out, grp_arr, dmat

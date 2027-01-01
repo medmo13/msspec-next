@@ -334,15 +334,9 @@ def test_validate_supported_options_rejects_unwired_fields() -> None:
             validate_supported_options(bad, base_cfg)
 
     bad_cfgs = [
-        ("tl_threshold", PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(tl_threshold=1e-4))),
-        ("max_tl", PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(max_tl={"Cu": 5}))),
         (
             "average_sampling",
             PEDConfig("2p", 400.0, detector=DetectorConfig(average_sampling="low")),
-        ),
-        (
-            "use_debye_model",
-            PEDConfig("2p", 400.0, vibrations=VibrationalConfig(use_debye_model=True)),
         ),
         (
             "vibration_scaling",
@@ -361,15 +355,20 @@ def test_validate_supported_options_rejects_unwired_fields() -> None:
         with pytest.raises(NotImplementedError, match=label):
             validate_supported_options(cu, cfg)
 
-    # hydrogen_radius_ang != 0.9 allowed when no H present, rejected when Z=1 present
-    h_cfg = PEDConfig("2p", 400.0, muffin_tin=MuffinTinConfig(hydrogen_radius_ang=1.1))
-    validate_supported_options(cu, h_cfg)
+    # Newly wired Horizon 2 options now pass validation cleanly
+    ok_cfgs = [
+        PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(tl_threshold=1e-4)),
+        PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(max_tl={"Cu": 5})),
+        PEDConfig("2p", 400.0, vibrations=VibrationalConfig(use_debye_model=True)),
+        PEDConfig("2p", 400.0, muffin_tin=MuffinTinConfig(hydrogen_radius_ang=1.1)),
+    ]
     cu_h = Cluster(
         atoms=Atoms(symbols=["Cu", "H"], positions=[[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]]),
         absorber=0,
     )
-    with pytest.raises(NotImplementedError, match="hydrogen_radius_ang"):
-        validate_supported_options(cu_h, h_cfg)
+    for cfg in ok_cfgs:
+        validate_supported_options(cu, cfg)
+        validate_supported_options(cu_h, cfg)
 
 
 def test_result_plot_smoke_and_scan_consistency() -> None:

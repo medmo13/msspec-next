@@ -578,7 +578,8 @@ contains
                         desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                         desc%i_relc, desc%lmax_mode, desc%e_kin_ry, desc%gamma_ry, &
                         ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_out, rad_out, &
-                        vcon, eftr_out, ierr, irreg_out=irreg_loc)
+                        vcon, eftr_out, ierr, irreg_out=irreg_loc, &
+                        hydrogen_radius_ang=desc%hydrogen_radius_ang)
     if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double); k_im_out = aimag(k_wave)
@@ -657,13 +658,15 @@ contains
                                          desc%e_kin_ry, desc%gamma_ry, ion_arr, desc%ovlpfac, &
                                          bxc_p, desc%b_xc_mode, thm_p, phm_p, lmax_type_out, &
                                          k_wave, tl_kappa_out, tmag_p, rad_m, rad_p, vcon, &
-                                         eftr_out, ierr)
+                                         eftr_out, ierr, &
+                                         hydrogen_radius_ang=desc%hydrogen_radius_ang)
     else
       call phagen_compute_dirac(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, rep_p, &
                                 desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                                 desc%lmax_mode, desc%use_nr_limit, desc%e_kin_ry, desc%gamma_ry, &
                                 ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_kappa_out, &
-                                rad_m, rad_p, vcon, eftr_out, ierr, irreg_out=irreg_loc)
+                                rad_m, rad_p, vcon, eftr_out, ierr, irreg_out=irreg_loc, &
+                                hydrogen_radius_ang=desc%hydrogen_radius_ang)
     end if
     if (ierr /= MSSPEC_OK) return
 

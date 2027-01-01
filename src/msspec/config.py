@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from enum import Enum, StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import numpy as np
+    from numpy.typing import NDArray
 
 
 class ParityMode(StrEnum):
@@ -242,6 +246,59 @@ def _normalize_for_json(obj: Any) -> Any:
     return obj
 
 
+def debye_mean_square_displacement(
+    atomic_numbers: Any,
+    temperature_k: float,
+    debye_temperature_k: float,
+) -> NDArray[np.float64]:
+    """Compute 1D Cartesian Debye mean-square displacement ``<u_x^2>`` (Å²).
+
+    Evaluates:
+        <u_x^2> = (3 hbar^2 / (M k_B Theta_D))
+                  * [1/4 + (T/Theta_D)^2 * int_0^{Theta_D/T} x/(e^x - 1) dx]
+    with exact zero-point value ``1/4`` at ``T = 0`` and ``0.0`` for empty spheres (``Z = 0``).
+    """
+    import numpy as np
+    from ase.data import atomic_masses
+    from scipy.integrate import quad
+
+    if temperature_k < 0.0:
+        raise ValueError(f"temperature_k must be >= 0, got {temperature_k}")
+    if debye_temperature_k <= 0.0:
+        raise ValueError(f"debye_temperature_k must be > 0, got {debye_temperature_k}")
+
+    z_arr = np.asarray(atomic_numbers, dtype=np.int32)
+    # 3 hbar^2 / (u k_B) in Å² · K (CODATA 2018 exact constants)
+    hbar_j_s = 1.054571817e-34
+    k_b_j_k = 1.380649e-23
+    amu_kg = 1.66053906660e-27
+    pref_ang2_k = (3.0 * hbar_j_s * hbar_j_s / (amu_kg * k_b_j_k)) * 1.0e20
+
+    if temperature_k == 0.0:
+        bracket = 0.25
+    else:
+        y = float(debye_temperature_k) / float(temperature_k)
+        # Split integrand safely for large y to avoid exp overflow
+        upper = min(y, 700.0)
+        integral, _ = quad(
+            lambda x: x / float(np.expm1(x)) if x > 1e-12 else 1.0,
+            0.0,
+            upper,
+            epsabs=1e-12,
+            epsrel=1e-12,
+            limit=200,
+        )
+        bracket = 0.25 + (1.0 / (y * y)) * float(integral)
+
+    out = np.zeros(z_arr.shape, dtype=np.float64)
+    for idx in np.ndindex(z_arr.shape):
+        z_val = int(z_arr[idx])
+        if z_val > 0:
+            mass_amu = float(atomic_masses[z_val])
+            out[idx] = (pref_ang2_k / (mass_amu * float(debye_temperature_k))) * bracket
+    return out
+
+
 def validate_supported_options(cluster: Any, config: Any) -> None:
     """Fail fast with ``NotImplementedError`` if any unwired field has a non-default value."""
     for attr in ("mt_radius", "mt_radius_scale", "forward_angle", "backward_angle", "ra_cutoff"):
@@ -250,29 +307,12 @@ def validate_supported_options(cluster: Any, config: Any) -> None:
                 f"Cluster.{attr} is not wired into the Fortran 2008+ kernel yet"
             )
 
-    mt = getattr(config, "muffin_tin", None)
-    if mt is not None and float(mt.hydrogen_radius_ang) != 0.9:
-        atoms = getattr(cluster, "atoms", None)
-        if atoms is not None and any(int(z) == 1 for z in atoms.numbers):
-            raise NotImplementedError(
-                "MuffinTinConfig.hydrogen_radius_ang != 0.9 is not wired for Z=1 atoms yet"
-            )
-
-    tm = getattr(config, "tmatrix", None)
-    if tm is not None:
-        if tm.tl_threshold is not None:
-            raise NotImplementedError("TMatrixConfig.tl_threshold is not implemented yet")
-        if tm.max_tl is not None:
-            raise NotImplementedError("TMatrixConfig.max_tl is not implemented yet")
-
     det = getattr(config, "detector", None)
     if det is not None and det.average_sampling is not None:
         raise NotImplementedError("DetectorConfig.average_sampling is not implemented yet")
 
     vib = getattr(config, "vibrations", None)
     if vib is not None:
-        if vib.use_debye_model:
-            raise NotImplementedError("VibrationalConfig.use_debye_model is not implemented yet")
         if float(vib.vibration_scaling) != 1.0:
             raise NotImplementedError(
                 "VibrationalConfig.vibration_scaling != 1.0 is not implemented yet"

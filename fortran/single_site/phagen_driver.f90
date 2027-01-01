@@ -29,7 +29,7 @@ contains
                             i_exc_pot, i_relc, lmax_mode, e_kin_ry, gamma_ry, &
                             ionicity_by_z, ovlpfac, &
                             lmax_type_out, k_wave_out, tl_out, rad_out, &
-                            vcon_out, eftr_out, ierr, irreg_out)
+                            vcon_out, eftr_out, ierr, irreg_out, hydrogen_radius_ang)
     ! Runs the full pure Fortran 2008+ phagen pipeline for a single kinetic energy.
     ! i_relc: 0 = non-relativistic ('nr'), 1 = scalar-relativistic ('sr').
     ! lmax_mode: 0 = imposed (lmaxt), 1/2 = dynamic min(lmaxt, max(1, int(sqrt(E)*R_MT)+1)).
@@ -47,6 +47,7 @@ contains
     real(wp), intent(out) :: eftr_out
     integer(i32), intent(out) :: ierr
     complex(wp), intent(out), optional :: irreg_out(2)
+    real(wp), intent(in), optional :: hydrogen_radius_ang
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
@@ -120,7 +121,8 @@ contains
     ! 1) Build muffin-tin potential, charge density, Norman radii, and linear-log mesh
     call build_muffin_tin(nat, n_types, coords_bohr, z_atoms, groupn_1based, &
                           rep_idx_1based, ihole, charelx_ex, irho, i_exc_pot, &
-                          ionicity_by_z, ovlpfac, mt, ierr)
+                          ionicity_by_z, ovlpfac, mt, ierr, &
+                          hydrogen_radius_ang=hydrogen_radius_ang)
     if (ierr /= MSSPEC_OK) return
     eftr_out = mt%eftr
 
@@ -310,7 +312,7 @@ contains
                                   ionicity_by_z, ovlpfac, &
                                   lmax_type_out, k_wave_out, tl_kappa_out, &
                                   rad_minus_out, rad_plus_out, vcon_out, eftr_out, ierr, &
-                                  irreg_out)
+                                  irreg_out, hydrogen_radius_ang)
     ! Full muffin-tin Dirac scattering pipeline returning kappa-resolved T-matrix
     ! tl_kappa_out(1:2*lmaxt+1, 1:n_types) and dipole radial integrals (raw unconjugated).
     ! When use_nr_limit == 1, sets c_inv2 = 0.0 (exact non-relativistic Dirac limit).
@@ -326,6 +328,7 @@ contains
     real(wp), intent(out) :: eftr_out
     integer(i32), intent(out) :: ierr
     complex(wp), intent(out), optional :: irreg_out(2)
+    real(wp), intent(in), optional :: hydrogen_radius_ang
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
@@ -396,7 +399,8 @@ contains
 
     call build_muffin_tin(nat, n_types, coords_bohr, z_atoms, groupn_1based, &
                           rep_idx_1based, ihole, charelx_ex, irho, i_exc_pot, &
-                          ionicity_by_z, ovlpfac, mt, ierr)
+                          ionicity_by_z, ovlpfac, mt, ierr, &
+                          hydrogen_radius_ang=hydrogen_radius_ang)
     if (ierr /= MSSPEC_OK) return
     eftr_out = mt%eftr
 
@@ -546,7 +550,7 @@ contains
                                            b_xc_type_ry, b_xc_mode, theta_m_rad, phi_m_rad, &
                                            lmax_type_out, k_wave_out, tl_kappa_out, &
                                            t_mat_mag_out, rad_minus_out, rad_plus_out, &
-                                           vcon_out, eftr_out, ierr)
+                                           vcon_out, eftr_out, ierr, hydrogen_radius_ang)
     ! Full muffin-tin spin-polarized / magnetic Dirac scattering pipeline supporting
     ! per-type uniform exchange fields (b_xc_mode == 0, b_xc_type_ry in Ry) or radial
     ! LSDA exchange fields (b_xc_mode == 1, b_xc_type_ry = site moment in mu_B), plus
@@ -565,6 +569,7 @@ contains
     complex(wp), intent(out) :: rad_minus_out, rad_plus_out, vcon_out
     real(wp), intent(out) :: eftr_out
     integer(i32), intent(out) :: ierr
+    real(wp), intent(in), optional :: hydrogen_radius_ang
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:), b_prof(:), b_hs(:)
@@ -634,7 +639,8 @@ contains
 
     call build_muffin_tin(nat, n_types, coords_bohr, z_atoms, groupn_1based, &
                           rep_idx_1based, ihole, charelx_ex, irho, i_exc_pot, &
-                          ionicity_by_z, ovlpfac, mt, ierr)
+                          ionicity_by_z, ovlpfac, mt, ierr, &
+                          hydrogen_radius_ang=hydrogen_radius_ang)
     if (ierr /= MSSPEC_OK) return
     eftr_out = mt%eftr
 

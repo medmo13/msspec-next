@@ -2,6 +2,22 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.28
+- Wired `MuffinTinConfig.hydrogen_radius_ang` for `Z = 1` atoms through `phagen_muffin_tin.f90`, `phagen_driver.f90`, and `spec_ped_capi.f90` (clamped at `0.95 * d_NN`; non-hydrogen `E2` 20/20 parity untouched).
+- Wired `TMatrixConfig.max_tl` and `TMatrixConfig.tl_threshold` truncation via `_apply_tmatrix_truncation` across scalar, Dirac, and magnetic Dirac `phagen` pipelines (preserving `>= li + 1` on the absorber and zeroing truncated tail entries).
+- Added `debye_mean_square_displacement()` (`src/msspec/config.py`, exported from `msspec`) and wired `VibrationalConfig.use_debye_model` into `run_ped` and `run_ped_dirac` (`Z = 0` yields `0.0`; exact zero-point `1/4` at `T = 0 K`).
+- Updated `validate_supported_options()` to accept all four newly wired options while continuing to fail fast on remaining unwired fields; added `tests/test_horizon2_features.py` and refreshed `v0.0.28_dirac_validation.{json,png}` and `evals/reports/v0.0.28.json`.
+
+## v0.0.27
+- Implemented exact single-site irregular radial Green's function solvers (`solve_irreg_radial_scalar` in `phagen_scatter_scalar.f90`, `solve_dirac_irreg_kappa` in `phagen_scatter_dirac.f90`, and `irreg_out(2)` integrals in `phagen_driver.f90`), preserving `rad_out(1:5)` identically for `E2` 20/20 parity.
+- Upgraded `spec_xas.f90` and non-magnetic `spec_xas_dirac.f90` to the exact single-site + complex-symmetric MS optical theorem when `irreg_{minus,plus}` are provided (eliminating negative low-energy `HL_COMPLEX` XAS cross sections across `5..150 eV` with zero warnings; magnetic Dirac keeps the Hermitian contraction since non-magnetic `irreg` does not split `m_s = ±1/2`).
+- Verified exact `HL_REAL` optical-theorem parity (`Cu 2p` Dirac `d5/2`: `1.3e-9..4.2e-9`, `s1/2`: `4.9e-8..8.6e-8`; scalar `d`: `6.1e-6..7.1e-5`) and `E8` (`xas_nr_limit_rel_err = 6.3e-16`).
+
+## v0.0.26
+- Replaced 40-argument positional C ABI signatures with 5 `bind(C)` 8-byte-aligned descriptor structs (`msspec_cluster_desc_t`, `msspec_tmatrix_desc_t`, `msspec_solver_desc_t`, `msspec_ped_desc_t`, `msspec_phagen_desc_t`) in `fortran/c_api/spec_capi_types.f90` and bumped C ABI to **`v14`**.
+- Unified magnetic and non-magnetic Dirac C entry points via nullable pointers and added `pack_*_desc` helpers in `src/msspec/_capi.py`, shrinking `spec_ped_capi.f90` from `1,036` to `~420` lines.
+- Added `irreg_{minus,plus}` and `hydrogen_radius_ang` descriptor fields ahead of `v0.0.27–v0.0.28`.
+
 ## v0.0.25
 - Generated and committed `uv.lock` for reproducible dependency resolution and enabled `astral-sh/setup-uv@v6` caching (`actions/checkout@v5`) across `.github/workflows/ci.yml` and `.github/workflows/docs.yml`.
 - Expanded CI to a Python `3.11 / 3.12 / 3.13` test matrix (strict debug build on `3.11`), preserved `test-asan-ubsan`, `evals-ci`, `lint-and-typecheck`, and `docs`, and added an automated `examples/quickstart.ipynb` execution gate (`MPLBACKEND=Agg`).

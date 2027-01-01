@@ -331,7 +331,7 @@ contains
 
   subroutine build_muffin_tin(nat, n_types, coords_bohr, z_atoms, groupn_1based, &
                               rep_idx_1based, ihole, charelx_ex, irho, i_exc_pot, &
-                              ionicity_by_z, ovlpfac, mt, ierr)
+                              ionicity_by_z, ovlpfac, mt, ierr, hydrogen_radius_ang)
     ! Builds atomic densities, Mattheiss superposed potential/density, Norman MT radii,
     ! interstitial V_0/rho_0/E_F, and linear-log radial mesh matching phagen vgen + inpot + llmesh.
     ! Atoms are ordered by equivalence class: representative rep_idx_1based(t) for t=1..n_types.
@@ -341,6 +341,7 @@ contains
     logical, intent(in) :: charelx_ex
     type(muffin_tin_t), intent(out) :: mt
     integer(i32), intent(out) :: ierr
+    real(wp), intent(in), optional :: hydrogen_radius_ang
 
     integer(i32) :: ndat_tot, m, n, i, j, k, ng, mn, mval, imax, nzat, npa, alloc_stat
     integer(i32) :: kmin, kmax_n, kpl, kpl0, kmax_l, n_kmx, k_interp
@@ -674,7 +675,26 @@ contains
         ierr = MSSPEC_ERR_NUMERIC
         return
       end if
-      if (nzat /= 0_i32) then
+      if (nzat == 1_i32 .and. present(hydrogen_radius_ang)) then
+        if (hydrogen_radius_ang > 0.0_wp) then
+          rs_all(m) = min(hydrogen_radius_ang / ANTOAU_PHAGEN, 0.95_wp * an_dist(1, m))
+        else
+          mn = natan(1, m)
+          ng = 1_i32
+          do i = 1_i32, ngbr_arr(m)
+            if (natan(i, m) > 1_i32 .and. z_atoms(rep_idx_1based(natan(i, m) - 1_i32)) /= 0_i32) then
+              mn = natan(i, m)
+              ng = i
+              exit
+            end if
+          end do
+          if (rsc(m) <= 0.0_wp .or. (1.0_wp + rsc(mn) / rsc(m)) <= 0.0_wp) then
+            ierr = MSSPEC_ERR_NUMERIC
+            return
+          end if
+          rs_all(m) = an_dist(ng, m) * (1.0_wp + ovlf) / (1.0_wp + rsc(mn) / rsc(m))
+        end if
+      else if (nzat /= 0_i32) then
         mn = natan(1, m)
         ng = 1_i32
         do i = 1_i32, ngbr_arr(m)
