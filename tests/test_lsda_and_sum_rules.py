@@ -179,3 +179,65 @@ def test_bcc_fe_radial_lsda_xmcd_and_sum_rules() -> None:
     sr = xmcd_sum_rules(l3_p, l2_p, n_holes=3.39, step_edge_subtract=False)
     assert np.isfinite(sr.m_orb_mu_b) and np.isfinite(sr.m_spin_eff_mu_b)
     assert abs(sr.m_spin_eff_mu_b) > 0.0
+
+
+def test_large_cluster_bcc_fe_n51_lmax4_xmcd_convergence() -> None:
+    """N=51, lmax=4 bcc Fe radial LSDA HL_COMPLEX XMCD runs cleanly via Block-GMRES."""
+    import warnings
+
+    from msspec.config import ExchangeCorrelation, MSAlgorithm, SolverConfig
+
+    shell_map: dict[float, list[list[float]]] = {}
+    a_bcc = 2.866
+    for ix in range(-4, 5):
+        for iy in range(-4, 5):
+            for iz in range(-4, 5):
+                for fx, fy, fz in ((0.0, 0.0, 0.0), (0.5, 0.5, 0.5)):
+                    p = np.array([ix + fx, iy + fy, iz + fz], dtype=np.float64) * a_bcc
+                    rk = round(float(np.linalg.norm(p)), 6)
+                    shell_map.setdefault(rk, []).append(p.tolist())
+    pts: list[list[float]] = []
+    for rk in sorted(shell_map)[:5]:
+        pts.extend(sorted(shell_map[rk]))
+    assert len(pts) == 51
+    clu_51 = Cluster(atoms=Atoms(symbols=["Fe"] * 51, positions=pts), absorber=0)
+
+    energies = np.array([5.0, 15.0, 25.0])
+    mt = MuffinTinConfig(relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2})
+    sol = SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-8)
+    tm_l3 = TMatrixConfig(
+        exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
+        imaginary_part_ev=0.4,
+        lmax_mode="imposed",
+        lmaxt=4,
+    )
+    tm_l2 = TMatrixConfig(
+        exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
+        imaginary_part_ev=0.8,
+        lmax_mode="imposed",
+        lmaxt=4,
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        l3 = run_xmcd(
+            clu_51,
+            XASConfig(level="2p3/2", muffin_tin=mt, tmatrix=tm_l3, solver=sol),
+            energies,
+            lmaxt_override=4,
+        )
+        l2 = run_xmcd(
+            clu_51,
+            XASConfig(level="2p1/2", muffin_tin=mt, tmatrix=tm_l2, solver=sol),
+            energies,
+            lmaxt_override=4,
+        )
+    neg_warns = [w for w in caught if "negative" in str(w.message).lower()]
+    assert not neg_warns, f"Unexpected negative-XAS warning: {neg_warns}"
+    assert float(np.min(l3.sigma_plus)) > 0.0 and float(np.min(l3.sigma_minus)) > 0.0
+    assert float(np.min(l2.sigma_plus)) > 0.0 and float(np.min(l2.sigma_minus)) > 0.0
+    # At 5.0 eV (idx=0) and 25.0 eV (idx=2) away from the lifetime-shifted zero crossing near 15 eV,
+    # L3 (2p3/2) and L2 (2p1/2) carry opposite XMCD signs.
+    assert np.sign(l3.xmcd[0]) == -np.sign(l2.xmcd[0])
+    assert np.sign(l3.xmcd[2]) == -np.sign(l2.xmcd[2])
+    sr = xmcd_sum_rules(l3, l2, n_holes=3.39, step_edge_mode="none")
+    assert np.isfinite(sr.m_orb_mu_b) and np.isfinite(sr.m_spin_eff_mu_b)

@@ -1,4 +1,4 @@
-"""Experimental benchmark validation for v0.0.30:
+"""Experimental benchmark validation for v0.0.31:
 - Au(001) subsurface 4f7/2 and 4f5/2 SP-PED ([101] forward focusing at 45.0 deg)
 - Pt(111) subsurface 4f7/2 and 4f5/2 SP-PED ([110] forward focusing at 35.3 deg)
 - bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) radial LSDA XMCD & sum rules (Chen et al., PRL 75, 152 (1995))

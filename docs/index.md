@@ -1,10 +1,10 @@
-# msspec-next (`v0.0.30`)
+# msspec-next (`v0.0.31`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
 
 - **Zero Fortran 77** — zero `.f`/`.for`/`.f77`/`.inc` files and zero `-std=legacy` flags, enforced automatically by the `E6` engineering gate.
-- **Zero global mutable state** and **100% `ALLOCATABLE`** runtime-sized Fortran modules (`8 B` static BSS).
+- **Zero global mutable state** and **100% `ALLOCATABLE`** runtime-sized Fortran modules (`16 B` static BSS).
 - **Zero Fortran `STOP` calls**; every C ABI call returns an explicit `int32` status code.
 - **Deterministic IEEE-754 builds** (`-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math`) paired with `cffi` ABI mode.
 - **Six MS solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free Rehr–Albers**: `MI`, `SM`, `SE`, `RE` (renormalization modes `0..5`), general recursive Möbius `CE`, restarted **Block-`GMRES`** (Dirac propagator, beating `MI` at `N ≥ 34`), and factored Wigner-`d` Rehr–Albers (`ra_cutoff >= 1`) for large clusters (`N = 181, lmax = 11` and `N = 50, lmax = 25` in `RA2/RA3 < 30 s (~27–30 s incl. RA1)`).
@@ -18,7 +18,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 
 - [Tutorial](tutorial.md) — end-to-end `PED`, `SP-PED`, `GMRES`, `XMCD`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, and `RFACTOR` walkthroughs.
 - [API Reference](api.md) — full module documentation generated via `mkdocstrings`.
-- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (verified in CI for `v0.0.30`).
+- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (verified in CI for `v0.0.31`).
 
 ## Architecture Overview
 

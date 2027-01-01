@@ -65,7 +65,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.30"
+__version__ = "0.0.31"
 
 __all__ = [
     "__version__",

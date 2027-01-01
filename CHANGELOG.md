@@ -2,6 +2,15 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.31
+- Added large-cluster bcc `Fe(001)` magnetic XMCD sum-rule convergence study (`evals/benchmark_xmcd_convergence.py`, `evals/reports/v0.0.31_xmcd_convergence.{json,png}`) across `O_h`-symmetric spheres `N = 9, 15, 27, 51, 59` (`lmax = 4`), angular-momentum cutoffs `lmax = 3, 4, 5` at `N = 51`, and `HL_COMPLEX` (`irreg_mag`) comparison over `1..35 eV` (`18` points, radial LSDA `2.2 μ_B`, `Block-GMRES`).
+  - Cluster-size convergence (`lmax = 4`, `HL_REAL`): `L3` rel `L2` vs `N = 59` drops monotonically `0.637 → 0.561 → 0.472 → 0.304` (`N = 9 → 51`; `L2` edge `0.579 → 0.255`), wall time `5.2 → 105.4 s`.
+  - Angular-momentum convergence (`N = 51`, `HL_REAL`): `lmax = 3 → 4` reduces `L3` rel `L2` vs `lmax = 5` from `0.156` to `0.053` (`L2` edge `0.136 → 0.044`).
+  - `HL_COMPLEX` (`irreg_mag`) at `N = 51, lmax = 4` (`49.4 s`): **0** negative-XAS warnings and strictly positive cross sections (`min σ = 9.29e-5`) across all `18` energies `1..35 eV`.
+  - Sum-rule sensitivity vs Chen et al. (*PRL* **75**, 152 (1995), `m_orb / m_spin = 0.043`): cumulative `p(E_max)` peaks at `21–23 eV` and approaches zero near `35 eV` (absent localized exchange-split `3d` white-line states), causing large sign/amplitude swings in `m_orb / m_spin_eff` (`+0.259` at `N = 51, lmax = 4` vs `+0.041` at `N = 59, lmax = 4` and `-0.383` at `N = 51, lmax = 5`).
+- Added `test_large_cluster_bcc_fe_n51_lmax4_xmcd_convergence()` in `tests/test_lsda_and_sum_rules.py`.
+- Housekeeping: updated remaining `8 B` static-BSS references in `README.md` and `docs/index.md` to match the measured `16 B` reported by `E6`, and bumped version to `0.0.31`.
+
 ## v0.0.30
 - Implemented the spin-polarized irregular single-site radial Green's function for magnetic Dirac (`B_xc != 0`) scattering: added `solve_dirac_mag_irreg_1ch`, `solve_dirac_mag_irreg_2ch` (with `W(sol, i)` Wronskian matrix), and `compute_dirac_mag_irreg_site` (symmetrized `-(1/pi)*(I_>(1,2)+I_>(2,1))` rotated via `rotate_dirac_tmatrix`) in `fortran/single_site/phagen_scatter_dirac.f90`.
 - Wired optional `irreg_mag_out` through `phagen_compute_dirac_magnetic` (`phagen_driver.f90`), `msspec_phagen_compute_dirac` (`spec_ped_capi.f90`), `DiracTMatrixData.irreg_mag` (`phagen_bridge.py`), `phagen.py`, and `xas.py` into `spec_xas_dirac.f90` (keeping the Hermitian fallback when `irreg_mag` is omitted).
