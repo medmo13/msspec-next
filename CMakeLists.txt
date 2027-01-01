@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.36 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.37 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -75,6 +75,7 @@ set(MSSPEC_PROPAGATOR_SRCS
     fortran/propagator/spec_propagator.f90
     fortran/propagator/spec_propagator_dirac.f90
     fortran/propagator/spec_rehr_albers.f90
+    fortran/propagator/spec_rehr_albers_dirac.f90
 )
 
 # Layer 4: Basis-agnostic multiple-scattering solvers

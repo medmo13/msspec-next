@@ -14,6 +14,7 @@ module spec_block_gmres
                                    build_dirac_offsets, build_scalar_g, fill_emitter_rhs, &
                                    build_cg_table, apply_td_gd_batch, &
                                    solve_tau_dirac_mi, solve_tau_dirac_se_re
+  use spec_rehr_albers_dirac, only: compute_exact_pair_g_sc, apply_tg_dirac_ra_batch
   implicit none
   private
 
@@ -558,10 +559,153 @@ contains
     y_sol(1:k_cols, 1:p_act) = g_work(1:k_cols, 1:p_act)
   end subroutine solve_hessenberg_ls
 
+  subroutine build_dirac_ra_multiblock_precond(clu, dtmat, k_eff, legacy_compat, d_offsets, &
+                                               cg_tbl, n_blocks, blocks, max_nd, ierr)
+    ! Matrix-free disjoint spatial multi-block Jacobi LU preconditioner (never allocates g_sc).
+    type(cluster_t), intent(in) :: clu
+    type(dirac_tmatrix_t), intent(in) :: dtmat
+    complex(wp), intent(in) :: k_eff
+    integer(i32), intent(in) :: legacy_compat, d_offsets(:)
+    type(cg_table_t), intent(in) :: cg_tbl
+    integer(i32), intent(out) :: n_blocks, max_nd
+    type(block_lu_t), allocatable, intent(out) :: blocks(:)
+    integer(i32), intent(out) :: ierr
+
+    integer(i32) :: nat, abs_typ, nch_abs, n_shell, nb, n_at_b, i, a, b, k_at, j_at, k_typ, j_typ
+    integer(i32) :: nch_k, nch_j, ok_d, r_off, c_off, ch_k, ch_j, n_d_b
+    integer(i32) :: lm_ku, lm_kd, lm_ju, lm_jd, nch_max, info, alloc_stat, nlm_g, lk_max, lj_max
+    integer(i32), allocatable :: blk_sizes(:), blk_atoms(:, :), s_off(:)
+    complex(wp), allocatable :: g_pair(:, :), g_blk(:, :)
+    real(wp) :: r_vec(3)
+    complex(wp) :: g_sum, tl_val
+
+    ierr = MSSPEC_OK
+    nat = clu%n_atoms
+    abs_typ = clu%atom_type(clu%absorber_idx)
+    nch_abs = n_dirac_channels(dtmat%lmax_type(abs_typ))
+    nlm_g = (dtmat%lmax_global + 1_i32) * (dtmat%lmax_global + 1_i32)
+    if (nat <= 15_i32 .and. nat * nch_abs <= 1200_i32) then
+      n_shell = nat
+    else
+      n_shell = min(nat, max(1_i32, min(15_i32, 360_i32 / max(nch_abs, 1_i32))))
+    end if
+
+    call partition_spatial_blocks(clu, n_shell, n_blocks, blk_sizes, blk_atoms)
+    allocate(blocks(n_blocks), s_off(n_shell + 1_i32), g_pair(nlm_g, nlm_g), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    nch_max = 0_i32
+    if (dtmat%is_magnetic) nch_max = size(dtmat%t_mat_mag, 1)
+    max_nd = 0_i32
+
+    do nb = 1_i32, n_blocks
+      n_at_b = blk_sizes(nb)
+      s_off(1) = 1_i32
+      do a = 1_i32, n_at_b
+        k_at = blk_atoms(a, nb)
+        k_typ = clu%atom_type(k_at)
+        s_off(a + 1_i32) = s_off(a) + n_dirac_channels(dtmat%lmax_type(k_typ))
+      end do
+      n_d_b = s_off(n_at_b + 1_i32) - 1_i32
+      blocks(nb)%n_d = n_d_b
+      if (n_d_b > max_nd) max_nd = n_d_b
+      allocate(blocks(nb)%rows(n_d_b), blocks(nb)%mat(n_d_b, n_d_b), blocks(nb)%ipiv(n_d_b), &
+               stat=alloc_stat)
+      if (alloc_stat /= 0) then
+        ierr = MSSPEC_ERR_ALLOC
+        return
+      end if
+      do a = 1_i32, n_at_b
+        k_at = blk_atoms(a, nb)
+        k_typ = clu%atom_type(k_at)
+        nch_k = n_dirac_channels(dtmat%lmax_type(k_typ))
+        ok_d = d_offsets(k_at) - 1_i32
+        r_off = s_off(a) - 1_i32
+        do ch_k = 1_i32, nch_k
+          blocks(nb)%rows(r_off + ch_k) = ok_d + ch_k
+        end do
+      end do
+
+      blocks(nb)%mat = C_ZERO
+      do i = 1_i32, n_d_b
+        blocks(nb)%mat(i, i) = C_ONE
+      end do
+
+      do b = 1_i32, n_at_b
+        j_at = blk_atoms(b, nb)
+        j_typ = clu%atom_type(j_at)
+        lj_max = dtmat%lmax_type(j_typ)
+        nch_j = n_dirac_channels(lj_max)
+        c_off = s_off(b) - 1_i32
+        do a = 1_i32, n_at_b
+          if (a == b) cycle
+          k_at = blk_atoms(a, nb)
+          k_typ = clu%atom_type(k_at)
+          lk_max = dtmat%lmax_type(k_typ)
+          nch_k = n_dirac_channels(lk_max)
+          r_off = s_off(a) - 1_i32
+          r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
+          call compute_exact_pair_g_sc(r_vec, k_eff, lk_max, lj_max, legacy_compat, &
+                                       g_pair, nlm_g, ierr)
+          if (ierr /= MSSPEC_OK) return
+          if (dtmat%is_magnetic) then
+            allocate(g_blk(nch_k, nch_j))
+            do ch_j = 1_i32, nch_j
+              lm_ju = cg_tbl%lm_up(ch_j); lm_jd = cg_tbl%lm_dn(ch_j)
+              do ch_k = 1_i32, nch_k
+                g_sum = C_ZERO
+                lm_ku = cg_tbl%lm_up(ch_k)
+                if (lm_ku > 0_i32 .and. lm_ju > 0_i32) then
+                  g_sum = g_sum + (cg_tbl%cg_up(ch_k) * cg_tbl%cg_up(ch_j)) * g_pair(lm_ku, lm_ju)
+                end if
+                lm_kd = cg_tbl%lm_dn(ch_k)
+                if (lm_kd > 0_i32 .and. lm_jd > 0_i32) then
+                  g_sum = g_sum + (cg_tbl%cg_dn(ch_k) * cg_tbl%cg_dn(ch_j)) * g_pair(lm_kd, lm_jd)
+                end if
+                g_blk(ch_k, ch_j) = g_sum
+              end do
+            end do
+            call zgemm("N", "N", nch_k, nch_j, nch_k, (-1.0_wp, 0.0_wp), &
+                       dtmat%t_mat_mag(1, 1, k_typ), nch_max, g_blk, nch_k, &
+                       C_ZERO, blocks(nb)%mat(r_off + 1_i32, c_off + 1_i32), n_d_b)
+            deallocate(g_blk)
+          else
+            do ch_j = 1_i32, nch_j
+              lm_ju = cg_tbl%lm_up(ch_j); lm_jd = cg_tbl%lm_dn(ch_j)
+              do ch_k = 1_i32, nch_k
+                g_sum = C_ZERO
+                lm_ku = cg_tbl%lm_up(ch_k)
+                if (lm_ku > 0_i32 .and. lm_ju > 0_i32) then
+                  g_sum = g_sum + (cg_tbl%cg_up(ch_k) * cg_tbl%cg_up(ch_j)) * g_pair(lm_ku, lm_ju)
+                end if
+                lm_kd = cg_tbl%lm_dn(ch_k)
+                if (lm_kd > 0_i32 .and. lm_jd > 0_i32) then
+                  g_sum = g_sum + (cg_tbl%cg_dn(ch_k) * cg_tbl%cg_dn(ch_j)) * g_pair(lm_kd, lm_jd)
+                end if
+                tl_val = dtmat%tl_kappa(cg_tbl%ik_of_ch(ch_k), k_typ)
+                blocks(nb)%mat(r_off + ch_k, c_off + ch_j) = -tl_val * g_sum
+              end do
+            end do
+          end if
+        end do
+      end do
+      call zgetrf(n_d_b, n_d_b, blocks(nb)%mat, n_d_b, blocks(nb)%ipiv, info)
+      if (info /= 0_i32) then
+        ierr = MSSPEC_ERR_NUMERIC
+        return
+      end if
+    end do
+  end subroutine build_dirac_ra_multiblock_precond
+
   subroutine solve_tau_dirac_gmres(clu, dtmat, k_eff, lf_max, restart_m, max_iter, tol, &
-                                   legacy_compat, tau_dirac, d_offsets, ierr, lf1_in, istep_in)
+                                   legacy_compat, tau_dirac, d_offsets, ierr, lf1_in, istep_in, &
+                                   ra_cutoff_in, ra_damping_in)
     ! Right full-cluster multi-block Jacobi preconditioned restarted Block-GMRES(m)
     ! solver for (I - T_dirac * G_dirac) * tau = T_dirac with incremental Givens QR.
+    ! When ra_cutoff_in >= 1 (or clu%ra_cutoff_atom is allocated), runs strictly
+    ! matrix-free via spec_rehr_albers_dirac without allocating dense g_sc.
     type(cluster_t), intent(in) :: clu
     type(dirac_tmatrix_t), intent(in) :: dtmat
     complex(wp), intent(in) :: k_eff
@@ -570,7 +714,8 @@ contains
     complex(wp), allocatable, intent(out) :: tau_dirac(:, :)
     integer(i32), allocatable, intent(out) :: d_offsets(:)
     integer(i32), intent(out) :: ierr
-    integer(i32), intent(in), optional :: lf1_in, istep_in
+    integer(i32), intent(in), optional :: lf1_in, istep_in, ra_cutoff_in
+    real(wp), intent(in), optional :: ra_damping_in
 
     type(basis_t) :: basis
     type(block_lu_t), allocatable :: blocks(:)
@@ -586,14 +731,20 @@ contains
     integer(i32) :: max_basis, max_blk_steps, max_cycles, cyc, n_blk, k_cols, r_cur, r_next
     integer(i32) :: s_cur, n_rows_h, lwork, info, total_iters, n_blocks, max_nd
     integer(i32) :: n_giv, max_giv, ld_h
-    real(wp) :: nrm_c, max_rel_res, res_c, rel_thresh
-    logical :: qr_ok
+    real(wp) :: nrm_c, max_rel_res, res_c, rel_thresh, ra_damp_use
+    integer(i32) :: ra_cut_use, basis_mem_cap
+    logical :: qr_ok, use_ra
     complex(wp) :: neg_one, work_query(1)
     type(cg_table_t) :: cg_tbl
     type(dirac_ws_t) :: ws
 
     ierr = MSSPEC_OK
     nat = clu%n_atoms
+    ra_cut_use = 0_i32
+    if (present(ra_cutoff_in)) ra_cut_use = ra_cutoff_in
+    ra_damp_use = 0.0_wp
+    if (present(ra_damping_in)) ra_damp_use = max(0.0_wp, ra_damping_in)
+    use_ra = (ra_cut_use >= 1_i32 .or. allocated(clu%ra_cutoff_atom))
     if (nat <= 0_i32 .or. dtmat%n_types <= 0_i32 .or. tol <= 0.0_wp .or. &
         clu%absorber_idx < 1_i32 .or. clu%absorber_idx > nat) then
       ierr = MSSPEC_ERR_INVALID_ARG
@@ -612,8 +763,10 @@ contains
     end if
     call build_dirac_offsets(clu, dtmat, d_offsets, n_tot_d)
 
-    call build_scalar_g(clu, dtmat, k_eff, legacy_compat, g_sc, sc_offsets, ierr)
-    if (ierr /= MSSPEC_OK) return
+    if (.not. use_ra) then
+      call build_scalar_g(clu, dtmat, k_eff, legacy_compat, g_sc, sc_offsets, ierr)
+      if (ierr /= MSSPEC_OK) return
+    end if
 
     allocate(rhs(n_tot_d, nch_f), tau_dirac(n_tot_d, nch_f), act_cols(nch_f), stat=alloc_stat)
     if (alloc_stat /= 0) then
@@ -633,26 +786,38 @@ contains
     end do
     if (p_act == 0_i32) return
 
-    n_sc = size(g_sc, 1)
     call build_cg_table(dtmat%lmax_global, cg_tbl)
-    call build_dirac_multiblock_precond(clu, dtmat, g_sc, sc_offsets, d_offsets, cg_tbl, &
-                                        n_blocks, blocks, max_nd, ierr)
+    if (use_ra) then
+      n_sc = 1_i32
+      call build_dirac_ra_multiblock_precond(clu, dtmat, k_eff, legacy_compat, d_offsets, cg_tbl, &
+                                             n_blocks, blocks, max_nd, ierr)
+    else
+      n_sc = size(g_sc, 1)
+      call build_dirac_multiblock_precond(clu, dtmat, g_sc, sc_offsets, d_offsets, cg_tbl, &
+                                          n_blocks, blocks, max_nd, ierr)
+    end if
     if (ierr /= MSSPEC_OK) return
 
     allocate(b_act(n_tot_d, p_act), x_blk(n_tot_d, p_act), ax_blk(n_tot_d, p_act), &
              z_blk(n_tot_d, p_act), w_blk(n_tot_d, p_act), pre_tmp(max_nd, p_act), &
-             b_norms(p_act), ws%x_sc(n_sc, 2_i32 * p_act), ws%y_sc(n_sc, 2_i32 * p_act), &
-             stat=alloc_stat)
+             b_norms(p_act), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
-    if (dtmat%is_magnetic) then
-      allocate(ws%y_tmp(size(dtmat%t_mat_mag, 1), p_act), &
-               ws%y_blk(size(dtmat%t_mat_mag, 1), p_act), stat=alloc_stat)
+    if (.not. use_ra) then
+      allocate(ws%x_sc(n_sc, 2_i32 * p_act), ws%y_sc(n_sc, 2_i32 * p_act), stat=alloc_stat)
       if (alloc_stat /= 0) then
         ierr = MSSPEC_ERR_ALLOC
         return
+      end if
+      if (dtmat%is_magnetic) then
+        allocate(ws%y_tmp(size(dtmat%t_mat_mag, 1), p_act), &
+                 ws%y_blk(size(dtmat%t_mat_mag, 1), p_act), stat=alloc_stat)
+        if (alloc_stat /= 0) then
+          ierr = MSSPEC_ERR_ALLOC
+          return
+        end if
       end if
     end if
 
@@ -671,7 +836,13 @@ contains
       rel_thresh = 1.0e-14_wp
       neg_one = (-1.0_wp, 0.0_wp)
       max_blk_steps = max(2_i32, restart_m)
-      max_basis = min(n_tot_d, max(2_i32 * p_act, min(max_blk_steps * p_act, 2048_i32)))
+      if (use_ra) then
+        ! Cap Krylov basis storage to ~128 MB so N=200, lmax=8 stays well under 512 MB RSS
+        basis_mem_cap = max(p_act, (128_i32 * 1024_i32 * 1024_i32) / max(n_tot_d * 16_i32, 1_i32))
+        max_basis = min(n_tot_d, max(p_act, min(max_blk_steps * p_act, basis_mem_cap)))
+      else
+        max_basis = min(n_tot_d, max(2_i32 * p_act, min(max_blk_steps * p_act, 2048_i32)))
+      end if
       max_blk_steps = max(1_i32, max_basis / p_act)
       max_cycles = max(1_i32, (max(max_iter, max_blk_steps) + max_blk_steps - 1_i32) / &
                        max_blk_steps)
@@ -706,7 +877,14 @@ contains
       total_iters = 0_i32
       max_rel_res = 1.0_wp
       do cyc = 1_i32, max_cycles
-        call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
+        if (use_ra) then
+          call apply_tg_dirac_ra_batch(clu, dtmat, k_eff, ra_cut_use, ra_damp_use, &
+                                       legacy_compat, d_offsets, cg_tbl, &
+                                       x_blk, ax_blk, ierr)
+          if (ierr /= MSSPEC_OK) return
+        else
+          call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
+        end if
         w_blk = b_act - (x_blk - ax_blk)
 
         max_rel_res = 0.0_wp
@@ -746,8 +924,15 @@ contains
                                         v_basis(:, s_cur:s_cur + r_cur - 1_i32), &
                                         z_blk(:, 1:r_cur), pre_tmp(:, 1:r_cur), ierr)
           if (ierr /= MSSPEC_OK) return
-          call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, &
-                                 z_blk(:, 1:r_cur), ax_blk(:, 1:r_cur), cg_tbl, ws)
+          if (use_ra) then
+            call apply_tg_dirac_ra_batch(clu, dtmat, k_eff, ra_cut_use, ra_damp_use, &
+                                         legacy_compat, d_offsets, cg_tbl, &
+                                         z_blk(:, 1:r_cur), ax_blk(:, 1:r_cur), ierr)
+            if (ierr /= MSSPEC_OK) return
+          else
+            call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, &
+                                   z_blk(:, 1:r_cur), ax_blk(:, 1:r_cur), cg_tbl, ws)
+          end if
           w_blk(:, 1:r_cur) = z_blk(:, 1:r_cur) - ax_blk(:, 1:r_cur)
           do c_idx = 1_i32, r_cur
             w_raw_norms(c_idx) = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
@@ -828,7 +1013,13 @@ contains
     end if
 
     ! Final true residual check (always executed, including single-block direct solves)
-    call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
+    if (use_ra) then
+      call apply_tg_dirac_ra_batch(clu, dtmat, k_eff, ra_cut_use, ra_damp_use, legacy_compat, &
+                                   d_offsets, cg_tbl, x_blk, ax_blk, ierr)
+      if (ierr /= MSSPEC_OK) return
+    else
+      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
+    end if
     w_blk = b_act - (x_blk - ax_blk)
     max_rel_res = 0.0_wp
     do c_idx = 1_i32, p_act
@@ -1147,7 +1338,8 @@ contains
       max_it = max(200_i32, 6_i32 * max(req%gmres_restart, 2_i32))
       call solve_tau_dirac_gmres(clu, dtmat, k_eff, req%lf2, max(req%gmres_restart, 2_i32), &
                                  max_it, req%gmres_tol, req%legacy_compat, &
-                                 tau_dirac, d_offsets, ierr, req%lf1, req%istep_lf)
+                                 tau_dirac, d_offsets, ierr, req%lf1, req%istep_lf, &
+                                 req%ra_cutoff, req%ra_cutoff_damping)
     case default
       ierr = MSSPEC_ERR_INVALID_ARG
     end select
