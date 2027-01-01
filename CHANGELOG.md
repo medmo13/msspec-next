@@ -2,6 +2,25 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.25
+- Generated and committed `uv.lock` for reproducible dependency resolution and enabled `astral-sh/setup-uv@v6` caching (`actions/checkout@v5`) across `.github/workflows/ci.yml` and `.github/workflows/docs.yml`.
+- Expanded CI to a Python `3.11 / 3.12 / 3.13` test matrix (strict debug build on `3.11`), preserved `test-asan-ubsan`, `evals-ci`, `lint-and-typecheck`, and `docs`, and added an automated `examples/quickstart.ipynb` execution gate (`MPLBACKEND=Agg`).
+- Fixed `examples/quickstart.ipynb` (`bulk("Si", "diamond", a=5.43, cubic=True)`, `max_iter=1000` for `EIGConfig`), added result `.plot()` smoke tests and multi-emitter/energy-scan consistency tests, and refreshed `v0.0.25_dirac_validation.{json,png}` and `evals/reports/v0.0.25.json`.
+
+## v0.0.24
+- Precomputed compact sparse Clebsch–Gordan lookup tables and hoisted workspace buffers out of `apply_td_gd_batch`, passed contiguous `ld_r` to `orthonormalize_block_mgs`, and filtered active RHS columns in `solve_tau_dirac_se_re` (`N = 38` Dirac `GMRES` `1.006 -> 0.952 s`, `SE` `0.328 -> 0.168 s`, `1.95×` faster).
+- Exploited inversion/time-reversal symmetry ($G^{jk}_{\ell_j,-m_j;\,\ell_k,-m_k} = (-1)^{\ell_j+\ell_k+m_j+m_k} G^{kj}_{\ell_k,m_k;\,\ell_j,m_j}$) in `build_tg_matrix` to halve pair-geometry, Hankel, and Gauss–Legendre assembly work (verified `E3` and `E4` 20/20 parity).
+- Cached Rehr–Albers pair geometry (`pref`, `hlm`, `e_phi`, Wigner-`d`) across scattering orders `n_scat >= 2` within a `128 MB` / `N <= 64` memory guard.
+- Unified `PI`, `FOUR_PI`, and `phagen`-parity constants in `fortran/core/spec_constants.f90` without regressing `E2` 20/20 parity.
+- Added `validate_supported_options(cluster, config)` in `src/msspec/config.py` (wired into all `ped`, `xas`, `leed`, `aed`, and `phagen` entry points) to fail fast with `NotImplementedError` on non-default unwired fields.
+
+## v0.0.23
+- Fixed restarted Block-`GMRES` `y_sol` zeroing, inner exit guard before `k_cols` increment, column-equilibrated RHS scaling with per-column relative MGS deflation thresholds, and removed the silent `restart_m <= 12` clamp (keeping the `640`-column basis cap).
+- Added `lmax_abs` and `nch_f_eff` bounds guards in `spec_ped_dirac.f90` and `spec_xas_dirac.f90` (preventing out-of-bounds reads when `lmaxt < li + 1`), and clarified `wt_i = 1.0_wp` in `spec_ped_dirac.f90`.
+- Restricted radial LSDA `b_hs` interpolation in `phagen_compute_dirac_magnetic` to strictly interior knots (`r_hs <= r_mt`) to eliminate Gibbs overshoot across the `R_MT` step, and replaced `(cri/ramf)**2 + sqrt` with branch-cut-free `(cri/ramf) * sqrt(k_rel / PI)` in Dirac `phagen` drivers (scalar `phagen_compute` untouched).
+- Switched `XASConfig.tmatrix` default to `ExchangeCorrelation.HEDIN_LUNDQVIST_REAL`, emitted `UserWarning` on negative `sigma`/`sigma0` in `run_xas_point`/`run_xas_dirac_point`, and added `step_edge_mode` (`"auto" | "combined" | "separate_edges" | "none"`) to `xmcd_sum_rules`.
+- Upgraded `evals/validate_dirac_experimental.py` to compute a separate `4f5/2` Dirac T-matrix and evaluate bcc `Fe(001)` `L2,3` radial LSDA XMCD at near-edge `2..22 eV` with `HL_REAL` and core-hole broadening (`0.4`/`0.8 eV`).
+
 ## v0.0.22
 - Replaced single-vector Dirac `GMRES(m)` with true restarted **Block-`GMRES`** in `fortran/propagator/spec_propagator_dirac.f90`: cache-friendly column-major `apply_td_gd_batch`, dipole-active RHS column filtering (`lf1`, `istep_lf`), two-pass Kahan–Parlett block MGS via BLAS-3 `zgemm` with rank-revealing column deflation, and periodic LAPACK `zgels` least-squares solves.
 - Beats dense Dirac `MI` wall time on large clusters (`N = 34`: `0.695 s` vs `0.764 s`, `1.10×`; `N = 38`: `0.866 s` vs `1.017 s`, `1.17×`) with `4.0×` less propagator memory and `< 3.2e-11` relative error (`7.2e-16` on radial LSDA `Fe`).

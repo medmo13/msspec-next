@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.22`).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.25`).
 
 ## Key Capabilities
 
@@ -13,7 +13,7 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
 - **CI & Docs:** GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/docs.yml`), `.pre-commit-config.yaml`, `examples/quickstart.ipynb`, and strict `MkDocs Material` documentation.
 
-## Verified Evaluation Summary (`v0.0.22`)
+## Verified Evaluation Summary (`v0.0.25`)
 
 | Tier | Scope | Key Result |
 |---|---|---|
@@ -23,11 +23,11 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 | `E3` | Physics invariants & 5 solvers | `0-ULP` determinism; `MI↔SM`/`SE`/`CE` `≤ 2.4e-15`; `RE↔MI` `≤ 8.8e-14`; `C4` `2.8e-16` |
 | `E4` | 20-material differential parity (`lmax=11`) | All 20 PASS: max dir `4.0e-6`, max cross `6.8e-6`, min `r = 0.9999999997`; `lmax=25` dynamic OK |
 | `E5` | Performance & memory | Static BSS `8 B`; 100× RSS growth `0.0 MB` |
-| `E6` | Engineering & zero-F77 gates | `version = 0.0.22 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
+| `E6` | Engineering & zero-F77 gates | `version = 0.0.25 < 0.1.0`; `f77_files = []`; `legacy_compiler_flags = []`; zero `STOP` symbols |
 | `E7` | 37-case differential matrix, `mpmath` 128-bit & 2-atom analytic | 30 PASS, 7 confirmed legacy bugs (`KNOWN_LEGACY_BUGS.json`), 0 DIFF; `ylm_all(60)` `3.5e-14`; `AED` `3.7e-16`, `LEED` `2.9e-13` |
 | `E8` | Full Dirac (spin-orbit, Block-`GMRES` & radial LSDA `XMCD`) | CG `2.2e-16`; `c→∞` PED/XAS `≤ 3.6e-16`; `Block-GMRES↔MI` `< 1e-10` (beats `MI` at `N ≥ 34`); `LSDA XMCD` flip `4.3e-16`; sum rules verified |
 | `Exp` | Real experimental validation | `Ag(001)` 2D XPD `R_a = 0.570, r = 0.466`; `Sb/Ag(111)` `90 eV` `R_a = 0.0048, r = 0.991` |
-| `Val` | Relativistic benchmarks | Subsurface `Au(001)` `4f` (`46°` vs `[101] 45.0°`) & `Pt(111)` `4f` (`35°` vs `[110] 35.3°`); bcc `Fe(001)` radial LSDA `L2,3` `XMCD` & Chen (1995) sum rules |
+| `Val` | Relativistic benchmarks | Subsurface `Au(001)` `4f` (`46°` vs `[101] 45.0°`) & `Pt(111)` `4f` (`35°` vs `[110] 35.3°`); near-edge (`2..22 eV`, `HL_REAL`) bcc `Fe(001)` radial LSDA `L2,3` `XMCD` & sum rules |
 | `San` | Runtime sanitizers | `ASan + UBSan` and `-finit-real=snan -fcheck=all -ffpe-trap` clean |
 
 ## Quickstart

@@ -24,9 +24,9 @@ from msspec.config import (
     VibrationalConfig,
     validate_supported_options,
 )
-from msspec.ped import run_ped_dirac
+from msspec.ped import run_ped_dirac, run_ped_multi_emitter, scan_energy, scan_theta
 from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_lsda_bxc_profile
-from msspec.xas import XASConfig, XMCDResult, run_xas, run_xmcd, xmcd_sum_rules
+from msspec.xas import XASConfig, XASResult, XMCDResult, run_xas, run_xmcd, xmcd_sum_rules
 
 
 def _bcc_fe_9() -> Cluster:
@@ -328,3 +328,51 @@ def test_validate_supported_options_rejects_unwired_fields() -> None:
     )
     with pytest.raises(NotImplementedError, match="hydrogen_radius_ang"):
         validate_supported_options(cu_h, h_cfg)
+
+
+def test_result_plot_smoke_and_scan_consistency() -> None:
+    """Result plot() helpers render cleanly and multi-emitter/energy scans match point calls."""
+    import matplotlib
+
+    matplotlib.use("Agg", force=True)
+    import matplotlib.pyplot as plt
+
+    from msspec.leed import LEEDResult
+    from msspec.results import PEDResult
+
+    th = np.array([0.0, 20.0, 40.0])
+    ph = np.zeros(3)
+    ped_res = PEDResult(th, ph, 400.0, np.ones(3), np.array([1.0, 1.2, 0.9]), "MI")
+    xas_res = XASResult(np.array([10.0, 20.0]), np.array([1.0, 1.1]), np.array([0.9, 1.0]), "MI")
+    leed_res = LEEDResult(
+        th,
+        ph,
+        100.0,
+        np.array([1.0 + 0.0j, 0.8 + 0.2j, 0.5 - 0.1j]),
+        np.array([1.0, 0.68, 0.26]),
+        "MI",
+    )
+    xmcd_res = XMCDResult(
+        np.array([5.0, 10.0]), np.array([1.0, 1.2]), np.array([0.9, 1.1]), "GMRES"
+    )
+    for res in (ped_res, xas_res, leed_res, xmcd_res):
+        fig = res.plot()
+        assert fig is not None and len(fig.axes) >= 1
+        plt.close(fig)
+
+    cu = _fcc_cu_13()
+    cfg = PEDConfig(
+        level="2p",
+        kinetic_energy_ev=300.0,
+        tmatrix=TMatrixConfig(lmax_mode="imposed", lmaxt=4),
+        solver=SolverConfig(algorithm=MSAlgorithm.MI),
+    )
+    r_single = scan_theta(cu, cfg, np.array([0.0, 30.0]), phi_deg=0.0, lmaxt_override=4)
+    r_multi = run_ped_multi_emitter(
+        [cu, cu], [0.25, 0.75], cfg, np.array([0.0, 30.0]), np.zeros(2), lmaxt_override=4
+    )
+    np.testing.assert_allclose(r_multi.cross_section, r_single.cross_section, rtol=1e-12)
+    np.testing.assert_allclose(r_multi.direct_signal, r_single.direct_signal, rtol=1e-12)
+
+    e_scan = scan_energy(cu, cfg, [200.0, 300.0], theta_deg=0.0, phi_deg=0.0, lmaxt_override=4)
+    np.testing.assert_allclose(e_scan.cross_section[1], r_single.cross_section[0], rtol=1e-12)

@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.22`)
+# msspec-next (`v0.0.25`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
@@ -18,7 +18,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 
 - [Tutorial](tutorial.md) — end-to-end `PED`, `SP-PED`, `GMRES`, `XMCD`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, and `RFACTOR` walkthroughs.
 - [API Reference](api.md) — full module documentation generated via `mkdocstrings`.
-- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (updated for `v0.0.19`).
+- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (verified in CI for `v0.0.25`).
 
 ## Architecture Overview
 

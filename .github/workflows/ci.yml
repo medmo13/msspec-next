@@ -13,10 +13,10 @@ jobs:
   lint-and-typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Install Python tooling
         run: |
           uv venv --python 3.11 .venv
@@ -30,22 +30,43 @@ jobs:
 
   test-release-and-debug:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Fortran and BLAS/LAPACK
         run: |
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Build and install editable package
         run: |
-          uv venv --python 3.11 .venv
+          uv venv --python ${{ matrix.python-version }} .venv
           uv pip install --python .venv/bin/python -e ".[dev,plot]"
       - name: Run pytest (release build)
         run: .venv/bin/pytest -v
+      - name: Execute quickstart notebook code cells
+        if: matrix.python-version == '3.11'
+        env:
+          MPLBACKEND: Agg
+        run: |
+          .venv/bin/python -c '
+          import json, pathlib
+          nb = json.loads(pathlib.Path("examples/quickstart.ipynb").read_text(encoding="utf-8"))
+          ns = {}
+          for i, cell in enumerate(nb["cells"]):
+              if cell["cell_type"] == "code":
+                  src = "".join(cell["source"])
+                  print(f"--- Executing notebook cell {i} ---")
+                  exec(compile(src, f"quickstart_cell_{i}.py", "exec"), ns)
+          print("All quickstart.ipynb code cells succeeded.")
+          '
       - name: Run pytest (strict debug bounds, sNaN init & FPE traps)
+        if: matrix.python-version == '3.11'
         run: |
           cmake -S . -B build_debug -G Ninja -DMSSPEC_DEBUG_CHECKS=ON
           cmake --build build_debug
@@ -55,14 +76,14 @@ jobs:
   test-asan-ubsan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Fortran and BLAS/LAPACK
         run: |
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Build and install editable package
         run: |
           uv venv --python 3.11 .venv
@@ -84,14 +105,14 @@ jobs:
   evals-ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Fortran and BLAS/LAPACK
         run: |
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Build package
         run: |
           uv venv --python 3.11 .venv
@@ -102,14 +123,14 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Fortran and BLAS/LAPACK
         run: |
           sudo apt-get update
           sudo apt-get install -y gfortran cmake ninja-build libopenblas-dev liblapack-dev
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Build docs strictly
         run: |
           uv venv --python 3.11 .venv
