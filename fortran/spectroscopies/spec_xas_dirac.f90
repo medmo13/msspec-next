@@ -19,6 +19,8 @@ contains
 
   subroutine xas_dirac_for_pol(req, kappa_i_sel, m_rel, nch_f, dtmat, abs_idx, abs_typ, &
                                tau_d, d_offsets, pol_vec, c_xas, wt_i, sig_tot, sig_atom)
+    ! Optical-theorem dipole contraction using the Hermitian form conjg(dvec)*tau*dvec.
+    ! For real XC potentials (where radial dipole integrals are real), this is exact.
     type(ped_request_t), intent(in) :: req
     integer(i32), intent(in) :: kappa_i_sel, nch_f, abs_idx, abs_typ, d_offsets(:)
     complex(wp), intent(in) :: m_rel(:, :, :), tau_d(:, :), pol_vec(3)
@@ -27,21 +29,23 @@ contains
     real(wp), intent(out) :: sig_tot, sig_atom
 
     integer(i32) :: off_i, oabs, iki, kap_i, tj_i, mu_i, ch_i, ch_f, ch_fp
-    integer(i32) :: ikf, kap_f, tj_f, mu_f
+    integer(i32) :: ikf, kap_f, tj_f, mu_f, lmax_abs, nch_eff
     complex(wp), allocatable :: dvec(:), tl_diag(:)
     complex(wp) :: acc_tot, acc_atom
 
     off_i = 2_i32 * req%li * req%li
     oabs = d_offsets(abs_idx) - 1_i32
-    allocate(dvec(nch_f), tl_diag(nch_f))
+    lmax_abs = dtmat%lmax_type(abs_typ)
+    nch_eff = min(nch_f, size(tau_d, 2))
+    allocate(dvec(nch_eff), tl_diag(nch_eff))
     tl_diag = C_ZERO
     if (.not. dtmat%is_magnetic) then
-      do ikf = 1_i32, n_dirac_kappa(req%lf2)
+      do ikf = 1_i32, n_dirac_kappa(min(req%lf2, lmax_abs))
         kap_f = index_to_kappa(ikf)
         tj_f = kappa_to_two_j(kap_f)
         do mu_f = -tj_f, tj_f, 2_i32
           ch_f = dirac_channel_index(kap_f, mu_f)
-          if (ch_f <= nch_f) tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
+          if (ch_f <= nch_eff) tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
         end do
       end do
     end if
@@ -55,15 +59,15 @@ contains
       tj_i = kappa_to_two_j(kap_i)
       do mu_i = -tj_i, tj_i, 2_i32
         ch_i = dirac_channel_index(kap_i, mu_i) - off_i
-        do ch_f = 1_i32, nch_f
+        do ch_f = 1_i32, nch_eff
           dvec(ch_f) = m_rel(ch_i, ch_f, 1) * pol_vec(1) + &
                        m_rel(ch_i, ch_f, 2) * pol_vec(2) + &
                        m_rel(ch_i, ch_f, 3) * pol_vec(3)
         end do
-        do ch_f = 1_i32, nch_f
+        do ch_f = 1_i32, nch_eff
           if (abs(dvec(ch_f)) <= 0.0_wp) cycle
           if (dtmat%is_magnetic) then
-            do ch_fp = 1_i32, nch_f
+            do ch_fp = 1_i32, nch_eff
               if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
               acc_atom = acc_atom + &
                   conjg(dvec(ch_f)) * dtmat%t_mat_mag(ch_f, ch_fp, abs_typ) * dvec(ch_fp)
@@ -71,7 +75,7 @@ contains
             end do
           else
             acc_atom = acc_atom + conjg(dvec(ch_f)) * tl_diag(ch_f) * dvec(ch_f)
-            do ch_fp = 1_i32, nch_f
+            do ch_fp = 1_i32, nch_eff
               if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
               acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
             end do

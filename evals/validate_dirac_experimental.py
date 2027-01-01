@@ -20,6 +20,7 @@ from ase import Atoms
 
 from msspec.cluster import Cluster
 from msspec.config import (
+    ExchangeCorrelation,
     MSAlgorithm,
     MuffinTinConfig,
     PEDConfig,
@@ -173,11 +174,12 @@ def _run_fano_pair(
     c72_l = _cfg("4f7/2", Polarization.CIRCULAR_LEFT)
     c72_r = _cfg("4f7/2", Polarization.CIRCULAR_RIGHT)
     c52_l = _cfg("4f5/2", Polarization.CIRCULAR_LEFT)
-    c_ad, g_ad, dm = compute_dirac_potential_and_tmatrix(cluster, c72_l, lmaxt_override=lmax)
+    c_ad, g_ad, dm72 = compute_dirac_potential_and_tmatrix(cluster, c72_l, lmaxt_override=lmax)
+    c_ad52, g_ad52, dm52 = compute_dirac_potential_and_tmatrix(cluster, c52_l, lmaxt_override=lmax)
 
-    r72_l = run_ped_dirac(c_ad, g_ad, dm, c72_l, thetas, phis)
-    r72_r = run_ped_dirac(c_ad, g_ad, dm, c72_r, thetas, phis)
-    r52_l = run_ped_dirac(c_ad, g_ad, dm, c52_l, thetas, phis)
+    r72_l = run_ped_dirac(c_ad, g_ad, dm72, c72_l, thetas, phis)
+    r72_r = run_ped_dirac(c_ad, g_ad, dm72, c72_r, thetas, phis)
+    r52_l = run_ped_dirac(c_ad52, g_ad52, dm52, c52_l, thetas, phis)
     assert r72_l.spin_polarization is not None
     assert r72_r.spin_polarization is not None
     assert r52_l.spin_polarization is not None
@@ -218,10 +220,21 @@ def main() -> None:
     clu_pt = _make_fcc_pt111_subsurface(n_shells=4)
     pt_res = _run_fano_pair(clu_pt, e_kin_pt, lmax_pt, thetas, phis)
 
-    # 3. Ferromagnetic bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) radial LSDA XMCD + sum rules
+    # 3. Ferromagnetic bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) near-edge radial LSDA XMCD + sum rules
     clu_fe = _make_bcc_fe_cluster()
-    energies_fe = np.linspace(40.0, 140.0, 11)
-    tm_fe = TMatrixConfig(lmax_mode="imposed", lmaxt=3)
+    energies_fe = np.linspace(2.0, 22.0, 11)
+    tm_fe_l3 = TMatrixConfig(
+        exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
+        imaginary_part_ev=0.4,
+        lmax_mode="imposed",
+        lmaxt=3,
+    )
+    tm_fe_l2 = TMatrixConfig(
+        exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
+        imaginary_part_ev=0.8,
+        lmax_mode="imposed",
+        lmaxt=3,
+    )
     xmcd_l3_p = run_xmcd(
         clu_fe,
         XASConfig(
@@ -229,7 +242,7 @@ def main() -> None:
             muffin_tin=MuffinTinConfig(
                 relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
             ),
-            tmatrix=tm_fe,
+            tmatrix=tm_fe_l3,
         ),
         energies_fe,
         lmaxt_override=3,
@@ -241,7 +254,7 @@ def main() -> None:
             muffin_tin=MuffinTinConfig(
                 relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": -2.2}
             ),
-            tmatrix=tm_fe,
+            tmatrix=tm_fe_l3,
         ),
         energies_fe,
         lmaxt_override=3,
@@ -253,7 +266,7 @@ def main() -> None:
             muffin_tin=MuffinTinConfig(
                 relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
             ),
-            tmatrix=tm_fe,
+            tmatrix=tm_fe_l2,
         ),
         energies_fe,
         lmaxt_override=3,

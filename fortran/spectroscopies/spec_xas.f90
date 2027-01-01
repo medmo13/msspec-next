@@ -19,6 +19,10 @@ contains
 
   subroutine xas_for_pol(req, mlfli_e1, tmat, abs_idx, abs_typ, tau, pol_vec, c_xas, &
                          sig_tot, sig_atom)
+    ! Optical-theorem dipole contraction using the Hermitian form conjg(dvec)*tau*dvec.
+    ! For real XC potentials (where radial dipole integrals are real), this is exact.
+    ! Note: a complex-symmetric (unconjugated rad) contraction requires the matching
+    ! irregular radial single-site Green's function term to cancel the complex rad phase.
     type(ped_request_t), intent(in) :: req
     complex(wp), intent(in) :: mlfli_e1(-req%li:req%li, -(req%li + 1_i32):(req%li + 1_i32), &
                                         0:(req%li + 1_i32), 3)

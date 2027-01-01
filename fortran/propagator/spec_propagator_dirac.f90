@@ -495,22 +495,31 @@ contains
     end do
   end subroutine solve_tau_dirac_se_re
 
-  subroutine orthonormalize_block_mgs(w_in, n_rows, n_cols, norm_thresh, q_out, r_out, rank_out)
+  subroutine orthonormalize_block_mgs(w_in, n_rows, n_cols, norm_thresh, q_out, r_out, rank_out, &
+                                      ref_norms)
     ! Two-pass Kahan-Parlett modified Gram-Schmidt with rank-revealing column deflation.
+    ! When ref_norms is supplied, each column j is retained if its orthogonalized norm exceeds
+    ! max(norm_thresh * ref_norms(j), 1.0e-30_wp); otherwise norm_thresh is used directly.
     integer(i32), intent(in) :: n_rows, n_cols
     complex(wp), intent(inout) :: w_in(n_rows, n_cols)
     real(wp), intent(in) :: norm_thresh
     complex(wp), intent(out) :: q_out(n_rows, n_cols), r_out(n_cols, n_cols)
     integer(i32), intent(out) :: rank_out
+    real(wp), intent(in), optional :: ref_norms(n_cols)
 
     integer(i32) :: j, i
-    real(wp) :: nrm
+    real(wp) :: nrm, col_thresh
     complex(wp) :: dot_val
 
     r_out = C_ZERO
     q_out = C_ZERO
     rank_out = 0_i32
     do j = 1_i32, n_cols
+      if (present(ref_norms)) then
+        col_thresh = max(norm_thresh * ref_norms(j), 1.0e-30_wp)
+      else
+        col_thresh = norm_thresh
+      end if
       do i = 1_i32, rank_out
         dot_val = dot_product(q_out(:, i), w_in(:, j))
         r_out(i, j) = dot_val
@@ -522,7 +531,7 @@ contains
         w_in(:, j) = w_in(:, j) - dot_val * q_out(:, i)
       end do
       nrm = sqrt(real(dot_product(w_in(:, j), w_in(:, j)), wp))
-      if (nrm > norm_thresh) then
+      if (nrm > col_thresh) then
         rank_out = rank_out + 1_i32
         q_out(:, rank_out) = w_in(:, j) / nrm
         r_out(rank_out, j) = cmplx(nrm, 0.0_wp, kind=wp)
@@ -533,9 +542,9 @@ contains
   subroutine solve_tau_dirac_gmres(clu, dtmat, k_eff, lf_max, restart_m, max_iter, tol, &
                                    legacy_compat, tau_dirac, d_offsets, ierr, lf1_in, istep_in)
     ! Restarted Block-GMRES(m) solver for (I - T_dirac * G_dirac) * tau = T_dirac.
-    ! Solves all active emitter columns jointly using BLAS-3 apply_td_gd_batch on the
-    ! 4x-smaller scalar propagator G_sc, rank-revealing two-pass Kahan-Parlett MGS,
-    ! and LAPACK zgels for the small block Hessenberg least-squares problem.
+    ! Solves all active emitter columns jointly using column-equilibrated RHS blocks,
+    ! BLAS-3 apply_td_gd_batch on the 4x-smaller scalar propagator G_sc, rank-revealing
+    ! two-pass Kahan-Parlett MGS, and LAPACK zgels for the block Hessenberg least-squares solve.
     type(cluster_t), intent(in) :: clu
     type(dirac_tmatrix_t), intent(in) :: dtmat
     complex(wp), intent(in) :: k_eff
@@ -550,12 +559,12 @@ contains
     complex(wp), allocatable :: w_blk(:, :), q_tmp(:, :), v_basis(:, :), h_mat(:, :), h_blk(:, :)
     complex(wp), allocatable :: b0_mat(:, :), h_work(:, :), g_work(:, :), work(:), y_sol(:, :)
     complex(wp), allocatable :: r_tri(:, :)
-    real(wp), allocatable :: b_norms(:)
+    real(wp), allocatable :: b_norms(:), w_raw_norms(:), unit_norms(:)
     integer(i32), allocatable :: sc_offsets(:), act_cols(:), blk_start(:), blk_size(:)
     integer(i32) :: nat, n_tot_d, abs_typ, nch_f, p_act, col, c_idx, alloc_stat
     integer(i32) :: max_basis, max_blk_steps, max_cycles, cyc, n_blk, k_cols, r_cur, r_next
     integer(i32) :: s_cur, n_rows_h, lwork, info, total_iters
-    real(wp) :: max_b_norm, nrm_c, max_rel_res, res_c, norm_thresh
+    real(wp) :: nrm_c, max_rel_res, res_c, rel_thresh
     complex(wp) :: neg_one, work_query(1)
 
     ierr = MSSPEC_OK
@@ -587,28 +596,27 @@ contains
     tau_dirac = C_ZERO
 
     p_act = 0_i32
-    max_b_norm = 0.0_wp
     do col = 1_i32, nch_f
       nrm_c = sqrt(real(dot_product(rhs(:, col), rhs(:, col)), wp))
       if (nrm_c > 1.0e-30_wp) then
         p_act = p_act + 1_i32
         act_cols(p_act) = col
-        if (nrm_c > max_b_norm) max_b_norm = nrm_c
       end if
     end do
     if (p_act == 0_i32) return
 
-    norm_thresh = 1.0e-14_wp * max_b_norm
+    rel_thresh = 1.0e-14_wp
     neg_one = (-1.0_wp, 0.0_wp)
-    ! Cap Krylov basis dimension for fast orthogonalization and bounded memory
-    max_blk_steps = max(2_i32, min(restart_m, 12_i32))
+    ! Honor caller restart_m up to bounded basis budget (no silent <= 12 clamp)
+    max_blk_steps = max(2_i32, restart_m)
     max_basis = min(n_tot_d, max(2_i32 * p_act, min(max_blk_steps * p_act, 640_i32)))
     max_blk_steps = max(1_i32, max_basis / p_act)
     max_cycles = max(1_i32, (max(max_iter, max_blk_steps) + max_blk_steps - 1_i32) / max_blk_steps)
 
     allocate(b_act(n_tot_d, p_act), x_blk(n_tot_d, p_act), ax_blk(n_tot_d, p_act), &
              w_blk(n_tot_d, p_act), q_tmp(n_tot_d, p_act), r_tri(p_act, p_act), &
-             b_norms(p_act), v_basis(n_tot_d, max_basis + p_act), &
+             b_norms(p_act), w_raw_norms(p_act), unit_norms(p_act), &
+             v_basis(n_tot_d, max_basis + p_act), &
              h_mat(max_basis + p_act, max_basis), h_blk(p_act, p_act), &
              b0_mat(p_act, p_act), h_work(max_basis + p_act, max_basis), &
              g_work(max_basis + p_act, p_act), y_sol(max_basis, p_act), &
@@ -618,12 +626,16 @@ contains
       return
     end if
 
+    ! Column-equilibrate active RHS columns so deflation thresholds are scale-invariant
     do c_idx = 1_i32, p_act
-      b_act(:, c_idx) = rhs(:, act_cols(c_idx))
-      b_norms(c_idx) = sqrt(real(dot_product(b_act(:, c_idx), b_act(:, c_idx)), wp))
+      b_norms(c_idx) = sqrt(real(dot_product(rhs(:, act_cols(c_idx)), &
+                                             rhs(:, act_cols(c_idx))), wp))
+      b_act(:, c_idx) = rhs(:, act_cols(c_idx)) / b_norms(c_idx)
     end do
-    ! Initial guess X_0 = B (exact single-scattering solution)
+    unit_norms = 1.0_wp
+    ! Initial guess X_0 = B_act (exact single-scattering solution)
     x_blk = b_act
+    y_sol = C_ZERO
     h_work = C_ZERO
     g_work = C_ZERO
 
@@ -645,18 +657,20 @@ contains
 
       max_rel_res = 0.0_wp
       do c_idx = 1_i32, p_act
-        res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp)) / b_norms(c_idx)
+        res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
         if (res_c > max_rel_res) max_rel_res = res_c
       end do
       if (max_rel_res <= tol) exit
 
-      call orthonormalize_block_mgs(w_blk, n_tot_d, p_act, norm_thresh, q_tmp, r_tri, r_cur)
+      call orthonormalize_block_mgs(w_blk, n_tot_d, p_act, rel_thresh, q_tmp, r_tri, r_cur, &
+                                    unit_norms)
       if (r_cur == 0_i32) exit
 
       v_basis(:, 1:r_cur) = q_tmp(:, 1:r_cur)
       b0_mat = C_ZERO
       b0_mat(1:r_cur, 1:p_act) = r_tri(1:r_cur, 1:p_act)
       h_mat = C_ZERO
+      y_sol = C_ZERO
       blk_start(1) = 1_i32
       blk_size(1) = r_cur
       k_cols = r_cur
@@ -672,6 +686,9 @@ contains
         call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, &
                                v_basis(:, s_cur:s_cur + r_cur - 1_i32), ax_blk(:, 1:r_cur))
         w_blk(:, 1:r_cur) = v_basis(:, s_cur:s_cur + r_cur - 1_i32) - ax_blk(:, 1:r_cur)
+        do c_idx = 1_i32, r_cur
+          w_raw_norms(c_idx) = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
+        end do
 
         ! Two-pass Kahan-Parlett block MGS via BLAS-3 zgemm against all previous basis columns
         call zgemm("C", "N", k_cols, r_cur, n_tot_d, C_ONE, v_basis, n_tot_d, &
@@ -687,8 +704,9 @@ contains
             h_mat(1:k_cols, s_cur:s_cur + r_cur - 1_i32) + &
             h_work(1:k_cols, s_cur:s_cur + r_cur - 1_i32)
 
-        call orthonormalize_block_mgs(w_blk(:, 1:r_cur), n_tot_d, r_cur, norm_thresh, &
-                                      q_tmp(:, 1:r_cur), h_blk(1:r_cur, 1:r_cur), r_next)
+        call orthonormalize_block_mgs(w_blk(:, 1:r_cur), n_tot_d, r_cur, rel_thresh, &
+                                      q_tmp(:, 1:r_cur), h_blk(1:r_cur, 1:r_cur), r_next, &
+                                      w_raw_norms(1:r_cur))
         if (r_next > 0_i32) then
           v_basis(:, k_cols + 1_i32:k_cols + r_next) = q_tmp(:, 1:r_next)
           h_mat(k_cols + 1_i32:k_cols + r_next, s_cur:s_cur + r_cur - 1_i32) = &
@@ -700,7 +718,7 @@ contains
         blk_size(n_blk + 1_i32) = r_next
 
         ! Solve small least-squares problem periodically (and on exit) to cut zgels overhead
-        if (r_next == 0_i32 .or. n_blk == max_blk_steps .or. k_cols + r_next > max_basis .or. &
+        if (r_next == 0_i32 .or. n_blk >= max_blk_steps .or. k_cols + r_next > max_basis .or. &
             mod(n_blk, 2_i32) == 0_i32 .or. total_iters >= max_iter) then
           h_work(1:n_rows_h, 1:k_cols) = h_mat(1:n_rows_h, 1:k_cols)
           g_work(1:n_rows_h, 1:p_act) = C_ZERO
@@ -717,15 +735,15 @@ contains
           if (n_rows_h > k_cols) then
             do c_idx = 1_i32, p_act
               res_c = sqrt(real(dot_product(g_work(k_cols + 1_i32:n_rows_h, c_idx), &
-                                            g_work(k_cols + 1_i32:n_rows_h, c_idx)), wp)) / &
-                      b_norms(c_idx)
+                                            g_work(k_cols + 1_i32:n_rows_h, c_idx)), wp))
               if (res_c > max_rel_res) max_rel_res = res_c
             end do
           end if
           if (max_rel_res <= tol) exit
         end if
 
-        if (r_next == 0_i32 .or. k_cols + r_next > max_basis) exit
+        if (r_next == 0_i32 .or. n_blk >= max_blk_steps .or. k_cols + r_next > max_basis .or. &
+            total_iters >= max_iter) exit
         k_cols = k_cols + r_next
       end do
 
@@ -743,13 +761,13 @@ contains
     w_blk = b_act - (x_blk - ax_blk)
     max_rel_res = 0.0_wp
     do c_idx = 1_i32, p_act
-      res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp)) / b_norms(c_idx)
+      res_c = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
       if (res_c > max_rel_res) max_rel_res = res_c
     end do
     if (max_rel_res > tol) ierr = MSSPEC_ERR_NOT_CONVERGED
 
     do c_idx = 1_i32, p_act
-      tau_dirac(:, act_cols(c_idx)) = x_blk(:, c_idx)
+      tau_dirac(:, act_cols(c_idx)) = b_norms(c_idx) * x_blk(:, c_idx)
     end do
   end subroutine solve_tau_dirac_gmres
 

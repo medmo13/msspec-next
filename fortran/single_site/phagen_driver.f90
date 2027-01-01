@@ -454,12 +454,12 @@ contains
                   (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
       end do
       call integrcm_c(rid(1:kx), dh, kx, cri(1:kx), 1_i32)
-      dmxx(i) = (cri(kx) / ramf_abs(np))**2 * real(l0i - 1_i32 + i, wp)
+      dmxx(i) = (cri(kx) / ramf_abs(np)) * sqrt(k_rel / PI_PH)
     end do
     if (l0i > 0_i32) then
-      rad_minus_out = sqrt(dmxx(1) * k_rel / PI_PH / real(l0i, wp))
+      rad_minus_out = dmxx(1)
     end if
-    rad_plus_out = sqrt(dmxx(2) * k_rel / PI_PH / real(l0i + 1_i32, wp))
+    rad_plus_out = dmxx(2)
     ierr = MSSPEC_OK
   end subroutine phagen_compute_dirac
 
@@ -498,7 +498,7 @@ contains
     complex(wp) :: ev, k_rel, arg, ramf_tmp, tl_tmp, dx_norm, dmxx(2)
     real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), c_inv2, b_val, db_dummy
     integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, np, alloc_stat, kmax_n, j_ll
-    integer(i32) :: i1, i2, i3
+    integer(i32) :: i1, i2, i3, k_mt
     integer(i32) :: lmax_na, lmax_abs_calc, nk_na, ik, kappa, nk_tot, nch_na, nch_max
 
     nk_tot = n_dirac_kappa(lmaxt)
@@ -629,15 +629,23 @@ contains
         allocate(b_hs(kmax_n))
         call compute_lsda_bxc_radial(kmax_n, mt%r_hs(1:kmax_n, na), mt%rho_tot(1:kmax_n, na), &
                                      mt%rs_type(na), b_xc_type_ry(na), b_hs)
-        b_prof(1:kmx_n) = 0.0_wp
-        do j_ll = 1_i32, kmx_n
-          if (mt%rx_ll(j_ll, na) <= mt%rs_type(na)) then
-            call phagen_nearest_1d(mt%r_hs(1:kmax_n, na), kmax_n, mt%rx_ll(j_ll, na), i1, i2, i3)
-            call dinterp_real(mt%r_hs([i1, i2, i3], na), b_hs([i1, i2, i3]), 3_i32, &
-                              mt%rx_ll(j_ll, na), b_val, db_dummy, .false.)
-            b_prof(j_ll) = b_val
-          end if
+        ! Restrict interpolation stencil to strictly interior knots (r_hs <= r_mt)
+        ! to avoid Gibbs overshoot across the step discontinuity at r_mt.
+        k_mt = 0_i32
+        do j_ll = 1_i32, kmax_n
+          if (mt%r_hs(j_ll, na) <= mt%rs_type(na)) k_mt = j_ll
         end do
+        b_prof(1:kmx_n) = 0.0_wp
+        if (k_mt >= 3_i32) then
+          do j_ll = 1_i32, kmx_n
+            if (mt%rx_ll(j_ll, na) <= mt%rs_type(na)) then
+              call phagen_nearest_1d(mt%r_hs(1:k_mt, na), k_mt, mt%rx_ll(j_ll, na), i1, i2, i3)
+              call dinterp_real(mt%r_hs([i1, i2, i3], na), b_hs([i1, i2, i3]), 3_i32, &
+                                mt%rx_ll(j_ll, na), b_val, db_dummy, .false.)
+              b_prof(j_ll) = b_val
+            end if
+          end do
+        end if
         deallocate(b_hs)
       else
         b_prof(1:kmx_n) = b_xc_type_ry(na)
@@ -687,10 +695,10 @@ contains
                   (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
       end do
       call integrcm_c(rid(1:kx), dh, kx, cri(1:kx), 1_i32)
-      dmxx(i) = (cri(kx) / ramf_abs(np))**2 * real(l0i - 1_i32 + i, wp)
+      dmxx(i) = (cri(kx) / ramf_abs(np)) * sqrt(k_rel / PI_PH)
     end do
-    if (l0i > 0_i32) rad_minus_out = sqrt(dmxx(1) * k_rel / PI_PH / real(l0i, wp))
-    rad_plus_out = sqrt(dmxx(2) * k_rel / PI_PH / real(l0i + 1_i32, wp))
+    if (l0i > 0_i32) rad_minus_out = dmxx(1)
+    rad_plus_out = dmxx(2)
     ierr = MSSPEC_OK
   end subroutine phagen_compute_dirac_magnetic
 

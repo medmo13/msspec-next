@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 from msspec._capi import get_capi
 from msspec.cluster import Cluster
 from msspec.config import (
+    ExchangeCorrelation,
     MeanFreePathModel,
     MSAlgorithm,
     MuffinTinConfig,
@@ -40,7 +42,11 @@ class XASConfig:
     level: str
     polarization: str | tuple[complex, complex, complex] = "isotropic"
     muffin_tin: MuffinTinConfig = field(default_factory=MuffinTinConfig)
-    tmatrix: TMatrixConfig = field(default_factory=TMatrixConfig)
+    tmatrix: TMatrixConfig = field(
+        default_factory=lambda: TMatrixConfig(
+            exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_REAL
+        )
+    )
     solver: SolverConfig = field(default_factory=SolverConfig)
     photon_energy_ev: float | None = None
 
@@ -248,7 +254,19 @@ def run_xas_point(
     )
     if ierr != 0:
         raise RuntimeError(f"msspec_xas_point failed with ierr={ierr}")
-    return float(sig_p[0]), float(sig0_p[0])
+    sig_val = float(sig_p[0])
+    sig0_val = float(sig0_p[0])
+    if sig_val < 0.0 or sig0_val < 0.0:
+        warnings.warn(
+            f"Negative XAS cross section (sigma={sig_val:.3e}, sigma0={sig0_val:.3e}) at "
+            f"E_k={kinetic_energy_ev:.2f} eV with exchange_correlation="
+            f"{config.tmatrix.exchange_correlation.value!r}. Low-energy complex optical "
+            "potentials can violate unitarity (|S_l| > 1); consider "
+            "ExchangeCorrelation.HEDIN_LUNDQVIST_REAL.",
+            UserWarning,
+            stacklevel=2,
+        )
+    return sig_val, sig0_val
 
 
 def run_xas_dirac_point(
@@ -399,7 +417,19 @@ def run_xas_dirac_point(
         )
     if ierr != 0:
         raise RuntimeError(f"msspec_xas_dirac_point failed with ierr={ierr}")
-    return float(sig_p[0]), float(sig0_p[0])
+    sig_val = float(sig_p[0])
+    sig0_val = float(sig0_p[0])
+    if sig_val < 0.0 or sig0_val < 0.0:
+        warnings.warn(
+            f"Negative Dirac XAS cross section (sigma={sig_val:.3e}, sigma0={sig0_val:.3e}) at "
+            f"E_k={kinetic_energy_ev:.2f} eV with exchange_correlation="
+            f"{config.tmatrix.exchange_correlation.value!r}. Low-energy complex optical "
+            "potentials can violate unitarity (|S_l| > 1); consider "
+            "ExchangeCorrelation.HEDIN_LUNDQVIST_REAL.",
+            UserWarning,
+            stacklevel=2,
+        )
+    return sig_val, sig0_val
 
 
 def run_xas(
@@ -667,6 +697,7 @@ def xmcd_sum_rules(
     n_holes: float,
     polarization_degree: float = 1.0,
     step_edge_subtract: bool = True,
+    step_edge_mode: str = "auto",
 ) -> XMCDSumRuleResult:
     """Apply the Thole-Carra-Chen L2,3 XMCD sum rules to extract m_orb and m_spin_eff.
 
@@ -677,6 +708,12 @@ def xmcd_sum_rules(
       ``m_orb = -4 q n_h / (3 r)``
       ``m_spin_eff = -(6 p - 4 q) n_h / r``
       ``m_orb / m_spin_eff = 2 q / (9 p - 6 q)``
+
+    ``step_edge_mode`` controls the isotropic continuum step subtraction:
+      - ``"auto"`` (default): ``"combined"`` if ``step_edge_subtract=True`` else ``"none"``
+      - ``"combined"``: two-step (2/3, 1/3) arctangent spanning L3 and L2
+      - ``"separate_edges"``: independent arctangent step fitted on L3 and on L2
+      - ``"none"``: no step subtraction
     """
     if n_holes <= 0.0:
         raise ValueError(f"n_holes must be > 0, got {n_holes}")
@@ -684,6 +721,16 @@ def xmcd_sum_rules(
         raise ValueError(f"polarization_degree must be in (0, 1], got {polarization_degree}")
     if l3.energies_ev.size < 2 or l2.energies_ev.size < 2:
         raise ValueError("Both L3 and L2 XMCD spectra must contain at least 2 energy points")
+    if step_edge_mode not in {"auto", "combined", "separate_edges", "none"}:
+        raise ValueError(
+            f"step_edge_mode must be one of 'auto', 'combined', 'separate_edges', 'none'; "
+            f"got {step_edge_mode!r}"
+        )
+    mode = (
+        ("combined" if step_edge_subtract else "none")
+        if step_edge_mode == "auto"
+        else (step_edge_mode)
+    )
 
     p_raw = float(np.trapezoid(l3.xmcd, l3.energies_ev))
     q_raw = p_raw + float(np.trapezoid(l2.xmcd, l2.energies_ev))
@@ -692,7 +739,7 @@ def xmcd_sum_rules(
 
     s3 = l3.sigma_plus + l3.sigma_minus
     s2 = l2.sigma_plus + l2.sigma_minus
-    if step_edge_subtract:
+    if mode == "combined":
         h_low = float(s3[0])
         h_high = float(s2[-1])
         if h_high > h_low:
@@ -710,6 +757,19 @@ def xmcd_sum_rules(
                 + (1.0 / 3.0) * jump * (0.5 + np.arctan((l2.energies_ev - ec2) / w2) / np.pi)
             )
             s3 = s3 - step3
+            s2 = s2 - step2
+    elif mode == "separate_edges":
+        h3_lo, h3_hi = float(s3[0]), float(s3[-1])
+        if h3_hi > h3_lo:
+            ec3 = float(l3.energies_ev[int(np.argmax(s3))])
+            w3 = max(0.05 * float(l3.energies_ev[-1] - l3.energies_ev[0]), 1e-6)
+            step3 = h3_lo + (h3_hi - h3_lo) * (0.5 + np.arctan((l3.energies_ev - ec3) / w3) / np.pi)
+            s3 = s3 - step3
+        h2_lo, h2_hi = float(s2[0]), float(s2[-1])
+        if h2_hi > h2_lo:
+            ec2 = float(l2.energies_ev[int(np.argmax(s2))])
+            w2 = max(0.05 * float(l2.energies_ev[-1] - l2.energies_ev[0]), 1e-6)
+            step2 = h2_lo + (h2_hi - h2_lo) * (0.5 + np.arctan((l2.energies_ev - ec2) / w2) / np.pi)
             s2 = s2 - step2
     r_val = float(np.trapezoid(s3, l3.energies_ev)) + float(np.trapezoid(s2, l2.energies_ev))
     if abs(r_val) <= 1e-30:

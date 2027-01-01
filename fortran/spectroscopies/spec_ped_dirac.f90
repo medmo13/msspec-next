@@ -3,8 +3,9 @@ module spec_ped_dirac
   ! Computes spin-up, spin-down, total direct/cross signals, and 3D spin polarization
   ! vector P = (Px, Py, Pz) from the coupled (kappa, mu) multiple-scattering operator.
   !
-  ! kappa_i_sel == 0: sum over the full orbital shell li with weight 1/2 (reduces
-  !                   identically to scalar PED when t_{l+1/2} == t_{l-1/2}).
+  ! kappa_i_sel == 0: sum over the full orbital shell li with weight wt_i = 1.0 (each
+  !                   (kappa_i, mu_i) core state enters once, matching scalar PED's
+  !                   unpolarized shell sum in the t_{l+1/2} == t_{l-1/2} limit).
   ! kappa_i_sel != 0: resolve a specific spin-orbit core subshell (e.g., +1 = p1/2, -2 = p3/2).
   use spec_kinds, only: wp, i32
   use spec_constants, only: PI, DEG2RAD, ALPHA_FS, C_I, C_ZERO, &
@@ -90,7 +91,7 @@ contains
     real(wp), intent(out) :: spin_pol_out(:, :)   ! (3, n_pts): Px, Py, Pz
     integer(i32), intent(out) :: ierr
 
-    integer(i32) :: n_pts, nat, abs_idx, abs_typ, lmax_g, nlm_g, nch_i, nch_f
+    integer(i32) :: n_pts, nat, abs_idx, abs_typ, lmax_g, nlm_g, nch_i, nch_f, nch_f_eff, lmax_abs
     integer(i32) :: j_pt, j_at, j_typ, lm_j, ik, kap, l_val, tj, mu, ch_loc, ch_f
     integer(i32) :: two_ms, m_val, ind, oj_d, j_eps, neps, iki, kap_i, tj_i, mu_i
     integer(i32) :: ch_i, off_i, alloc_stat, s_idx
@@ -139,6 +140,8 @@ contains
     if (ierr /= MSSPEC_OK) return
 
     call build_e1_dirac_matrix(req, pi_use, m_rel, nch_i, nch_f)
+    lmax_abs = dtmat%lmax_type(abs_typ)
+    nch_f_eff = min(nch_f, size(tau_d, 2))
 
     allocate(ylm(nlm_g), al_spin(nch_f, 2), bl_spin(nch_f, 2), uj2_use(nat), stat=alloc_stat)
     if (alloc_stat /= 0) then
@@ -191,13 +194,14 @@ contains
       if (dtmat%is_magnetic) then
         allocate(ylm_abs_spin(nch_f, 2))
         ylm_abs_spin = C_ZERO
-        do ik = 1_i32, n_dirac_kappa(req%lf2)
+        do ik = 1_i32, n_dirac_kappa(min(req%lf2, lmax_abs))
           kap = index_to_kappa(ik)
           l_val = kappa_to_l(kap)
           if (l_val < req%lf1 .or. l_val > req%lf2) cycle
           tj = kappa_to_two_j(kap)
           do mu = -tj, tj, 2_i32
             ch_f = dirac_channel_index(kap, mu)
+            if (ch_f > nch_f_eff) cycle
             do two_ms = 1_i32, -1_i32, -2_i32
               s_idx = merge(1_i32, 2_i32, two_ms == 1_i32)
               m_val = (mu - two_ms) / 2_i32
@@ -208,8 +212,8 @@ contains
             end do
           end do
         end do
-        do ch_f = 1_i32, nch_f
-          do ch_loc = 1_i32, nch_f
+        do ch_f = 1_i32, nch_f_eff
+          do ch_loc = 1_i32, nch_f_eff
             al_spin(ch_f, 1) = al_spin(ch_f, 1) + &
                                ylm_abs_spin(ch_loc, 1) * dtmat%t_mat_mag(ch_loc, ch_f, abs_typ)
             al_spin(ch_f, 2) = al_spin(ch_f, 2) + &
@@ -218,13 +222,14 @@ contains
         end do
         deallocate(ylm_abs_spin)
       else
-        do ik = 1_i32, n_dirac_kappa(req%lf2)
+        do ik = 1_i32, n_dirac_kappa(min(req%lf2, lmax_abs))
           kap = index_to_kappa(ik)
           l_val = kappa_to_l(kap)
           if (l_val < req%lf1 .or. l_val > req%lf2) cycle
           tj = kappa_to_two_j(kap)
           do mu = -tj, tj, 2_i32
             ch_f = dirac_channel_index(kap, mu)
+            if (ch_f > nch_f_eff) cycle
             do two_ms = 1_i32, -1_i32, -2_i32
               s_idx = merge(1_i32, 2_i32, two_ms == 1_i32)
               m_val = (mu - two_ms) / 2_i32
@@ -274,7 +279,7 @@ contains
               if (abs(m_val) > l_val) cycle
               cg_v = cg_spin_angular(kap, mu, two_ms)
               ind = l_val * (l_val + 1_i32) + m_val + 1_i32
-              do ch_f = 1_i32, nch_f
+              do ch_f = 1_i32, nch_f_eff
                 bl_spin(ch_f, s_idx) = bl_spin(ch_f, s_idx) + &
                                        tau_d(ch_loc, ch_f) * (att_m * cg_v * ylm(ind))
               end do
