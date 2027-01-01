@@ -7,8 +7,10 @@ extern "C" {
 #endif
 
 typedef struct {
+    int32_t struct_size;
     int32_t n_atoms;
     int32_t absorber_idx;
+    int32_t pad_;
     double z_surf;
     const double *coords;
     const int32_t *atom_type;
@@ -19,10 +21,12 @@ typedef struct {
 } msspec_cluster_desc_t;
 
 typedef struct {
+    int32_t struct_size;
     int32_t n_types;
     int32_t lmax_global;
     int32_t ipotc;
     int32_t is_magnetic;
+    int32_t pad_;
     double k_re;
     double k_im;
     const int32_t *lmax_type;
@@ -30,6 +34,7 @@ typedef struct {
 } msspec_tmatrix_desc_t;
 
 typedef struct {
+    int32_t struct_size;
     int32_t algorithm;
     int32_t n_scat;
     int32_t i_ren;
@@ -41,6 +46,7 @@ typedef struct {
     int32_t legacy_compat;
     int32_t idwsph;
     int32_t iatts;
+    int32_t num_threads;
     int32_t pad_;
     double ren_omega_re;
     double ren_omega_im;
@@ -50,6 +56,7 @@ typedef struct {
 } msspec_solver_desc_t;
 
 typedef struct {
+    int32_t struct_size;
     int32_t li;
     int32_t lf1;
     int32_t lf2;
@@ -58,6 +65,7 @@ typedef struct {
     int32_t ipol;
     int32_t imod;
     int32_t scan_is_theta;
+    int32_t pad_head_;
     double e_kin;
     double e_photon;
     double v_int;
@@ -74,11 +82,15 @@ typedef struct {
     double irreg_plus_re;
     double irreg_plus_im;
     int32_t irreg_mag_nch;
-    int32_t pad_irreg_;
+    int32_t rad_rel_len;
+    int32_t flags;
+    int32_t pad_tail_;
     const double _Complex *irreg_mag;
+    const double _Complex *rad_rel;
 } msspec_ped_desc_t;
 
 typedef struct {
+    int32_t struct_size;
     int32_t n_atoms;
     int32_t n_types;
     int32_t lmaxt;
@@ -90,6 +102,7 @@ typedef struct {
     int32_t lmax_mode;
     int32_t use_nr_limit;
     int32_t b_xc_mode;
+    int32_t flags;
     int32_t pad_;
     double e_kin_ry;
     double gamma_ry;
@@ -108,12 +121,14 @@ typedef struct {
 } msspec_phagen_desc_t;
 
 typedef struct {
+    int32_t struct_size;
     int32_t n_types;
     int32_t nr_max;
     int32_t lmaxt;
     int32_t ihole;
     int32_t l0i;
     int32_t use_nr_limit;
+    int32_t flags;
     double e_ry;
     double vcon_re_ry;
     double vcon_im_ry;
@@ -127,7 +142,19 @@ typedef struct {
     const double *phi_m_rad;
 } msspec_ext_pot_desc_t;
 
+typedef struct {
+    int32_t struct_size;
+    int32_t method;
+    int32_t max_iter;
+    int32_t block_size;
+    int32_t legacy_compat;
+    int32_t pad_;
+    double tol;
+} msspec_eig_desc_t;
+
 int32_t msspec_abi_version(void);
+int32_t msspec_capi_struct_sizes(int32_t *sizes_out);
+int32_t msspec_last_error(char *buf, int32_t buf_len);
 
 int32_t msspec_ylm_all(
     int32_t lmax,
@@ -175,19 +202,9 @@ int32_t msspec_snell_refract(
 );
 
 int32_t msspec_eig_spectral_radius(
-    int32_t n_atoms,
-    int32_t absorber_idx,
-    const double *coords,
-    const int32_t *atom_type,
-    int32_t n_types,
-    int32_t lmax_global,
-    const int32_t *lmax_type,
-    double k_re,
-    double k_im,
-    const double _Complex *tl_flat,
-    int32_t legacy_compat,
-    int32_t max_iter,
-    double tol,
+    const msspec_cluster_desc_t *clu,
+    const msspec_tmatrix_desc_t *tmat,
+    const msspec_eig_desc_t *eig,
     double *rho_out,
     int32_t *n_iter_out
 );
@@ -243,7 +260,10 @@ int32_t msspec_lsda_bxc_profile(
     double *b_xc_ry_out
 );
 
-/* Struct-based spectroscopy & phagen entry points (ABI v15). */
+/* Struct-based spectroscopy & phagen entry points (ABI v17, frozen through v0.1.0).
+ * All phagen outputs are returned directly in the MsSpec propagator convention
+ * (no caller conjugation or azimuthal negation required).
+ */
 
 int32_t msspec_ped_scan(
     const msspec_cluster_desc_t *clu,
@@ -339,11 +359,6 @@ int32_t msspec_phagen_compute(
     double *eftr_out
 );
 
-/* When desc->b_xc_type_ry is NULL, computes non-magnetic Dirac T-matrix.
- * When non-NULL, rotates with -phi_m_rad internally (caller conjugates t_mat_mag_out
- * to match +phi_m_rad in the MsSpec convention). t_mat_mag_out may be NULL when
- * desc->b_xc_type_ry is NULL. irreg_out (length 2) may be NULL.
- */
 int32_t msspec_phagen_compute_dirac(
     const msspec_phagen_desc_t *desc,
     int32_t *lmax_type_out,
@@ -368,6 +383,56 @@ int32_t msspec_phagen_compute_dirac_from_potential(
     double _Complex *t_mat_mag_out,
     double _Complex *rad_out,
     double _Complex *irreg_mag_out
+);
+
+/* Two-stage muffin-tin context cache (opaque handle). */
+int32_t msspec_mt_context_create(
+    const msspec_phagen_desc_t *desc,
+    void **ctx_out
+);
+
+int32_t msspec_mt_context_destroy(void *ctx);
+
+int32_t msspec_mt_context_eval_scalar(
+    void *ctx,
+    int32_t lmaxt,
+    int32_t i_relc,
+    int32_t lmax_mode,
+    double e_kin_ry,
+    double gamma_ry,
+    int32_t *lmax_type_out,
+    double *k_re_out,
+    double *k_im_out,
+    double _Complex *tl_out,
+    double _Complex *rad_out,
+    double _Complex *irreg_out,
+    double *vcon_re_out,
+    double *vcon_im_out,
+    double *eftr_out
+);
+
+int32_t msspec_mt_context_eval_dirac(
+    void *ctx,
+    int32_t lmaxt,
+    int32_t lmax_mode,
+    int32_t use_nr_limit,
+    double e_kin_ry,
+    double gamma_ry,
+    const double *b_xc_type_ry,
+    int32_t b_xc_mode,
+    const double *theta_m_rad,
+    const double *phi_m_rad,
+    int32_t *lmax_type_out,
+    double *k_re_out,
+    double *k_im_out,
+    double _Complex *tl_kappa_out,
+    double _Complex *t_mat_mag_out,
+    double _Complex *rad_out,
+    double _Complex *irreg_out,
+    double _Complex *irreg_mag_out,
+    double *vcon_re_out,
+    double *vcon_im_out,
+    double *eftr_out
 );
 
 #ifdef __cplusplus

@@ -1,4 +1,4 @@
-"""Low-level cffi ABI bindings to libmsspec_spec."""
+"""Low-level cffi ABI bindings to libmsspec_spec (ABI v17)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 16
+EXPECTED_ABI_VERSION = 17
 
 
 def _library_filename() -> str:
@@ -96,6 +96,26 @@ def get_capi() -> _CAPI:
     return _INSTANCE
 
 
+def get_last_error(capi: _CAPI | None = None) -> tuple[int, str]:
+    """Return thread-local ``(error_code, message)`` from ``libmsspec_spec``."""
+    handle = get_capi() if capi is None else capi
+    buf = handle.ffi.new("char[256]")
+    code = int(handle.lib.msspec_last_error(buf, 256))
+    raw = handle.ffi.string(buf)
+    msg = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+    return code, msg
+
+
+def raise_for_capi_error(func_name: str, ierr: int, capi: _CAPI | None = None) -> None:
+    """Raise ``RuntimeError`` enriched with thread-local ``msspec_last_error``."""
+    if ierr == 0:
+        return
+    _, detail = get_last_error(capi)
+    if detail:
+        raise RuntimeError(f"{func_name} failed with ierr={ierr}: {detail}")
+    raise RuntimeError(f"{func_name} failed with ierr={ierr}")
+
+
 @contextmanager
 def single_thread_blas() -> Iterator[None]:
     """Limit BLAS/OpenMP thread pools to 1 thread to prevent oversubscription."""
@@ -127,8 +147,10 @@ def pack_cluster_desc(
     desc = ffi.new(
         "msspec_cluster_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_cluster_desc_t")),
             "n_atoms": int(n_atoms),
             "absorber_idx": int(absorber_idx_1based),
+            "pad_": 0,
             "z_surf": float(z_surf),
             "coords": ffi.cast("double *", coords_f.ctypes.data),
             "atom_type": ffi.cast("int32_t *", atypes_1based.ctypes.data),
@@ -158,10 +180,12 @@ def pack_tmatrix_desc(
     desc = ffi.new(
         "msspec_tmatrix_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_tmatrix_desc_t")),
             "n_types": int(n_types),
             "lmax_global": int(lmax_global),
             "ipotc": int(ipotc),
             "is_magnetic": 1 if is_magnetic else 0,
+            "pad_": 0,
             "k_re": float(k_wave.real),
             "k_im": float(k_wave.imag),
             "lmax_type": ffi.cast("int32_t *", lmax_type.ctypes.data),
@@ -186,14 +210,17 @@ def pack_solver_desc(
     legacy_compat: int = 0,
     idwsph: int = 0,
     iatts: int = 1,
+    num_threads: int = 0,
     ren_omega: complex = 1.0 + 0.0j,
     gmres_tol: float = 1e-10,
     xmfp0: float = 15.0,
 ) -> Any:
     """Allocate a ``msspec_solver_desc_t`` descriptor."""
-    return capi.ffi.new(
+    ffi = capi.ffi
+    return ffi.new(
         "msspec_solver_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_solver_desc_t")),
             "algorithm": int(algorithm),
             "n_scat": int(n_scat),
             "i_ren": int(i_ren),
@@ -205,6 +232,7 @@ def pack_solver_desc(
             "legacy_compat": int(legacy_compat),
             "idwsph": int(idwsph),
             "iatts": int(iatts),
+            "num_threads": int(num_threads),
             "pad_": 0,
             "ren_omega_re": float(ren_omega.real),
             "ren_omega_im": float(ren_omega.imag),
@@ -230,6 +258,8 @@ def pack_ped_desc(
     irreg_minus: complex = 0.0j,
     irreg_plus: complex = 0.0j,
     irreg_mag: Any | None = None,
+    rad_rel: Any | None = None,
+    flags: int = 0,
     kappa_i_sel: int = 0,
     ipol: int = 0,
     imod: int = 1,
@@ -245,9 +275,14 @@ def pack_ped_desc(
     irreg_mag_ptr = (
         ffi.NULL if irreg_mag is None else ffi.cast("double _Complex *", irreg_mag.ctypes.data)
     )
+    rad_rel_len = 0 if rad_rel is None else int(rad_rel.size)
+    rad_rel_ptr = (
+        ffi.NULL if rad_rel is None else ffi.cast("double _Complex *", rad_rel.ctypes.data)
+    )
     return ffi.new(
         "msspec_ped_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_ped_desc_t")),
             "li": int(li),
             "lf1": int(lf1),
             "lf2": int(lf2),
@@ -256,6 +291,7 @@ def pack_ped_desc(
             "ipol": int(ipol),
             "imod": int(imod),
             "scan_is_theta": int(scan_is_theta),
+            "pad_head_": 0,
             "e_kin": float(e_kin),
             "e_photon": float(e_photon),
             "v_int": float(v_int),
@@ -272,8 +308,11 @@ def pack_ped_desc(
             "irreg_plus_re": float(irreg_plus.real),
             "irreg_plus_im": float(irreg_plus.imag),
             "irreg_mag_nch": irreg_mag_nch,
-            "pad_irreg_": 0,
+            "rad_rel_len": rad_rel_len,
+            "flags": int(flags),
+            "pad_tail_": 0,
             "irreg_mag": irreg_mag_ptr,
+            "rad_rel": rad_rel_ptr,
         },
     )
 
@@ -301,6 +340,7 @@ def pack_phagen_desc(
     ion_arr: Any,
     use_nr_limit: int = 0,
     b_xc_mode: int = 0,
+    flags: int = 0,
     b_xc_type_ry: Any | None = None,
     theta_m_rad: Any | None = None,
     phi_m_rad: Any | None = None,
@@ -319,6 +359,7 @@ def pack_phagen_desc(
     desc = ffi.new(
         "msspec_phagen_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_phagen_desc_t")),
             "n_atoms": int(n_atoms),
             "n_types": int(n_types),
             "lmaxt": int(lmaxt),
@@ -330,6 +371,7 @@ def pack_phagen_desc(
             "lmax_mode": int(lmax_mode),
             "use_nr_limit": int(use_nr_limit),
             "b_xc_mode": int(b_xc_mode),
+            "flags": int(flags),
             "pad_": 0,
             "e_kin_ry": float(e_kin_ry),
             "gamma_ry": float(gamma_ry),
@@ -382,18 +424,21 @@ def pack_ext_pot_desc(
     theta_m_rad: Any,
     phi_m_rad: Any,
     use_nr_limit: int = 0,
+    flags: int = 0,
 ) -> tuple[Any, tuple[Any, ...]]:
     """Allocate a ``msspec_ext_pot_desc_t`` with keepalive tuple for referenced buffers."""
     ffi = capi.ffi
     desc = ffi.new(
         "msspec_ext_pot_desc_t *",
         {
+            "struct_size": int(ffi.sizeof("msspec_ext_pot_desc_t")),
             "n_types": int(n_types),
             "nr_max": int(nr_max),
             "lmaxt": int(lmaxt),
             "ihole": int(ihole),
             "l0i": int(l0i),
             "use_nr_limit": int(use_nr_limit),
+            "flags": int(flags),
             "e_ry": float(e_ry),
             "vcon_re_ry": float(vcon_re_ry),
             "vcon_im_ry": float(vcon_im_ry),
@@ -409,3 +454,28 @@ def pack_ext_pot_desc(
     )
     keep = (z_types, nr_type, r_mt_bohr, r_mesh_bohr, v_avg_ry, b_xc_ry, theta_m_rad, phi_m_rad)
     return desc, keep
+
+
+def pack_eig_desc(
+    capi: _CAPI,
+    *,
+    method: int = 0,
+    max_iter: int = 200,
+    block_size: int = 6,
+    legacy_compat: int = 0,
+    tol: float = 1e-10,
+) -> Any:
+    """Allocate a ``msspec_eig_desc_t`` descriptor."""
+    ffi = capi.ffi
+    return ffi.new(
+        "msspec_eig_desc_t *",
+        {
+            "struct_size": int(ffi.sizeof("msspec_eig_desc_t")),
+            "method": int(method),
+            "max_iter": int(max_iter),
+            "block_size": int(block_size),
+            "legacy_compat": int(legacy_compat),
+            "pad_": 0,
+            "tol": float(tol),
+        },
+    )

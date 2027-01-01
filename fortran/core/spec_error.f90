@@ -1,4 +1,5 @@
 module spec_error
+  use, intrinsic :: iso_c_binding, only: c_int32_t, c_char, c_null_char
   use spec_kinds, only: i32
   implicit none
   private
@@ -9,6 +10,14 @@ module spec_error
   integer(i32), parameter, public :: MSSPEC_ERR_NUMERIC = 3_i32
   integer(i32), parameter, public :: MSSPEC_ERR_NOT_CONVERGED = 4_i32
 
+  interface
+    subroutine msspec_set_last_error_c(code, msg) bind(C, name="msspec_set_last_error")
+      import :: c_int32_t, c_char
+      integer(c_int32_t), value, intent(in) :: code
+      character(kind=c_char), intent(in) :: msg(*)
+    end subroutine msspec_set_last_error_c
+  end interface
+
   type, public :: error_t
     integer(i32) :: code = MSSPEC_OK
     character(len=256) :: message = ""
@@ -18,7 +27,24 @@ module spec_error
     procedure :: clear => error_clear
   end type error_t
 
+  public :: set_last_error
+
 contains
+
+  subroutine set_last_error(code, message)
+    integer(i32), intent(in) :: code
+    character(len=*), intent(in) :: message
+    character(kind=c_char), allocatable :: cbuf(:)
+    integer(i32) :: n, i
+
+    n = min(len_trim(message), 255_i32)
+    allocate(cbuf(n + 1_i32))
+    do i = 1_i32, n
+      cbuf(i) = message(i:i)
+    end do
+    cbuf(n + 1_i32) = c_null_char
+    call msspec_set_last_error_c(code, cbuf)
+  end subroutine set_last_error
 
   pure function error_is_ok(self) result(is_ok)
     class(error_t), intent(in) :: self

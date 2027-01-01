@@ -51,6 +51,7 @@ from msspec.ped import (
     scan_stereogram,
     scan_theta,
 )
+from msspec.phagen import PotentialCache
 from msspec.potential import (
     ScfPotentialResult,
     SitePotential,
@@ -73,7 +74,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.33"
+__version__ = "0.0.34"
 
 __all__ = [
     "__version__",
@@ -94,6 +95,7 @@ __all__ = [
     "PEDResult",
     "ParityMode",
     "Polarization",
+    "PotentialCache",
     "ScfPotentialResult",
     "SitePotential",
     "SolverConfig",

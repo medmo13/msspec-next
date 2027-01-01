@@ -2,6 +2,15 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.34
+- **Single atomic C ABI `v17` bump (frozen through `v0.1.0`):** Added field-0 `struct_size` validation to all 7 `bind(C)` descriptor structs (`cluster=72B`, `tmatrix=56B`, `solver=96B`, `ped=192B`, `phagen=168B`, `ext_pot=120B`, `eig=32B`), reserved future slots (`solver.num_threads`, `ped.{rad_rel_len, flags, rad_rel}`, `phagen.flags`, `ext_pot.flags`), and added `msspec_capi_struct_sizes` + `tests/test_capi_layout.py` byte-for-byte parity checks.
+- **Thread-local error diagnostics (`fortran/c_api/spec_last_error.c`):** Pure ISO C11 `_Thread_local` error buffer (`0` bytes added to shared `.bss`, still `16 B`; `260 B` in `.tbss`), exposed via `msspec_last_error` / `get_last_error` / `raise_for_capi_error` and populated on every C API entry/error.
+- **Split C API & unified MsSpec convention:** Replaced `spec_ped_capi.f90` with `spec_spectro_capi.f90` and `spec_phagen_capi.f90`; unified magnetic rotation to `+phi_m_rad` and moved all propagation conjugations (`k_im`, `tl`, `tl_kappa`, native `rad`/`irreg`, `t_mat_mag`, `irreg_mag`) into Fortran, eliminating every caller `np.conj(...)` from `src/msspec/phagen.py` and `src/msspec/potential.py`.
+- **Two-stage `mt_context_t` & `PotentialCache`:** Split `phagen_driver.f90` into energy-independent muffin-tin construction (`phagen_build_mt_context`) and fast per-energy evaluation (`phagen_eval_{scalar,dirac}_from_ctx`), exposed via `PotentialCache` context manager (`weakref.finalize` cleanup) and wired into `scan_energy`, `run_xas`, and `run_xmcd` (`2.68–2.99×` faster on 10–30-point scans, `< 1e-14` parity vs one-shot).
+- **Native below-vacuum Dirac (`E_k <= 0`) & Block-Arnoldi `EIG`:** Enabled smooth `e_kin_ry <= 0` evaluation whenever `|E - v_con| > 1e-12`, and added restarted Block-Arnoldi (`spectral_radius_arnoldi`, two-pass Kahan-Parlett MGS + `zgeev`, descriptor-based `msspec_eig_spectral_radius`) matching dense eigenvalues `< 1e-8` on high-symmetry clusters.
+- **Language-scoped strict builds:** Scoped `-std=f2008` strictly to Fortran and added `-std=c11 -Wall -Wextra -Werror` for C in `CMakeLists.txt` (`build_debug`, `build_asan`, release all zero warnings).
+- **Verified gates:** `ruff`/`pyright` 0 errors, `105/105` release pytest (`88%` cov), strict-debug `28/28`, `ASan+UBSan` `23/23`, `E0–E8` + `20/20` legacy oracles PASS (`evals/reports/v0.0.34.json`), `mkdocs build --strict` in `2.34 s`.
+
 ## v0.0.33
 - **Fixed P0 `18×` artificial `e_photon` ramp in XAS/XMCD:** Added `edge_binding_energy()` (`src/msspec/data.py`) and defaulted `e_photon = max(E_edge(Z, level) + E_k, 1.0)` when `photon_energy_ev is None` (`src/msspec/xas.py`), restoring physically consistent white-line-to-tail decay and positive `r` across all sum-rule modes (`none`, `combined`, `separate_edges`, `baseline`).
 - **XMCD `continuum_baseline` & magnetic dipole `<T_z>`:** Extended `XMCDSumRuleResult` with `t_z_mu_b` and `m_spin_mu_b = m_spin_eff_mu_b - 7 * t_z_mu_b`, and added `continuum_baseline` / `step_edge_mode="baseline"` in `src/msspec/xmcd.py`.

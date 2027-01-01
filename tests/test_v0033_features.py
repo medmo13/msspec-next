@@ -350,7 +350,7 @@ def test_scalar_gmres_matches_mi_ped_xas_aed() -> None:
 
 
 def test_public_all_unchanged_v0033() -> None:
-    """Internal module splits keep msspec.__all__ identical to v0.0.32."""
+    """Keep msspec.__all__ a superset of v0.0.32 (PotentialCache added in v0.0.34)."""
     expected_v0032 = {
         "__version__",
         "AEDConfig",
@@ -430,4 +430,5 @@ def test_public_all_unchanged_v0033() -> None:
         "xas",
         "xmcd_sum_rules",
     }
-    assert set(msspec.__all__) == expected_v0032
+    assert expected_v0032.issubset(set(msspec.__all__))
+    assert set(msspec.__all__) - expected_v0032 == {"PotentialCache"}

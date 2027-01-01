@@ -13,7 +13,7 @@ from ase import Atoms
 from ase.data import atomic_numbers, chemical_symbols
 from numpy.typing import ArrayLike, NDArray
 
-from msspec._capi import get_capi, pack_ext_pot_desc
+from msspec._capi import get_capi, pack_ext_pot_desc, raise_for_capi_error
 from msspec._common import resolve_site_mag_direction_deg
 from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import PEDConfig
@@ -336,21 +336,20 @@ def compute_dirac_tmatrix_from_potential(
             capi.ffi.cast("double _Complex *", irreg_mag_raw.ctypes.data),
         )
     )
-    if ierr != 0:
-        raise RuntimeError(f"msspec_phagen_compute_dirac_from_potential failed with ierr={ierr}")
+    raise_for_capi_error("msspec_phagen_compute_dirac_from_potential", ierr, capi)
 
     dmat = DiracTMatrixData(
-        k_wave=complex(float(k_re[0]), -float(k_im[0])),
+        k_wave=complex(float(k_re[0]), float(k_im[0])),
         lmax_type=lmax_type_arr,
-        tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
+        tl_kappa=np.asfortranarray(tl_raw, dtype=np.complex128),
         n_types=n_types,
         lmax_global=lmaxt,
         rad_minus=complex(rad_raw[0]),
         rad_plus=complex(rad_raw[1]),
         irreg_minus=0.0j,
         irreg_plus=0.0j,
-        t_mat_mag=np.asfortranarray(np.conj(t_mag_raw), dtype=np.complex128),
-        irreg_mag=np.asfortranarray(np.conj(irreg_mag_raw), dtype=np.complex128),
+        t_mat_mag=np.asfortranarray(t_mag_raw, dtype=np.complex128),
+        irreg_mag=np.asfortranarray(irreg_mag_raw, dtype=np.complex128),
     )
     return clu_abs0, grp_arr, dmat
 

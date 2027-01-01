@@ -1157,15 +1157,18 @@ contains
   subroutine compute_dirac_mag_irreg_site(nr, kx, dh, r_mesh, w_ll, rpix, v_pot_ry, b_xc_ry, &
                                           e_kin_ry, lmax, l0i, z_nuc, c_inv2, shf, dshf, &
                                           r_match, k_match, v_con, theta_m, phi_m, &
-                                          irreg_mag_out, ierr)
+                                          irreg_mag_out, ierr, ms_convention)
     ! Exact absorber-site single-site irregular radial Green's function dipole matrix
     ! in the global magnetization frame (matching rotate_dirac_tmatrix convention).
+    ! When ms_convention=.true., rotates conjg(im_loc) with +phi_m directly into
+    ! the MsSpec propagator convention (no caller conjugation or -phi_m negation).
     integer(i32), intent(in) :: nr, kx, lmax, l0i, z_nuc, k_match
     real(wp), intent(in) :: dh, r_mesh(nr), w_ll(kx), b_xc_ry(nr), e_kin_ry, c_inv2, r_match
     real(wp), intent(in) :: theta_m, phi_m
     complex(wp), intent(in) :: rpix(kx), v_pot_ry(nr), shf(:), dshf(:), v_con
     complex(wp), intent(out) :: irreg_mag_out(:, :)
     integer(i32), intent(out) :: ierr
+    logical, intent(in), optional :: ms_convention
 
     integer(i32) :: nch, i, lf, two_mu, ch1, ch2, a, b, c, d
     complex(wp) :: w_d, w_inv(2, 2), g_outer, i_gt(2, 2)
@@ -1252,6 +1255,9 @@ contains
       end if
     end do
 
+    if (present(ms_convention) .and. ms_convention) then
+      im_loc = conjg(im_loc)
+    end if
     call rotate_dirac_tmatrix(lmax, theta_m, phi_m, im_loc, irreg_mag_out, ierr)
   end subroutine compute_dirac_mag_irreg_site
 

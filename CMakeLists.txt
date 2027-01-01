@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.33 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.34 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -105,9 +105,11 @@ set(MSSPEC_SPECTRO_SRCS
 
 # Layer 7: C ABI
 set(MSSPEC_CAPI_SRCS
+    fortran/c_api/spec_last_error.c
     fortran/c_api/spec_capi_types.f90
     fortran/c_api/spec_math_capi.f90
-    fortran/c_api/spec_ped_capi.f90
+    fortran/c_api/spec_spectro_capi.f90
+    fortran/c_api/spec_phagen_capi.f90
 )
 
 add_library(msspec_spec SHARED
@@ -122,7 +124,19 @@ add_library(msspec_spec SHARED
     ${MSSPEC_CAPI_SRCS}
 )
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(msspec_spec PRIVATE ${MSSPEC_STRICT_F2008_FLAGS})
+    set(MSSPEC_STRICT_C11_FLAGS -std=c11 -Wall -Wextra -Werror)
+    if(MSSPEC_DEBUG_CHECKS)
+        list(APPEND MSSPEC_STRICT_C11_FLAGS -g -O0)
+    else()
+        list(APPEND MSSPEC_STRICT_C11_FLAGS -O2)
+    endif()
+    if(MSSPEC_SANITIZERS)
+        list(APPEND MSSPEC_STRICT_C11_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
+    endif()
+    target_compile_options(msspec_spec PRIVATE
+        $<$<COMPILE_LANGUAGE:Fortran>:${MSSPEC_STRICT_F2008_FLAGS}>
+        $<$<COMPILE_LANGUAGE:C>:${MSSPEC_STRICT_C11_FLAGS}>
+    )
     if(MSSPEC_SANITIZERS)
         target_link_options(msspec_spec PRIVATE -fsanitize=address,undefined)
     endif()

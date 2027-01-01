@@ -15,7 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 from msspec._common import resolve_site_mag_direction_deg
 from msspec.cluster import Cluster
 from msspec.config import PEDConfig
-from msspec.phagen import compute_dirac_magnetic_potential_and_tmatrix
+from msspec.phagen import PotentialCache
 
 if TYPE_CHECKING:
     from msspec.xas import XASConfig
@@ -171,36 +171,55 @@ def run_xmcd(
 
     s_plus = np.empty(en.size, dtype=np.float64)
     s_minus = np.empty(en.size, dtype=np.float64)
-    for idx, ke_ev in enumerate(en):
-        ke_f = float(ke_ev)
-        ke_pos = max(ke_f, 1e-3)
-        ped_cfg = PEDConfig(
-            level=config.level,
-            kinetic_energy_ev=ke_pos,
-            muffin_tin=config.muffin_tin,
-            tmatrix=config.tmatrix,
-            solver=config.solver,
-        )
-        if potential is not None:
-            from msspec.phagen import RY_TO_EV
-            from msspec.potential import compute_dirac_tmatrix_from_potential
+    cache: PotentialCache | None = None
+    try:
+        if potential is None:
+            init_cfg = PEDConfig(
+                level=config.level,
+                kinetic_energy_ev=max(float(en[0]), 1e-3),
+                muffin_tin=config.muffin_tin,
+                tmatrix=config.tmatrix,
+                solver=config.solver,
+            )
+            cache = PotentialCache(cluster, init_cfg, lmaxt_override=lmaxt_override)
+        for idx, ke_ev in enumerate(en):
+            ke_f = float(ke_ev)
+            ke_pos = max(ke_f, 1e-3)
+            if potential is not None:
+                from msspec.phagen import RY_TO_EV
+                from msspec.potential import compute_dirac_tmatrix_from_potential
 
-            e_ry = (
-                float(potential.e_fermi_ry) + ke_f / RY_TO_EV
-                if energy_reference == "fermi"
-                else ke_f / RY_TO_EV
+                ped_cfg = PEDConfig(
+                    level=config.level,
+                    kinetic_energy_ev=ke_pos,
+                    muffin_tin=config.muffin_tin,
+                    tmatrix=config.tmatrix,
+                    solver=config.solver,
+                )
+                e_ry = (
+                    float(potential.e_fermi_ry) + ke_f / RY_TO_EV
+                    if energy_reference == "fermi"
+                    else ke_f / RY_TO_EV
+                )
+                clu_out, grp_arr, dmat = compute_dirac_tmatrix_from_potential(
+                    cluster, potential, ped_cfg, e_ry, lmaxt_override=lmaxt_override
+                )
+            else:
+                assert cache is not None
+                clu_out, grp_arr, dmat = cache.eval_dirac(
+                    ke_pos, lmaxt_override=lmaxt_override, magnetic=True
+                )
+            sp, _ = run_xas_dirac_point(
+                clu_out, grp_arr, dmat, cfg_p, ke_pos, initl=initl, ipotc=ipotc
             )
-            clu_out, grp_arr, dmat = compute_dirac_tmatrix_from_potential(
-                cluster, potential, ped_cfg, e_ry, lmaxt_override=lmaxt_override
+            sm, _ = run_xas_dirac_point(
+                clu_out, grp_arr, dmat, cfg_m, ke_pos, initl=initl, ipotc=ipotc
             )
-        else:
-            clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
-                cluster, ped_cfg, lmaxt_override=lmaxt_override
-            )
-        sp, _ = run_xas_dirac_point(clu_out, grp_arr, dmat, cfg_p, ke_pos, initl=initl, ipotc=ipotc)
-        sm, _ = run_xas_dirac_point(clu_out, grp_arr, dmat, cfg_m, ke_pos, initl=initl, ipotc=ipotc)
-        s_plus[idx] = sp
-        s_minus[idx] = sm
+            s_plus[idx] = sp
+            s_minus[idx] = sm
+    finally:
+        if cache is not None:
+            cache.close()
 
     mag_dir_meta: list[float] | dict[str, list[float]]
     if isinstance(config.muffin_tin.mag_direction_deg, dict):

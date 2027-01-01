@@ -33,11 +33,7 @@ from msspec.config import (
     resolve_ipotc,
 )
 from msspec.data import edge_binding_energy, parse_level
-from msspec.phagen import (
-    compute_dirac_magnetic_potential_and_tmatrix,
-    compute_dirac_potential_and_tmatrix,
-    compute_potential_and_tmatrix,
-)
+from msspec.phagen import PotentialCache
 from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 from msspec.xmcd import (
     XMCDResult as XMCDResult,
@@ -480,46 +476,43 @@ def run_xas(
     use_dirac = config.muffin_tin.relativistic_mode == "dirac"
     sigma = np.empty(en.size, dtype=np.float64)
     sigma0 = np.empty(en.size, dtype=np.float64)
-    for idx, ke_ev in enumerate(en):
-        ped_cfg = PEDConfig(
-            level=config.level,
-            kinetic_energy_ev=float(ke_ev),
-            muffin_tin=config.muffin_tin,
-            tmatrix=config.tmatrix,
-            solver=config.solver,
-        )
-        if use_dirac:
-            if config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b:
-                clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
-                    cluster, ped_cfg, lmaxt_override=lmaxt_override
+    base_ped_cfg = PEDConfig(
+        level=config.level,
+        kinetic_energy_ev=float(en[0]),
+        muffin_tin=config.muffin_tin,
+        tmatrix=config.tmatrix,
+        solver=config.solver,
+    )
+    use_mag = bool(config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b)
+    with PotentialCache(cluster, base_ped_cfg, lmaxt_override=lmaxt_override) as cache:
+        for idx, ke_ev in enumerate(en):
+            if use_dirac:
+                clu_out, grp_arr, dmat = cache.eval_dirac(
+                    float(ke_ev), lmaxt_override=lmaxt_override, magnetic=use_mag
+                )
+                s_t, s_0 = run_xas_dirac_point(
+                    clu_out,
+                    grp_arr,
+                    dmat,
+                    config,
+                    float(ke_ev),
+                    initl=initl,
+                    ipotc=ipotc,
                 )
             else:
-                clu_out, grp_arr, dmat = compute_dirac_potential_and_tmatrix(
-                    cluster, ped_cfg, lmaxt_override=lmaxt_override
+                bundle = cache.eval_scalar(float(ke_ev), lmaxt_override=lmaxt_override)
+                s_t, s_0 = run_xas_point(
+                    bundle.cluster,
+                    bundle.atom_types_1based,
+                    bundle.tmatrix,
+                    bundle.radial,
+                    config,
+                    float(ke_ev),
+                    initl=initl,
+                    ipotc=ipotc,
                 )
-            s_t, s_0 = run_xas_dirac_point(
-                clu_out,
-                grp_arr,
-                dmat,
-                config,
-                float(ke_ev),
-                initl=initl,
-                ipotc=ipotc,
-            )
-        else:
-            bundle = compute_potential_and_tmatrix(cluster, ped_cfg, lmaxt_override=lmaxt_override)
-            s_t, s_0 = run_xas_point(
-                bundle.cluster,
-                bundle.atom_types_1based,
-                bundle.tmatrix,
-                bundle.radial,
-                config,
-                float(ke_ev),
-                initl=initl,
-                ipotc=ipotc,
-            )
-        sigma[idx] = s_t
-        sigma0[idx] = s_0
+            sigma[idx] = s_t
+            sigma0[idx] = s_0
 
     return XASResult(
         energies_ev=en,

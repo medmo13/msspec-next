@@ -89,7 +89,9 @@ def scan_energy(
     lmaxt_override: int | None = None,
 ) -> EnergyScanResult:
     """Run a fixed-angle photoelectron diffraction (PhD) kinetic-energy scan."""
-    from msspec.ped import run_ped_from_atoms
+    from msspec.config import resolve_ipotc
+    from msspec.ped import run_ped, run_ped_dirac
+    from msspec.phagen import PotentialCache
 
     energies = np.ascontiguousarray(kinetic_energies_ev, dtype=np.float64)
     if energies.ndim != 1 or energies.size == 0 or np.any(energies <= 0.0):
@@ -102,42 +104,67 @@ def scan_energy(
     spin_up_arr: NDArray[np.float64] | None = None
     spin_dn_arr: NDArray[np.float64] | None = None
     spin_pol_arr: NDArray[np.float64] | None = None
+    use_dirac = config.muffin_tin.relativistic_mode == "dirac"
+    ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     algorithm_name = (
-        f"Dirac-{config.solver.algorithm.value}"
-        if config.muffin_tin.relativistic_mode == "dirac"
-        else config.solver.algorithm.value
+        f"Dirac-{config.solver.algorithm.value}" if use_dirac else config.solver.algorithm.value
     )
 
-    for idx, e_ev in enumerate(energies):
-        cfg_e = replace(config, kinetic_energy_ev=float(e_ev))
-        res = run_ped_from_atoms(
-            cluster,
-            cfg_e,
-            th,
-            ph,
-            initl=initl,
-            ipotc=ipotc,
-            idwsph=idwsph,
-            iatts=iatts,
-            scan_is_theta=True,
-            lmaxt_override=lmaxt_override,
-        )
-        if idx == 0:
-            algorithm_name = res.algorithm
-        direct[idx] = float(res.direct_signal[0])
-        cross[idx] = float(res.cross_section[0])
-        if res.spin_up is not None:
-            if spin_up_arr is None:
-                spin_up_arr = np.empty(energies.size, dtype=np.float64)
-            spin_up_arr[idx] = float(res.spin_up[0])
-        if res.spin_down is not None:
-            if spin_dn_arr is None:
-                spin_dn_arr = np.empty(energies.size, dtype=np.float64)
-            spin_dn_arr[idx] = float(res.spin_down[0])
-        if res.spin_polarization is not None:
-            if spin_pol_arr is None:
-                spin_pol_arr = np.empty((3, energies.size), dtype=np.float64)
-            spin_pol_arr[:, idx] = res.spin_polarization[:, 0]
+    with PotentialCache(cluster, config, lmaxt_override=lmaxt_override) as cache:
+        z_surf = float(np.max(cache.cluster.atoms.positions[:, 2]))
+        for idx, e_ev in enumerate(energies):
+            cfg_e = replace(config, kinetic_energy_ev=float(e_ev))
+            if use_dirac:
+                clu_out, grp_arr, dmat = cache.eval_dirac(
+                    float(e_ev), lmaxt_override=lmaxt_override
+                )
+                res = run_ped_dirac(
+                    clu_out,
+                    grp_arr,
+                    dmat,
+                    cfg_e,
+                    th,
+                    ph,
+                    initl=initl,
+                    ipotc=ipotc_use,
+                    z_surf=z_surf,
+                    idwsph=idwsph,
+                    iatts=iatts,
+                    scan_is_theta=True,
+                )
+            else:
+                bundle = cache.eval_scalar(float(e_ev), lmaxt_override=lmaxt_override)
+                res = run_ped(
+                    bundle.cluster,
+                    bundle.atom_types_1based,
+                    bundle.tmatrix,
+                    bundle.radial,
+                    cfg_e,
+                    th,
+                    ph,
+                    initl=initl,
+                    ipotc=ipotc_use,
+                    z_surf=z_surf,
+                    idwsph=idwsph,
+                    iatts=iatts,
+                    scan_is_theta=True,
+                )
+            if idx == 0:
+                algorithm_name = res.algorithm
+            direct[idx] = float(res.direct_signal[0])
+            cross[idx] = float(res.cross_section[0])
+            if res.spin_up is not None:
+                if spin_up_arr is None:
+                    spin_up_arr = np.empty(energies.size, dtype=np.float64)
+                spin_up_arr[idx] = float(res.spin_up[0])
+            if res.spin_down is not None:
+                if spin_dn_arr is None:
+                    spin_dn_arr = np.empty(energies.size, dtype=np.float64)
+                spin_dn_arr[idx] = float(res.spin_down[0])
+            if res.spin_polarization is not None:
+                if spin_pol_arr is None:
+                    spin_pol_arr = np.empty((3, energies.size), dtype=np.float64)
+                spin_pol_arr[:, idx] = res.spin_polarization[:, 0]
 
     return EnergyScanResult(
         energies_ev=energies,
