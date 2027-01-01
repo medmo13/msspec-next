@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.41`, frozen **C ABI `v17`**).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.42`, frozen **C ABI `v17`**).
 
 ## Key Capabilities
 
@@ -15,7 +15,7 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Two-stage `PotentialCache`, DFT/KKR importers, `E2` quadrupole, slab/fit & `E9` workflows:** `PotentialCache` (`mt_context_t`, `2.7–3.0×` faster energy scans), SPR-KKR `.pot` / QE `pp.x` / VASP `LOCPOT+CHGCAR` importers (`msspec.importers`), full `(P_c, Q_c)` relativistic dipole integrals, scalar `E2` quadrupole & `E1–E2` XNCD interference (`spec_quadrupole_scalar.f90`), versioned JSON/HDF5 serialization (`schema_version = 1`), `build_slab_emitters`, frozen-potential R-factor fitting (`msspec.fit`), and exchange-split Fe `3p` MLDAD (`run_ped_dirac_exchange_split`).
 - **CI, Packaging & Docs:** Frozen struct-based C ABI `v17` (field-0 `struct_size` + TLS `msspec_last_error`), modular `< 650L` split `phagen_atomic*` / `phagen_scatter_dirac*` modules, `cibuildwheel` workflow, automated GitHub Releases, nightly evals, `mike`-configured `MkDocs Material` docs, and `E0–E9` evaluation harness.
 
-## Verified Evaluation Summary (`v0.0.41`)
+## Verified Evaluation Summary (`v0.0.42`)
 
 | Tier | Scope | Key Result |
 |---|---|---|

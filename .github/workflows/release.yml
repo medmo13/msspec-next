@@ -19,5 +19,5 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "msspec-next ${GITHUB_REF_NAME}" \
-            --generate-release-notes \
+            --generate-notes \
             --latest

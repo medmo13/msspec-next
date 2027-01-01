@@ -2,6 +2,16 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.42
+- **Final ABI `v17` & schema `v1` freeze audit (`tests/test_v0042_freeze_audit.py`):** Locks `EXPECTED_ABI_VERSION == 17`, exact 7 C/Fortran descriptor byte sizes (`[72, 56, 96, 192, 168, 120, 32]`), `SCHEMA_VERSION == 1`, zero Fortran 77 (`E6`), `E0–E9` tier coverage, and strict `0.0.x` versioning (`0.0.42 < 0.1.0`).
+- **Release workflow fix (`.github/workflows/release.yml`):** Fixed `--generate-release-notes` → `--generate-notes` caught by `v0.0.41` CI.
+- **Live 3-code benchmark (`evals/benchmark_three_codes.py`, `evals/reports/v0.0.42_three_codes_benchmark.{json,png}`):** Legacy MsSpec (F77) vs Fresh Local EDAC (C++) vs `msspec-next v0.0.42` (`lmax = 11`):
+  - `Ag(001) 3d (N=14)`: `r(next,Old) = 0.9852 (R_P = 0.0229)`, `r(next,EDAC) = 0.9483`; `t = 0.50 s` vs `1.13 s` Old (`2.26×` faster), `GMRES` RSS `184.7 MB` vs `212.1 MB` Old (`EDAC 0.22 s, 5.1 MB`).
+  - `Cu(001) 2p3/2 (N=14)`: `r(next,Old) = 0.8312`, `r(next,EDAC) = 0.8354`; `t = 0.49 s` vs `1.05 s` Old (`2.14×` faster), `GMRES` RSS `180.1 MB` vs `210.9 MB` Old (`EDAC 0.17 s, 5.5 MB`).
+  - `MgO(001) Mg 2p (N=23)`: `r(next,Old) = 0.9847 (R_P = 0.1341)`, `r(next,EDAC) = 0.9724`; `t = 1.63 s` vs `3.07 s` Old (`1.88×` faster), `GMRES` RSS `295.4 MB` vs `325.3 MB` Old (`EDAC 0.30 s, 5.3 MB`).
+  - `Au(001) 4f (N=200, lmax=8, Dirac RA GMRES, 4t OpenMP)`: `4.22 s` (`3.09×` faster than `13.05 s` 1t), `503.1 MB` peak RSS.
+- **Pre-`v0.1.0` milestone complete:** All planned roadmap items (`v0.0.33 → v0.0.42`) implemented, verified, tagged, and pushed on frozen `ABI v17`.
+
 ## v0.0.41
 - **Binary wheel packaging (`pyproject.toml` `[tool.cibuildwheel]` + `.github/workflows/wheels.yml`):** Added `cibuildwheel` configuration for Python `3.11–3.13` (`manylinux_{x86_64,aarch64}` and `macosx_{arm64,x86_64}` hard gates; `win_amd64` best-effort) bundling `libgfortran`/`libgomp`/`libopenblas` via `auditwheel`/`delocate`.
 - **Automated Releases, Nightly Evals & Versioned Docs:** Added `.github/workflows/release.yml` (automated GitHub Release notes on `v0.0.*` tags), `.github/workflows/nightly.yml` (daily `03:00 UTC` `pytest` + `evals.runner --fast`), and `mike` versioned-docs provider in `mkdocs.yml`.
