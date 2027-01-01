@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from msspec._capi import get_capi
+from msspec._capi import get_capi, pack_cluster_desc, pack_solver_desc, pack_tmatrix_desc
 from msspec.cluster import Cluster
 from msspec.config import (
     DetectorConfig,
@@ -92,39 +92,37 @@ def run_aed(
     legacy_flag = 1 if config.solver.parity_mode == ParityMode.LEGACY_COMPAT else 0
 
     capi = get_capi()
+    clu_d, _k1 = pack_cluster_desc(
+        capi, len(cluster), cluster.absorber + 1, z_surf, coords_f, atypes, uj2
+    )
+    tmat_d, _k2 = pack_tmatrix_desc(
+        capi, tmatrix.n_types, tmatrix.lmax_global, ipotc_use, tmatrix.k_wave, lmax_t, tl_f
+    )
+    sol_d = pack_solver_desc(
+        capi,
+        algorithm=_ALGO_CODE[config.solver.algorithm],
+        n_scat=config.solver.scattering_order,
+        i_ren=config.solver.renorm_mode,
+        n_ren=config.solver.renorm_order,
+        ce_ngr=config.solver.ce_group_size,
+        ra_cutoff=config.solver.ra_cutoff,
+        imfp=imfp,
+        legacy_compat=legacy_flag,
+        idwsph=idwsph,
+        iatts=iatts,
+        ren_omega=config.solver.renorm_omega,
+        xmfp0=xmfp0,
+    )
     ierr = int(
         capi.lib.msspec_aed_scan(
-            len(cluster),
-            cluster.absorber + 1,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", atypes.ctypes.data),
-            capi.ffi.cast("double *", uj2.ctypes.data),
-            float(z_surf),
-            tmatrix.n_types,
-            tmatrix.lmax_global,
-            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
-            float(tmatrix.k_wave.real),
-            float(tmatrix.k_wave.imag),
-            int(ipotc_use),
-            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+            clu_d,
+            tmat_d,
+            sol_d,
             int(config.l_emit),
             float(config.amp_emit.real),
             float(config.amp_emit.imag),
-            int(imfp),
-            int(_ALGO_CODE[config.solver.algorithm]),
-            int(config.solver.scattering_order),
-            int(config.solver.renorm_mode),
-            int(config.solver.renorm_order),
-            float(config.solver.renorm_omega.real),
-            float(config.solver.renorm_omega.imag),
-            int(config.solver.ce_group_size),
-            int(config.solver.ra_cutoff),
-            int(legacy_flag),
-            int(idwsph),
-            int(iatts),
             float(config.kinetic_energy_ev),
             float(config.muffin_tin.interstitial_potential_ev),
-            float(xmfp0),
             int(th.size),
             capi.ffi.cast("double *", th.ctypes.data),
             capi.ffi.cast("double *", ph.ctypes.data),

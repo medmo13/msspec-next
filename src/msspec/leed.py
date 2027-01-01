@@ -11,7 +11,7 @@ import h5py
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from msspec._capi import get_capi
+from msspec._capi import get_capi, pack_cluster_desc, pack_solver_desc, pack_tmatrix_desc
 from msspec.cluster import Cluster
 from msspec.config import (
     MSAlgorithm,
@@ -159,29 +159,28 @@ def run_leed(
     iatts = 1 if config.surface_attenuation else 0
 
     capi = get_capi()
+    clu_d, _k1 = pack_cluster_desc(capi, len(cluster), 1, z_surf, coords_f, atypes)
+    tmat_d, _k2 = pack_tmatrix_desc(
+        capi, tmatrix.n_types, tmatrix.lmax_global, ipotc_use, tmatrix.k_wave, lmax_t, tl_f
+    )
+    sol_d = pack_solver_desc(
+        capi,
+        algorithm=_ALGO_CODE[config.solver.algorithm],
+        n_scat=config.solver.scattering_order,
+        imfp=imfp,
+        iatts=iatts,
+        legacy_compat=legacy_flag,
+        xmfp0=xmfp0,
+    )
     ierr = int(
         capi.lib.msspec_leed_scan(
-            len(cluster),
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", atypes.ctypes.data),
-            float(z_surf),
-            tmatrix.n_types,
-            tmatrix.lmax_global,
-            capi.ffi.cast("int32_t *", lmax_t.ctypes.data),
-            float(tmatrix.k_wave.real),
-            float(tmatrix.k_wave.imag),
-            int(ipotc_use),
-            capi.ffi.cast("double _Complex *", tl_f.ctypes.data),
+            clu_d,
+            tmat_d,
+            sol_d,
             float(config.theta_in_deg),
             float(config.phi_in_deg),
-            int(_ALGO_CODE[config.solver.algorithm]),
-            int(config.solver.scattering_order),
-            int(imfp),
-            int(iatts),
             float(energy_ev),
             float(config.muffin_tin.interstitial_potential_ev),
-            float(xmfp0),
-            int(legacy_flag),
             int(th.size),
             capi.ffi.cast("double *", th.ctypes.data),
             capi.ffi.cast("double *", ph.ctypes.data),

@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 13
+EXPECTED_ABI_VERSION = 14
 
 
 def _library_filename() -> str:
@@ -101,3 +101,220 @@ def single_thread_blas() -> Iterator[None]:
     """Limit BLAS/OpenMP thread pools to 1 thread to prevent oversubscription."""
     with threadpool_limits(limits=1):
         yield
+
+
+def pack_cluster_desc(
+    capi: _CAPI,
+    n_atoms: int,
+    absorber_idx_1based: int,
+    z_surf: float,
+    coords_f: Any,
+    atypes_1based: Any,
+    uj2: Any | None = None,
+) -> tuple[Any, tuple[Any, ...]]:
+    """Allocate a ``msspec_cluster_desc_t`` with keepalive tuple for referenced buffers."""
+    ffi = capi.ffi
+    uj2_ptr = ffi.NULL if uj2 is None else ffi.cast("double *", uj2.ctypes.data)
+    desc = ffi.new(
+        "msspec_cluster_desc_t *",
+        {
+            "n_atoms": int(n_atoms),
+            "absorber_idx": int(absorber_idx_1based),
+            "z_surf": float(z_surf),
+            "coords": ffi.cast("double *", coords_f.ctypes.data),
+            "atom_type": ffi.cast("int32_t *", atypes_1based.ctypes.data),
+            "uj2": uj2_ptr,
+        },
+    )
+    keepalive = (coords_f, atypes_1based) if uj2 is None else (coords_f, atypes_1based, uj2)
+    return desc, keepalive
+
+
+def pack_tmatrix_desc(
+    capi: _CAPI,
+    n_types: int,
+    lmax_global: int,
+    ipotc: int,
+    k_wave: complex,
+    lmax_type: Any,
+    tl_flat: Any,
+    *,
+    is_magnetic: bool = False,
+) -> tuple[Any, tuple[Any, ...]]:
+    """Allocate a ``msspec_tmatrix_desc_t`` with keepalive tuple for referenced buffers."""
+    ffi = capi.ffi
+    desc = ffi.new(
+        "msspec_tmatrix_desc_t *",
+        {
+            "n_types": int(n_types),
+            "lmax_global": int(lmax_global),
+            "ipotc": int(ipotc),
+            "is_magnetic": 1 if is_magnetic else 0,
+            "k_re": float(k_wave.real),
+            "k_im": float(k_wave.imag),
+            "lmax_type": ffi.cast("int32_t *", lmax_type.ctypes.data),
+            "tl_flat": ffi.cast("double _Complex *", tl_flat.ctypes.data),
+        },
+    )
+    return desc, (lmax_type, tl_flat)
+
+
+def pack_solver_desc(
+    capi: _CAPI,
+    *,
+    algorithm: int,
+    n_scat: int = 3,
+    i_ren: int = 0,
+    n_ren: int = 1,
+    ce_ngr: int = 2,
+    ra_cutoff: int = 0,
+    gmres_restart: int = 30,
+    imfp: int = 2,
+    legacy_compat: int = 0,
+    idwsph: int = 0,
+    iatts: int = 1,
+    ren_omega: complex = 1.0 + 0.0j,
+    gmres_tol: float = 1e-10,
+    xmfp0: float = 15.0,
+) -> Any:
+    """Allocate a ``msspec_solver_desc_t`` descriptor."""
+    return capi.ffi.new(
+        "msspec_solver_desc_t *",
+        {
+            "algorithm": int(algorithm),
+            "n_scat": int(n_scat),
+            "i_ren": int(i_ren),
+            "n_ren": int(n_ren),
+            "ce_ngr": int(ce_ngr),
+            "ra_cutoff": int(ra_cutoff),
+            "gmres_restart": int(gmres_restart),
+            "imfp": int(imfp),
+            "legacy_compat": int(legacy_compat),
+            "idwsph": int(idwsph),
+            "iatts": int(iatts),
+            "pad_": 0,
+            "ren_omega_re": float(ren_omega.real),
+            "ren_omega_im": float(ren_omega.imag),
+            "gmres_tol": float(gmres_tol),
+            "xmfp0": float(xmfp0),
+        },
+    )
+
+
+def pack_ped_desc(
+    capi: _CAPI,
+    *,
+    li: int,
+    lf1: int,
+    lf2: int,
+    istep_lf: int,
+    e_kin: float,
+    e_photon: float,
+    v_int: float,
+    rad_minus: complex = 0.0j,
+    rad_plus: complex = 0.0j,
+    irreg_minus: complex = 0.0j,
+    irreg_plus: complex = 0.0j,
+    kappa_i_sel: int = 0,
+    ipol: int = 0,
+    imod: int = 1,
+    scan_is_theta: int = 1,
+    th_lum_deg: float = -55.0,
+    ph_lum_deg: float = 0.0,
+    th0_deg: float = 0.0,
+    ph0_deg: float = 0.0,
+) -> Any:
+    """Allocate a ``msspec_ped_desc_t`` descriptor."""
+    return capi.ffi.new(
+        "msspec_ped_desc_t *",
+        {
+            "li": int(li),
+            "lf1": int(lf1),
+            "lf2": int(lf2),
+            "istep_lf": int(istep_lf),
+            "kappa_i_sel": int(kappa_i_sel),
+            "ipol": int(ipol),
+            "imod": int(imod),
+            "scan_is_theta": int(scan_is_theta),
+            "e_kin": float(e_kin),
+            "e_photon": float(e_photon),
+            "v_int": float(v_int),
+            "th_lum_deg": float(th_lum_deg),
+            "ph_lum_deg": float(ph_lum_deg),
+            "th0_deg": float(th0_deg),
+            "ph0_deg": float(ph0_deg),
+            "rad_minus_re": float(rad_minus.real),
+            "rad_minus_im": float(rad_minus.imag),
+            "rad_plus_re": float(rad_plus.real),
+            "rad_plus_im": float(rad_plus.imag),
+            "irreg_minus_re": float(irreg_minus.real),
+            "irreg_minus_im": float(irreg_minus.imag),
+            "irreg_plus_re": float(irreg_plus.real),
+            "irreg_plus_im": float(irreg_plus.imag),
+        },
+    )
+
+
+def pack_phagen_desc(
+    capi: _CAPI,
+    *,
+    n_atoms: int,
+    n_types: int,
+    lmaxt: int,
+    ihole: int,
+    l0i: int,
+    charelx_ex: int,
+    i_exc_pot: int,
+    i_relc: int,
+    lmax_mode: int,
+    e_kin_ry: float,
+    gamma_ry: float,
+    ovlpfac: float,
+    hydrogen_radius_ang: float,
+    coords_f: Any,
+    z_arr: Any,
+    grp_arr: Any,
+    rep_arr: Any,
+    ion_arr: Any,
+    use_nr_limit: int = 0,
+    b_xc_mode: int = 0,
+    b_xc_type_ry: Any | None = None,
+    theta_m_rad: Any | None = None,
+    phi_m_rad: Any | None = None,
+) -> tuple[Any, tuple[Any, ...]]:
+    """Allocate a ``msspec_phagen_desc_t`` with keepalive tuple for referenced buffers."""
+    ffi = capi.ffi
+    bxc_ptr = ffi.NULL if b_xc_type_ry is None else ffi.cast("double *", b_xc_type_ry.ctypes.data)
+    thm_ptr = ffi.NULL if theta_m_rad is None else ffi.cast("double *", theta_m_rad.ctypes.data)
+    phm_ptr = ffi.NULL if phi_m_rad is None else ffi.cast("double *", phi_m_rad.ctypes.data)
+    desc = ffi.new(
+        "msspec_phagen_desc_t *",
+        {
+            "n_atoms": int(n_atoms),
+            "n_types": int(n_types),
+            "lmaxt": int(lmaxt),
+            "ihole": int(ihole),
+            "l0i": int(l0i),
+            "charelx_ex": int(charelx_ex),
+            "i_exc_pot": int(i_exc_pot),
+            "i_relc": int(i_relc),
+            "lmax_mode": int(lmax_mode),
+            "use_nr_limit": int(use_nr_limit),
+            "b_xc_mode": int(b_xc_mode),
+            "pad_": 0,
+            "e_kin_ry": float(e_kin_ry),
+            "gamma_ry": float(gamma_ry),
+            "ovlpfac": float(ovlpfac),
+            "hydrogen_radius_ang": float(hydrogen_radius_ang),
+            "coords_ang": ffi.cast("double *", coords_f.ctypes.data),
+            "z_atoms": ffi.cast("int32_t *", z_arr.ctypes.data),
+            "groupn_1based": ffi.cast("int32_t *", grp_arr.ctypes.data),
+            "rep_idx_1based": ffi.cast("int32_t *", rep_arr.ctypes.data),
+            "ionicity_by_z": ffi.cast("double *", ion_arr.ctypes.data),
+            "b_xc_type_ry": bxc_ptr,
+            "theta_m_rad": thm_ptr,
+            "phi_m_rad": phm_ptr,
+        },
+    )
+    keep = (coords_f, z_arr, grp_arr, rep_arr, ion_arr, b_xc_type_ry, theta_m_rad, phi_m_rad)
+    return desc, keep

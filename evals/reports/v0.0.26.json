@@ -1,0 +1,221 @@
+{
+  "version": "0.0.26",
+  "mode": "fast",
+  "all_passed": true,
+  "oracles": {
+    "passed": true,
+    "skipped": true
+  },
+  "tiers": [
+    {
+      "tier": "E0",
+      "name": "input_equivalence_schema",
+      "passed": true,
+      "roundtrip_diffs": 0,
+      "vint_mismatch_caught": true
+    },
+    {
+      "tier": "E1",
+      "name": "math_kernels",
+      "passed": true,
+      "checks": [
+        {
+          "kernel": "ylm_all",
+          "lmax": 60,
+          "all_finite": true,
+          "max_abs_err": 1.0524914273446484e-13,
+          "max_rel_err": 3.696804375212143e-14,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "sph_hankel1",
+          "lmax": 30,
+          "all_finite": true,
+          "max_rel_err": 4.955240764961058e-14,
+          "tol": 1e-12,
+          "passed": true
+        },
+        {
+          "kernel": "wigner_d",
+          "lmax": 20,
+          "max_identity_err": 1.5543122344752192e-15,
+          "max_unitarity_err": 2.4424906541753444e-15,
+          "max_group_err": 9.992007221626409e-16,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "gaunt",
+          "lmax": 30,
+          "max_abs_err": 2.831068712794149e-15,
+          "wigner_3j_err": 0.0,
+          "tol": 1e-13,
+          "passed": true
+        },
+        {
+          "kernel": "snell_refract",
+          "max_abs_err": 1.1102230246251565e-16,
+          "tol": 1e-15,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "tier": "E3",
+      "name": "physics_invariants",
+      "passed": true,
+      "cluster_source": "rebuild_MI",
+      "checks": {
+        "p1_determinism_0ulp": true,
+        "positivity_and_finite": true,
+        "p2_mi_vs_sm35": true,
+        "p2_mi_vs_se35": true,
+        "p2_re1_vs_se35": true,
+        "p2_re08_vs_mi": true,
+        "p2_ce5_vs_mi": true,
+        "eig_spectral_radius": true,
+        "snell_refraction_shift": true,
+        "debye_waller_damping": true,
+        "c4_azimuthal_symmetry": true
+      },
+      "metrics": {
+        "mi_vs_sm35_max_rel": 2.7996405039665565e-15,
+        "mi_vs_sm35_l2": 6.548119224912098e-16,
+        "mi_vs_se35_max_rel": 2.7996405039665565e-15,
+        "re1_vs_se35_max_rel": 0.0,
+        "re08_vs_mi_max_rel": 8.842667400083337e-14,
+        "ce5_vs_mi_max_rel": 0.0,
+        "mgo_spectral_radius": 0.37812629131785974,
+        "mgo_eig_iters": 278,
+        "mgo_eig_converged": true,
+        "snell_vint10_l2_shift": 0.030667910647046794,
+        "debye_waller_l2_shift": 0.027437384925836122,
+        "c4_max_rel_err": 2.8470020746399475e-16
+      }
+    },
+    {
+      "tier": "E5",
+      "name": "perf_and_memory",
+      "passed": true,
+      "static_bss_bytes": 16,
+      "peak_rss_mb": 1355.95703125,
+      "vm_rss_before_mb": 126.0078125,
+      "vm_rss_after_mb": 126.01171875,
+      "rss_growth_100x_mb": 0.00390625,
+      "leak_ok": true,
+      "benchmarks": [
+        {
+          "material": "MgO",
+          "n_atoms": 23,
+          "lmax": 11,
+          "elapsed_s": 1.8436754639997162
+        },
+        {
+          "material": "AlN",
+          "n_atoms": 37,
+          "lmax": 11,
+          "elapsed_s": 7.020810557000004
+        }
+      ]
+    },
+    {
+      "tier": "E6",
+      "name": "engineering_gates",
+      "passed": true,
+      "version": "0.0.26",
+      "version_locked_below_0_1_0": true,
+      "library_path": "/home/mohammed/Desktop/REAL-WORK/MsSpec_dev_2.0.0/msspec-next/.venv/lib/python3.11/site-packages/msspec/_libs/libmsspec_spec.so",
+      "library_exists": true,
+      "static_bss_bytes": 16,
+      "bss_limit_bytes": 10485760,
+      "bss_ok": true,
+      "fortran_stop_symbols": [],
+      "zero_stop_ok": true,
+      "f77_files": [],
+      "legacy_compiler_flags": [],
+      "zero_f77_ok": true,
+      "banned_f90_hits": [],
+      "zero_banned_f90_ok": true
+    },
+    {
+      "tier": "E7",
+      "name": "differential_matrix_and_precision",
+      "passed": true,
+      "precision_and_analytic": {
+        "name": "mpmath_precision_and_independent_oracle",
+        "passed": true,
+        "mpmath_checks": [
+          {
+            "kernel": "ylm_all_mpmath",
+            "max_rel_err": 3.477673302299327e-14,
+            "passed": true
+          },
+          {
+            "kernel": "sph_hankel1_mpmath",
+            "max_rel_err": 2.057915535036397e-15,
+            "passed": true
+          },
+          {
+            "kernel": "snell_grazing_mpmath",
+            "max_abs_err": 2.220446049250313e-16,
+            "passed": true
+          },
+          {
+            "kernel": "gaunt_l15_exact",
+            "max_abs_err": 3.885780586188048e-16,
+            "passed": true
+          }
+        ],
+        "independent_2atom_oracle": {
+          "aed_2atom_rel_err": 3.7401356423421247e-16,
+          "leed_2atom_rel_err": 5.085728072313431e-13,
+          "xas_positive_finite": true,
+          "passed": true
+        }
+      },
+      "n_matrix_cases": 0,
+      "n_matrix_pass": 0,
+      "n_known_legacy_bugs": 0,
+      "n_matrix_diff": 0,
+      "matrix_results": []
+    },
+    {
+      "tier": "E8",
+      "name": "dirac_spin_orbit",
+      "passed": true,
+      "cg_max_err": 2.220446049250313e-16,
+      "optical_theorem_max_err": 2.220446049250313e-16,
+      "ped_nr_limit_rel_err": 1.7905644356407694e-16,
+      "ped_subshell_add_err": 1.7905644356407692e-16,
+      "xas_nr_limit_rel_err": 3.392111634298761e-16,
+      "xas_subshell_add_err": 1.69605581714938e-16,
+      "au_fano_max_pz": 0.47614032282420443,
+      "au_helicity_reversal_err": 3.885780586188048e-16,
+      "spin_sum_rel_err": 0.0,
+      "spin_pol_norm_max": 0.47614032282420443,
+      "c4_symmetry_rel_err": 2.003512481558829e-16,
+      "auto_dispatch_ok": true,
+      "dirac_gmres_vs_mi_rel_err": 2.8217605184576753e-16,
+      "dirac_gmres_vs_mi_direct_err": 0.0,
+      "dirac_gmres_vs_mi_spin_up_err": 1.9293543354528968e-16,
+      "dirac_gmres_vs_mi_spin_down_err": 2.2240839529133653e-16,
+      "dirac_gmres_vs_mi_pol_err": 2.498001805406602e-16,
+      "dirac_se_vs_mi_rel_err": 9.876161814601862e-16,
+      "dirac_se_vs_mi_direct_err": 0.0,
+      "dirac_se_vs_mi_spin_up_err": 1.736418901907607e-15,
+      "dirac_se_vs_mi_spin_down_err": 5.560209882283414e-16,
+      "dirac_se_vs_mi_pol_err": 5.551115123125783e-16,
+      "iterative_solvers_ok": true,
+      "magnetic_optical_theorem_err": 1.3322678815875925e-15,
+      "xmcd_flip_rel_err": 1.0057872323915173e-16,
+      "xmcd_l3_l2_opposite_sign": true,
+      "xmcd_noncollinear_rot_err": 3.4432957977577336e-15,
+      "magnetic_ok": true,
+      "lsda_xmcd_flip_rel_err": 1.068005115095046e-16,
+      "lsda_sum_rule_m_orb": 0.0007632134510128014,
+      "lsda_sum_rule_m_spin_eff": -0.5993894186284302,
+      "lsda_ok": true
+    }
+  ]
+}

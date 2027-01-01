@@ -55,8 +55,10 @@ module spec_types
     real(wp) :: th0_deg = 0.0_wp                ! initial detector polar angle (for IMOD=1)
     real(wp) :: ph0_deg = 0.0_wp                ! initial detector azimuthal angle (for IMOD=1)
     integer(i32) :: scan_is_theta = 1_i32       ! 1=theta scan (IPH_1=1), 0=phi scan
-    complex(wp) :: rad_minus = (0.0_wp, 0.0_wp) ! R(li -> li - 1)
-    complex(wp) :: rad_plus = (0.0_wp, 0.0_wp)  ! R(li -> li + 1)
+    complex(wp) :: rad_minus = (0.0_wp, 0.0_wp)   ! R(li -> li - 1)
+    complex(wp) :: rad_plus = (0.0_wp, 0.0_wp)    ! R(li -> li + 1)
+    complex(wp) :: irreg_minus = (0.0_wp, 0.0_wp) ! Single-site G integral (li -> li - 1)
+    complex(wp) :: irreg_plus = (0.0_wp, 0.0_wp)  ! Single-site G integral (li -> li + 1)
   end type ped_request_t
 
 contains

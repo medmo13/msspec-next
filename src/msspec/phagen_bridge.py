@@ -39,6 +39,8 @@ class DiracTMatrixData:
     lmax_global: int
     rad_minus: complex = 0.0j
     rad_plus: complex = 0.0j
+    irreg_minus: complex = 0.0j
+    irreg_plus: complex = 0.0j
     t_mat_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max, n_types), Fortran
 
 
@@ -47,6 +49,8 @@ class RadialData:
     """Parsed regular radial transition integrals from ``tmatrix.rad``."""
 
     regular: NDArray[np.complex128]  # shape (5,): [li-1, li+1, li-2, li, li+2]
+    irreg_minus: complex = 0.0j
+    irreg_plus: complex = 0.0j
 
 
 @dataclass(frozen=True, slots=True)

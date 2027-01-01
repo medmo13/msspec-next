@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.25 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.26 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -103,6 +103,7 @@ set(MSSPEC_SPECTRO_SRCS
 
 # Layer 7: C ABI
 set(MSSPEC_CAPI_SRCS
+    fortran/c_api/spec_capi_types.f90
     fortran/c_api/spec_math_capi.f90
     fortran/c_api/spec_ped_capi.f90
 )

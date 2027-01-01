@@ -10,7 +10,7 @@ from ase import Atoms
 from ase.data import atomic_numbers, chemical_symbols
 from numpy.typing import ArrayLike, NDArray
 
-from msspec._capi import get_capi
+from msspec._capi import get_capi, pack_phagen_desc
 from msspec.cluster import Cluster, seteqs_cluster
 from msspec.config import ExchangeCorrelation, PEDConfig, validate_supported_options
 from msspec.data import parse_level
@@ -303,37 +303,43 @@ def compute_potential_and_tmatrix(
     lmax_type_arr = np.zeros(n_types, dtype=np.int32)
     tl_raw = np.zeros((lmaxt + 1, n_types), dtype=np.complex128, order="F")
     rad_raw = np.zeros(5, dtype=np.complex128)
+    irreg_raw = np.zeros(2, dtype=np.complex128)
     capi = get_capi()
     k_re = capi.ffi.new("double *")
     k_im = capi.ffi.new("double *")
     vc_re = capi.ffi.new("double *")
     vc_im = capi.ffi.new("double *")
     eftr_p = capi.ffi.new("double *")
-
+    desc, _keep = pack_phagen_desc(
+        capi,
+        n_atoms=n_atoms,
+        n_types=n_types,
+        lmaxt=lmaxt,
+        ihole=ihole,
+        l0i=l0i,
+        charelx_ex=charelx_ex,
+        i_exc_pot=i_exc_pot,
+        i_relc=i_relc,
+        lmax_mode=lmax_mode_code,
+        e_kin_ry=ke_ry,
+        gamma_ry=gamma_ry,
+        ovlpfac=float(config.muffin_tin.radius_overlapping),
+        hydrogen_radius_ang=float(config.muffin_tin.hydrogen_radius_ang),
+        coords_f=coords_f,
+        z_arr=z_arr,
+        grp_arr=grp_arr,
+        rep_arr=rep_arr,
+        ion_arr=ion_arr,
+    )
     ierr = int(
         capi.lib.msspec_phagen_compute(
-            n_atoms,
-            n_types,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", z_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", grp_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", rep_arr.ctypes.data),
-            lmaxt,
-            ihole,
-            l0i,
-            charelx_ex,
-            i_exc_pot,
-            i_relc,
-            lmax_mode_code,
-            ke_ry,
-            gamma_ry,
-            capi.ffi.cast("double *", ion_arr.ctypes.data),
-            float(config.muffin_tin.radius_overlapping),
+            desc,
             capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
             k_re,
             k_im,
             capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
             vc_re,
             vc_im,
             eftr_p,
@@ -353,7 +359,11 @@ def compute_potential_and_tmatrix(
         n_types=n_types,
         lmax_global=lmaxt,
     )
-    rad = RadialData(regular=rad_reg)
+    rad = RadialData(
+        regular=rad_reg,
+        irreg_minus=complex(np.conj(irreg_raw[0])),
+        irreg_plus=complex(np.conj(irreg_raw[1])),
+    )
 
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
@@ -497,40 +507,44 @@ def compute_dirac_potential_and_tmatrix(
     nk_tot = 2 * lmaxt + 1
     lmax_type_arr = np.zeros(n_types, dtype=np.int32)
     tl_raw = np.zeros((nk_tot, n_types), dtype=np.complex128, order="F")
+    rad_raw = np.zeros(2, dtype=np.complex128)
+    irreg_raw = np.zeros(2, dtype=np.complex128)
     capi = get_capi()
     k_re, k_im = capi.ffi.new("double *"), capi.ffi.new("double *")
-    rm_re, rm_im = capi.ffi.new("double *"), capi.ffi.new("double *")
-    rp_re, rp_im = capi.ffi.new("double *"), capi.ffi.new("double *")
     vc_re, vc_im = capi.ffi.new("double *"), capi.ffi.new("double *")
     eftr_p = capi.ffi.new("double *")
-
+    desc, _keep = pack_phagen_desc(
+        capi,
+        n_atoms=n_atoms,
+        n_types=n_types,
+        lmaxt=lmaxt,
+        ihole=ihole,
+        l0i=l0i,
+        charelx_ex=charelx_ex,
+        i_exc_pot=i_exc_pot,
+        i_relc=0,
+        lmax_mode=lmax_mode_code,
+        use_nr_limit=1 if nr_limit else 0,
+        e_kin_ry=ke_ry,
+        gamma_ry=gamma_ry,
+        ovlpfac=float(config.muffin_tin.radius_overlapping),
+        hydrogen_radius_ang=float(config.muffin_tin.hydrogen_radius_ang),
+        coords_f=coords_f,
+        z_arr=z_arr,
+        grp_arr=grp_arr,
+        rep_arr=rep_arr,
+        ion_arr=ion_arr,
+    )
     ierr = int(
         capi.lib.msspec_phagen_compute_dirac(
-            n_atoms,
-            n_types,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", z_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", grp_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", rep_arr.ctypes.data),
-            lmaxt,
-            ihole,
-            l0i,
-            charelx_ex,
-            i_exc_pot,
-            lmax_mode_code,
-            1 if nr_limit else 0,
-            ke_ry,
-            gamma_ry,
-            capi.ffi.cast("double *", ion_arr.ctypes.data),
-            float(config.muffin_tin.radius_overlapping),
+            desc,
             capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
             k_re,
             k_im,
             capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
-            rm_re,
-            rm_im,
-            rp_re,
-            rp_im,
+            capi.ffi.NULL,
+            capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
             vc_re,
             vc_im,
             eftr_p,
@@ -545,8 +559,10 @@ def compute_dirac_potential_and_tmatrix(
         tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
         n_types=n_types,
         lmax_global=lmaxt,
-        rad_minus=np.conj(complex(float(rm_re[0]), float(rm_im[0]))),
-        rad_plus=np.conj(complex(float(rp_re[0]), float(rp_im[0]))),
+        rad_minus=complex(np.conj(rad_raw[0])),
+        rad_plus=complex(np.conj(rad_raw[1])),
+        irreg_minus=complex(np.conj(irreg_raw[0])),
+        irreg_plus=complex(np.conj(irreg_raw[1])),
     )
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
@@ -719,53 +735,56 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     lmax_type_arr = np.zeros(n_types, dtype=np.int32)
     tl_raw = np.zeros((nk_tot, n_types), dtype=np.complex128, order="F")
     t_mag_raw = np.zeros((nch_max, nch_max, n_types), dtype=np.complex128, order="F")
+    rad_raw = np.zeros(2, dtype=np.complex128)
+    irreg_raw = np.zeros(2, dtype=np.complex128)
 
     capi = get_capi()
     k_re, k_im = capi.ffi.new("double *"), capi.ffi.new("double *")
-    rm_re, rm_im = capi.ffi.new("double *"), capi.ffi.new("double *")
-    rp_re, rp_im = capi.ffi.new("double *"), capi.ffi.new("double *")
     vc_re, vc_im = capi.ffi.new("double *"), capi.ffi.new("double *")
     eftr_p = capi.ffi.new("double *")
-
+    desc, _keep = pack_phagen_desc(
+        capi,
+        n_atoms=n_atoms,
+        n_types=n_types,
+        lmaxt=lmaxt,
+        ihole=ihole,
+        l0i=l0i,
+        charelx_ex=charelx_ex,
+        i_exc_pot=i_exc_pot,
+        i_relc=0,
+        lmax_mode=lmax_mode_code,
+        use_nr_limit=1 if nr_limit else 0,
+        b_xc_mode=b_xc_mode,
+        e_kin_ry=ke_ry,
+        gamma_ry=gamma_ry,
+        ovlpfac=float(config.muffin_tin.radius_overlapping),
+        hydrogen_radius_ang=float(config.muffin_tin.hydrogen_radius_ang),
+        coords_f=coords_f,
+        z_arr=z_arr,
+        grp_arr=grp_arr,
+        rep_arr=rep_arr,
+        ion_arr=ion_arr,
+        b_xc_type_ry=b_xc_type_ry,
+        theta_m_rad=th_m_rad,
+        phi_m_rad=ph_m_rad,
+    )
     ierr = int(
-        capi.lib.msspec_phagen_compute_dirac_magnetic(
-            n_atoms,
-            n_types,
-            capi.ffi.cast("double *", coords_f.ctypes.data),
-            capi.ffi.cast("int32_t *", z_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", grp_arr.ctypes.data),
-            capi.ffi.cast("int32_t *", rep_arr.ctypes.data),
-            lmaxt,
-            ihole,
-            l0i,
-            charelx_ex,
-            i_exc_pot,
-            lmax_mode_code,
-            1 if nr_limit else 0,
-            ke_ry,
-            gamma_ry,
-            capi.ffi.cast("double *", ion_arr.ctypes.data),
-            float(config.muffin_tin.radius_overlapping),
-            capi.ffi.cast("double *", b_xc_type_ry.ctypes.data),
-            int(b_xc_mode),
-            capi.ffi.cast("double *", th_m_rad.ctypes.data),
-            capi.ffi.cast("double *", ph_m_rad.ctypes.data),
+        capi.lib.msspec_phagen_compute_dirac(
+            desc,
             capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
             k_re,
             k_im,
             capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", t_mag_raw.ctypes.data),
-            rm_re,
-            rm_im,
-            rp_re,
-            rp_im,
+            capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
             vc_re,
             vc_im,
             eftr_p,
         )
     )
     if ierr != 0:
-        raise RuntimeError(f"msspec_phagen_compute_dirac_magnetic failed with ierr={ierr}")
+        raise RuntimeError(f"msspec_phagen_compute_dirac (magnetic) failed with ierr={ierr}")
 
     dmat = DiracTMatrixData(
         k_wave=np.conj(complex(float(k_re[0]), float(k_im[0]))),
@@ -773,8 +792,10 @@ def compute_dirac_magnetic_potential_and_tmatrix(
         tl_kappa=np.asfortranarray(np.conj(tl_raw), dtype=np.complex128),
         n_types=n_types,
         lmax_global=lmaxt,
-        rad_minus=np.conj(complex(float(rm_re[0]), float(rm_im[0]))),
-        rad_plus=np.conj(complex(float(rp_re[0]), float(rp_im[0]))),
+        rad_minus=complex(np.conj(rad_raw[0])),
+        rad_plus=complex(np.conj(rad_raw[1])),
+        irreg_minus=complex(np.conj(irreg_raw[0])),
+        irreg_plus=complex(np.conj(irreg_raw[1])),
         t_mat_mag=np.asfortranarray(np.conj(t_mag_raw), dtype=np.complex128),
     )
     clu_out = Cluster(
