@@ -140,7 +140,12 @@ def test_magnetic_dirac_zero_field_matches_nonmagnetic() -> None:
         muffin_tin=cfg_b0.muffin_tin,
         tmatrix=base_tm,
     )
-    s_nm = run_xas_dirac_point(clu_nm, grp_nm, d_nm, xcfg_nm, 120.0)
+    from dataclasses import replace
+
+    # Magnetic Dirac retains the Hermitian contraction (non-magnetic irreg does not split m_s),
+    # so compare zero-field magnetic XAS against the matching Hermitian non-magnetic reference.
+    d_nm_herm = replace(d_nm, irreg_minus=0.0j, irreg_plus=0.0j)
+    s_nm = run_xas_dirac_point(clu_nm, grp_nm, d_nm_herm, xcfg_nm, 120.0)
     s_b0 = run_xas_dirac_point(clu_b0, grp_b0, d_b0, xcfg_b0, 120.0)
     np.testing.assert_allclose(s_b0, s_nm, rtol=1e-12)
 

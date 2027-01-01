@@ -56,6 +56,8 @@ def test_dirac_nr_limit_and_subshell_additivity() -> None:
         bundle.tmatrix.k_wave,
         rad_minus=complex(bundle.radial.regular[0]),
         rad_plus=complex(bundle.radial.regular[1]),
+        irreg_minus=bundle.radial.irreg_minus,
+        irreg_plus=bundle.radial.irreg_plus,
     )
     th = np.array([0.0, 20.0, 40.0, 60.0])
     ph = np.array([0.0, 15.0, 30.0, 45.0])

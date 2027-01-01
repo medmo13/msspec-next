@@ -26,7 +26,16 @@ from msspec.config import (
 )
 from msspec.ped import run_ped_dirac, run_ped_multi_emitter, scan_energy, scan_theta
 from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_lsda_bxc_profile
-from msspec.xas import XASConfig, XASResult, XMCDResult, run_xas, run_xmcd, xmcd_sum_rules
+from msspec.phagen_bridge import RadialData, TMatrixData
+from msspec.xas import (
+    XASConfig,
+    XASResult,
+    XMCDResult,
+    run_xas,
+    run_xas_point,
+    run_xmcd,
+    xmcd_sum_rules,
+)
 
 
 def _bcc_fe_9() -> Cluster:
@@ -134,28 +143,61 @@ def test_xas_default_real_hl_is_strictly_positive() -> None:
     assert np.all(res_cu.sigma0 > 0.0)
 
 
-def test_xas_complex_hl_warns_at_low_energy_and_is_positive_high_energy() -> None:
-    """HL_COMPLEX warns when low-energy cross section turns negative and is positive >= 50 eV."""
+def test_xas_complex_hl_positive_with_irreg_and_negative_tl_warns() -> None:
+    """With the irregular radial Green's function, HL_COMPLEX is strictly positive on 5..150 eV
+    for both scalar and Dirac XAS; synthetic negative Im(tl) still triggers UserWarning.
+    """
     fe = _bcc_fe_9()
-    cfg_cplx = XASConfig(
+    energies = np.array([5.0, 15.0, 30.0, 60.0, 100.0, 150.0])
+    for mode in ("non_relativistic", "dirac"):
+        cfg_cplx = XASConfig(
+            level="2p3/2",
+            muffin_tin=MuffinTinConfig(relativistic_mode=mode),
+            tmatrix=TMatrixConfig(
+                exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
+                lmax_mode="imposed",
+                lmaxt=3,
+            ),
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            res = run_xas(fe, cfg_cplx, energies, lmaxt_override=3)
+        assert not any("Negative" in str(w.message) for w in caught), (
+            f"Unexpected negative-XAS warning for mode={mode}: {[str(w.message) for w in caught]}"
+        )
+        assert np.all(res.sigma > 0.0), f"Non-positive sigma for mode={mode}: {res.sigma}"
+        assert np.all(res.sigma0 > 0.0), f"Non-positive sigma0 for mode={mode}: {res.sigma0}"
+
+    # Verify the negative-cross-section UserWarning guard using a synthetic negative Im(tl)
+    n_types = len(fe)
+    tl_neg = np.zeros((4, n_types), dtype=np.complex128, order="F")
+    tl_neg[0, 0] = -0.1j
+    tl_neg[2, 0] = -0.2j
+    tmat_neg = TMatrixData(
+        k_wave=2.0 + 0.0j,
+        lmax_type=np.full(n_types, 3, dtype=np.int32),
+        tl=tl_neg,
+        n_types=n_types,
+        lmax_global=3,
+    )
+    rad_neg = RadialData(
+        regular=np.array([1.0 + 0.0j, 1.0 + 0.0j, 0.0j, 0.0j, 0.0j], dtype=np.complex128)
+    )
+    atypes = np.arange(1, n_types + 1, dtype=np.int32)
+    cfg_warn = XASConfig(
         level="2p3/2",
-        muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
         tmatrix=TMatrixConfig(
             exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
             lmax_mode="imposed",
             lmaxt=3,
         ),
     )
-    with warnings.catch_warnings(record=True) as caught:
+    with warnings.catch_warnings(record=True) as caught_neg:
         warnings.simplefilter("always")
-        run_xas(fe, cfg_cplx, np.array([15.0]), lmaxt_override=3)
-    assert any("Negative" in str(w.message) for w in caught), (
-        "Expected UserWarning for negative low-energy HL_COMPLEX XAS"
+        run_xas_point(fe, atypes, tmat_neg, rad_neg, cfg_warn, 15.0)
+    assert any("Negative" in str(w.message) for w in caught_neg), (
+        "Expected UserWarning for synthetic negative XAS cross section"
     )
-
-    res_hi = run_xas(fe, cfg_cplx, np.array([60.0, 100.0, 150.0]), lmaxt_override=3)
-    assert np.all(res_hi.sigma > 0.0)
-    assert np.all(res_hi.sigma0 > 0.0)
 
 
 def test_block_gmres_short_restart_matches_mi() -> None:

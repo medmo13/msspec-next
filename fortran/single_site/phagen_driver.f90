@@ -9,8 +9,10 @@ module phagen_driver
   use phagen_atomic, only: phagen_atom_core_wf
   use phagen_muffin_tin, only: muffin_tin_t, build_muffin_tin, dinterp_real, ANTOAU_PHAGEN
   use phagen_xc, only: compute_vxc_and_vrel, compute_lsda_bxc_radial
-  use phagen_scatter_f90, only: csbf_f90, cshf2_f90, defint0_c, integrcm_c, pgenll1m_f90
+  use phagen_scatter_f90, only: csbf_f90, cshf2_f90, defint0_c, integrcm_c, pgenll1m_f90, &
+                                solve_irreg_radial_scalar
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_radial_kappa, &
+                                  solve_dirac_irreg_kappa, &
                                   solve_dirac_magnetic_site, rotate_dirac_tmatrix
   use spec_spin_angular, only: n_dirac_kappa, n_dirac_channels, index_to_kappa, kappa_to_l
   implicit none
@@ -27,7 +29,7 @@ contains
                             i_exc_pot, i_relc, lmax_mode, e_kin_ry, gamma_ry, &
                             ionicity_by_z, ovlpfac, &
                             lmax_type_out, k_wave_out, tl_out, rad_out, &
-                            vcon_out, eftr_out, ierr)
+                            vcon_out, eftr_out, ierr, irreg_out)
     ! Runs the full pure Fortran 2008+ phagen pipeline for a single kinetic energy.
     ! i_relc: 0 = non-relativistic ('nr'), 1 = scalar-relativistic ('sr').
     ! lmax_mode: 0 = imposed (lmaxt), 1/2 = dynamic min(lmaxt, max(1, int(sqrt(E)*R_MT)+1)).
@@ -44,13 +46,16 @@ contains
     complex(wp), intent(out) :: rad_out(5), vcon_out
     real(wp), intent(out) :: eftr_out
     integer(i32), intent(out) :: ierr
+    complex(wp), intent(out), optional :: irreg_out(2)
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
     complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :), bd_ll(:)
     complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:)
     complex(wp), allocatable :: p_tmp(:), p_abs(:, :), ramf_abs(:), rpix(:), rid(:), cri(:)
+    complex(wp), allocatable :: chi_abs(:, :), w_abs(:)
     complex(wp) :: ev, xe, arg, ramf_tmp, stmat_tmp, dx_norm, dmxx(2), qmxx(3), y0, y1
+    complex(wp) :: w_tmp, g_outer
     real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), expr, fsc_z_sq
     integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, m, np, lf, alloc_stat
     integer(i32) :: lmax_na, lmax_abs_calc
@@ -61,6 +66,7 @@ contains
     rad_out = (0.0_wp, 0.0_wp)
     vcon_out = (0.0_wp, 0.0_wp)
     eftr_out = 0.0_wp
+    if (present(irreg_out)) irreg_out = (0.0_wp, 0.0_wp)
 
     if (nat < 2_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp) then
       ierr = MSSPEC_ERR_INVALID_ARG
@@ -137,13 +143,16 @@ contains
     ! 3) Compute continuum T-matrix elements (smtxllm, NR or SR branch)
     ml = max(lmaxt + 1_i32, 3_i32)
     allocate(sbf(ml), dsbf(ml), shf(ml), dshf(ml), &
-             p_tmp(mt%rdx_max), p_abs(mt%rdx_max, 0:lmaxt), ramf_abs(0:lmaxt), stat=alloc_stat)
+             p_tmp(mt%rdx_max), p_abs(mt%rdx_max, 0:lmaxt), ramf_abs(0:lmaxt), &
+             chi_abs(mt%rdx_max, 0:lmaxt), w_abs(0:lmaxt), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
     p_abs = (0.0_wp, 0.0_wp)
     ramf_abs = (0.0_wp, 0.0_wp)
+    chi_abs = (0.0_wp, 0.0_wp)
+    w_abs = (0.0_wp, 0.0_wp)
 
     do na = 1_i32, n_types
       if (lmax_mode == 0_i32) then
@@ -192,6 +201,20 @@ contains
         if (na == 1_i32) then
           p_abs(1:kmx_n, l) = p_tmp(1:kmx_n)
           ramf_abs(l) = ramf_tmp
+          if (present(irreg_out) .and. (l == l0i - 1_i32 .or. l == l0i + 1_i32)) then
+            if (i_relc == 1_i32) then
+              call solve_irreg_radial_scalar(l, e_kin_ry, mt%rx_ll(1:kmx_n, na), &
+                                             vxr_ll(1:kmx_n, na), kmx_n, mt%kplx(na), &
+                                             mt%rs_type(na), shf(l + 1_i32), dshf(l + 1_i32), &
+                                             chi_abs(1:kmx_n, l), w_tmp, p_tmp(1:kmx_n))
+            else
+              call solve_irreg_radial_scalar(l, e_kin_ry, mt%rx_ll(1:kmx_n, na), &
+                                             vx_ll(1:kmx_n, na), kmx_n, mt%kplx(na), &
+                                             mt%rs_type(na), shf(l + 1_i32), dshf(l + 1_i32), &
+                                             chi_abs(1:kmx_n, l), w_tmp, p_tmp(1:kmx_n))
+            end if
+            w_abs(l) = w_tmp
+          end if
         end if
       end do
     end do
@@ -237,6 +260,26 @@ contains
     end if
     rad_out(2) = sqrt(dmxx(2) * xe / PI_PH / real(l0i + 1_i32, wp))
 
+    if (present(irreg_out)) then
+      do i = 1_i32, 2_i32
+        if (l0i == 0_i32 .and. i == 1_i32) cycle
+        np = l0i + (-1_i32)**i
+        if (np < 0_i32 .or. np > lmaxt) cycle
+        if (abs(w_abs(np)) <= tiny(1.0_wp)) cycle
+        do na = 1_i32, kx
+          rid(na) = rpix(na) * p_abs(na, np) * mt%rx_ll(na, 1) / &
+                    (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
+        end do
+        call integrcm_c(rid(1:kx), dh, kx, cri(1:kx), 1_i32)
+        do na = 1_i32, kx
+          rid(na) = rpix(na) * chi_abs(na, np) * cri(na) * mt%rx_ll(na, 1) / &
+                    (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
+        end do
+        call defint0_c(rid(1:kx), dh, kx, g_outer, 1_i32)
+        irreg_out(i) = -(2.0_wp / (PI_PH * w_abs(np))) * g_outer
+      end do
+    end if
+
     ! Quadrupole regular radial matrix elements (radialx)
     do na = 1_i32, kx
       rpix(na) = rpix(na) * mt%rx_ll(na, 1)
@@ -266,7 +309,8 @@ contains
                                   i_exc_pot, lmax_mode, use_nr_limit, e_kin_ry, gamma_ry, &
                                   ionicity_by_z, ovlpfac, &
                                   lmax_type_out, k_wave_out, tl_kappa_out, &
-                                  rad_minus_out, rad_plus_out, vcon_out, eftr_out, ierr)
+                                  rad_minus_out, rad_plus_out, vcon_out, eftr_out, ierr, &
+                                  irreg_out)
     ! Full muffin-tin Dirac scattering pipeline returning kappa-resolved T-matrix
     ! tl_kappa_out(1:2*lmaxt+1, 1:n_types) and dipole radial integrals (raw unconjugated).
     ! When use_nr_limit == 1, sets c_inv2 = 0.0 (exact non-relativistic Dirac limit).
@@ -281,13 +325,15 @@ contains
     complex(wp), intent(out) :: rad_minus_out, rad_plus_out, vcon_out
     real(wp), intent(out) :: eftr_out
     integer(i32), intent(out) :: ierr
+    complex(wp), intent(out), optional :: irreg_out(2)
 
     type(muffin_tin_t) :: mt
     real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
     complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :)
     complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:)
     complex(wp), allocatable :: p_tmp(:), q_tmp(:), r_abs(:, :), ramf_abs(:), rpix(:), rid(:), cri(:)
-    complex(wp) :: ev, k_rel, arg, ramf_tmp, tl_tmp, dx_norm, dmxx(2)
+    complex(wp), allocatable :: chi_abs(:, :), w_abs(:)
+    complex(wp) :: ev, k_rel, arg, ramf_tmp, tl_tmp, dx_norm, dmxx(2), w_tmp, g_outer
     real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), c_inv2
     integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, np, alloc_stat
     integer(i32) :: lmax_na, lmax_abs_calc, nk_na, ik, kappa, nk_tot
@@ -300,6 +346,7 @@ contains
     rad_plus_out = (0.0_wp, 0.0_wp)
     vcon_out = (0.0_wp, 0.0_wp)
     eftr_out = 0.0_wp
+    if (present(irreg_out)) irreg_out = (0.0_wp, 0.0_wp)
 
     if (nat < 2_i32 .or. n_types <= 0_i32 .or. lmaxt < 0_i32 .or. e_kin_ry <= 0.0_wp) then
       ierr = MSSPEC_ERR_INVALID_ARG
@@ -370,13 +417,16 @@ contains
     ml = max(lmaxt + 1_i32, 3_i32)
     allocate(sbf(ml), dsbf(ml), shf(ml), dshf(ml), &
              p_tmp(mt%rdx_max), q_tmp(mt%rdx_max), &
-             r_abs(mt%rdx_max, 0:lmaxt), ramf_abs(0:lmaxt), stat=alloc_stat)
+             r_abs(mt%rdx_max, 0:lmaxt), ramf_abs(0:lmaxt), &
+             chi_abs(mt%rdx_max, 0:lmaxt), w_abs(0:lmaxt), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
     r_abs = (0.0_wp, 0.0_wp)
     ramf_abs = (0.0_wp, 0.0_wp)
+    chi_abs = (0.0_wp, 0.0_wp)
+    w_abs = (0.0_wp, 0.0_wp)
 
     do na = 1_i32, n_types
       if (lmax_mode == 0_i32) then
@@ -415,6 +465,16 @@ contains
           ! Store j = l + 1/2 radial wavefunction R(r) = P(r)/r for dipole integrals
           r_abs(1:kmx_n, l) = p_tmp(1:kmx_n) / mt%rx_ll(1:kmx_n, na)
           ramf_abs(l) = ramf_tmp
+          if (present(irreg_out) .and. (l == l0i - 1_i32 .or. l == l0i + 1_i32)) then
+            call solve_dirac_irreg_kappa(kappa, e_kin_ry, mt%rx_ll(1:kmx_n, na), &
+                                         vx_ll(1:kmx_n, na), c_inv2, &
+                                         shf(l + 1_i32), dshf(l + 1_i32), &
+                                         mt%rs_type(na), mt%kplx(na), vcon_out, &
+                                         p_tmp(1:kmx_n), q_tmp(1:kmx_n), &
+                                         chi_abs(1:kmx_n, l), w_tmp, ierr)
+            if (ierr /= MSSPEC_OK) return
+            w_abs(l) = (1.0_wp + ev * c_inv2) * w_tmp
+          end if
         end if
       end do
     end do
@@ -457,6 +517,25 @@ contains
       rad_minus_out = dmxx(1)
     end if
     rad_plus_out = dmxx(2)
+    if (present(irreg_out)) then
+      do i = 1_i32, 2_i32
+        if (l0i == 0_i32 .and. i == 1_i32) cycle
+        np = l0i + (-1_i32)**i
+        if (np < 0_i32 .or. np > lmaxt) cycle
+        if (abs(w_abs(np)) <= tiny(1.0_wp)) cycle
+        do na = 1_i32, kx
+          rid(na) = rpix(na) * r_abs(na, np) * mt%rx_ll(na, 1) / &
+                    (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
+        end do
+        call integrcm_c(rid(1:kx), dh, kx, cri(1:kx), 1_i32)
+        do na = 1_i32, kx
+          rid(na) = rpix(na) * chi_abs(na, np) * cri(na) * mt%rx_ll(na, 1) / &
+                    (mt%ll_alpha * mt%rx_ll(na, 1) + mt%ll_beta)
+        end do
+        call defint0_c(rid(1:kx), dh, kx, g_outer, 1_i32)
+        irreg_out(i) = -(2.0_wp / (PI_PH * w_abs(np))) * g_outer
+      end do
+    end if
     ierr = MSSPEC_OK
   end subroutine phagen_compute_dirac
 

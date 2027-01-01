@@ -17,38 +17,51 @@ module spec_xas_dirac
 
 contains
 
-  subroutine xas_dirac_for_pol(req, kappa_i_sel, m_rel, nch_f, dtmat, abs_idx, abs_typ, &
-                               tau_d, d_offsets, pol_vec, c_xas, wt_i, sig_tot, sig_atom)
-    ! Optical-theorem dipole contraction using the Hermitian form conjg(dvec)*tau*dvec.
-    ! For real XC potentials (where radial dipole integrals are real), this is exact.
+  subroutine xas_dirac_for_pol(req, kappa_i_sel, m_rel, m_rel_unit, nch_f, dtmat, abs_idx, &
+                               abs_typ, tau_d, d_offsets, pol_vec, c_xas, wt_i, &
+                               sig_tot, sig_atom)
+    ! Optical-theorem dipole contraction in the relativistic (kappa, mu) basis.
+    ! When single-site irregular Green's function integrals are supplied, uses the
+    ! exact single-site + complex-symmetric MS decomposition.
     type(ped_request_t), intent(in) :: req
     integer(i32), intent(in) :: kappa_i_sel, nch_f, abs_idx, abs_typ, d_offsets(:)
-    complex(wp), intent(in) :: m_rel(:, :, :), tau_d(:, :), pol_vec(3)
+    complex(wp), intent(in) :: m_rel(:, :, :), m_rel_unit(:, :, :), tau_d(:, :), pol_vec(3)
     type(dirac_tmatrix_t), intent(in) :: dtmat
     real(wp), intent(in) :: c_xas, wt_i
     real(wp), intent(out) :: sig_tot, sig_atom
 
     integer(i32) :: off_i, oabs, iki, kap_i, tj_i, mu_i, ch_i, ch_f, ch_fp
-    integer(i32) :: ikf, kap_f, tj_f, mu_f, lmax_abs, nch_eff
-    complex(wp), allocatable :: dvec(:), tl_diag(:)
-    complex(wp) :: acc_tot, acc_atom
+    integer(i32) :: ikf, kap_f, tj_f, mu_f, lmax_abs, nch_eff, lf
+    logical :: use_irreg
+    complex(wp), allocatable :: dvec(:), dvec_u(:), dvec_left(:), dvec_right(:)
+    complex(wp), allocatable :: tl_diag(:), rad_ch(:), irreg_ch(:)
+    complex(wp) :: acc_tot, acc_atom, tau_ms
 
     off_i = 2_i32 * req%li * req%li
     oabs = d_offsets(abs_idx) - 1_i32
     lmax_abs = dtmat%lmax_type(abs_typ)
     nch_eff = min(nch_f, size(tau_d, 2))
-    allocate(dvec(nch_eff), tl_diag(nch_eff))
+    use_irreg = (abs(req%irreg_minus) + abs(req%irreg_plus) > 0.0_wp)
+    allocate(dvec(nch_eff), dvec_u(nch_eff), dvec_left(nch_eff), dvec_right(nch_eff), &
+             tl_diag(nch_eff), rad_ch(nch_eff), irreg_ch(nch_eff))
     tl_diag = C_ZERO
-    if (.not. dtmat%is_magnetic) then
-      do ikf = 1_i32, n_dirac_kappa(min(req%lf2, lmax_abs))
-        kap_f = index_to_kappa(ikf)
-        tj_f = kappa_to_two_j(kap_f)
-        do mu_f = -tj_f, tj_f, 2_i32
-          ch_f = dirac_channel_index(kap_f, mu_f)
-          if (ch_f <= nch_eff) tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
-        end do
+    rad_ch = C_ZERO
+    irreg_ch = C_ZERO
+    do ikf = 1_i32, n_dirac_kappa(min(req%lf2, lmax_abs))
+      kap_f = index_to_kappa(ikf)
+      lf = kappa_to_l(kap_f)
+      tj_f = kappa_to_two_j(kap_f)
+      do mu_f = -tj_f, tj_f, 2_i32
+        ch_f = dirac_channel_index(kap_f, mu_f)
+        if (ch_f <= nch_eff) then
+          rad_ch(ch_f) = merge(req%rad_minus, req%rad_plus, lf == req%li - 1_i32)
+          irreg_ch(ch_f) = merge(req%irreg_minus, req%irreg_plus, lf == req%li - 1_i32)
+          if (.not. dtmat%is_magnetic) then
+            tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
+          end if
+        end if
       end do
-    end if
+    end do
 
     acc_tot = C_ZERO
     acc_atom = C_ZERO
@@ -63,24 +76,54 @@ contains
           dvec(ch_f) = m_rel(ch_i, ch_f, 1) * pol_vec(1) + &
                        m_rel(ch_i, ch_f, 2) * pol_vec(2) + &
                        m_rel(ch_i, ch_f, 3) * pol_vec(3)
+          dvec_u(ch_f) = m_rel_unit(ch_i, ch_f, 1) * pol_vec(1) + &
+                         m_rel_unit(ch_i, ch_f, 2) * pol_vec(2) + &
+                         m_rel_unit(ch_i, ch_f, 3) * pol_vec(3)
+          dvec_left(ch_f) = conjg(dvec_u(ch_f)) * rad_ch(ch_f)
+          dvec_right(ch_f) = dvec_u(ch_f) * rad_ch(ch_f)
         end do
-        do ch_f = 1_i32, nch_eff
-          if (abs(dvec(ch_f)) <= 0.0_wp) cycle
-          if (dtmat%is_magnetic) then
-            do ch_fp = 1_i32, nch_eff
-              if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
-              acc_atom = acc_atom + &
-                  conjg(dvec(ch_f)) * dtmat%t_mat_mag(ch_f, ch_fp, abs_typ) * dvec(ch_fp)
-              acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
-            end do
-          else
-            acc_atom = acc_atom + conjg(dvec(ch_f)) * tl_diag(ch_f) * dvec(ch_f)
-            do ch_fp = 1_i32, nch_eff
-              if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
-              acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
-            end do
-          end if
-        end do
+        if (use_irreg) then
+          do ch_f = 1_i32, nch_eff
+            if (abs(dvec_u(ch_f)) <= 0.0_wp) cycle
+            if (dtmat%is_magnetic) then
+              ! Magnetic Dirac: keep exact Hermitian form (single-site non-magnetic irreg
+              ! does not split m_s = +1/2 vs -1/2 inside the atomic sphere).
+              do ch_fp = 1_i32, nch_eff
+                if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
+                acc_atom = acc_atom + &
+                    conjg(dvec(ch_f)) * dtmat%t_mat_mag(ch_f, ch_fp, abs_typ) * dvec(ch_fp)
+                acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
+              end do
+            else
+              acc_atom = acc_atom + conjg(dvec_u(ch_f)) * irreg_ch(ch_f) * dvec_u(ch_f)
+              acc_tot = acc_tot + conjg(dvec_u(ch_f)) * irreg_ch(ch_f) * dvec_u(ch_f)
+              do ch_fp = 1_i32, nch_eff
+                if (abs(dvec_u(ch_fp)) <= 0.0_wp) cycle
+                tau_ms = tau_d(oabs + ch_f, ch_fp)
+                if (ch_f == ch_fp) tau_ms = tau_ms - tl_diag(ch_f)
+                acc_tot = acc_tot + dvec_left(ch_f) * tau_ms * dvec_right(ch_fp)
+              end do
+            end if
+          end do
+        else
+          do ch_f = 1_i32, nch_eff
+            if (abs(dvec(ch_f)) <= 0.0_wp) cycle
+            if (dtmat%is_magnetic) then
+              do ch_fp = 1_i32, nch_eff
+                if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
+                acc_atom = acc_atom + &
+                    conjg(dvec(ch_f)) * dtmat%t_mat_mag(ch_f, ch_fp, abs_typ) * dvec(ch_fp)
+                acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
+              end do
+            else
+              acc_atom = acc_atom + conjg(dvec(ch_f)) * tl_diag(ch_f) * dvec(ch_f)
+              do ch_fp = 1_i32, nch_eff
+                if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
+                acc_tot = acc_tot + conjg(dvec(ch_f)) * tau_d(oabs + ch_f, ch_fp) * dvec(ch_fp)
+              end do
+            end if
+          end do
+        end if
       end do
     end do
 
@@ -100,8 +143,9 @@ contains
 
     integer(i32) :: abs_idx, abs_typ, nch_i, nch_f, i
     real(wp) :: pi_use, alpha_use, xmfp, gamma_att, vkr, c_xas, wt_i, s_t, s_0
+    type(ped_request_t) :: req_unit
     complex(wp) :: k_eff, pvec(3)
-    complex(wp), allocatable :: tau_d(:, :), m_rel(:, :, :)
+    complex(wp), allocatable :: tau_d(:, :), m_rel(:, :, :), m_rel_unit(:, :, :)
     integer(i32), allocatable :: d_offsets(:)
 
     sigma_out = 0.0_wp
@@ -130,16 +174,21 @@ contains
     call solve_tau_dirac(clu, dtmat, req, k_eff, tau_d, d_offsets, ierr)
     if (ierr /= MSSPEC_OK) return
     call build_e1_dirac_matrix(req, pi_use, m_rel, nch_i, nch_f)
+    req_unit = req
+    req_unit%rad_minus = (1.0_wp, 0.0_wp)
+    req_unit%rad_plus = (1.0_wp, 0.0_wp)
+    call build_e1_dirac_matrix(req_unit, pi_use, m_rel_unit, nch_i, nch_f)
 
     if (pol_mode == 1_i32) then
-      call xas_dirac_for_pol(req, kappa_i_sel, m_rel, nch_f, dtmat, abs_idx, abs_typ, &
-                             tau_d, d_offsets, pol_vec_in, c_xas, wt_i, sigma_out, sigma0_out)
+      call xas_dirac_for_pol(req, kappa_i_sel, m_rel, m_rel_unit, nch_f, dtmat, abs_idx, &
+                             abs_typ, tau_d, d_offsets, pol_vec_in, c_xas, wt_i, &
+                             sigma_out, sigma0_out)
     else
       do i = 1_i32, 3_i32
         pvec = C_ZERO
         pvec(i) = (1.0_wp, 0.0_wp)
-        call xas_dirac_for_pol(req, kappa_i_sel, m_rel, nch_f, dtmat, abs_idx, abs_typ, &
-                               tau_d, d_offsets, pvec, c_xas, wt_i, s_t, s_0)
+        call xas_dirac_for_pol(req, kappa_i_sel, m_rel, m_rel_unit, nch_f, dtmat, abs_idx, &
+                               abs_typ, tau_d, d_offsets, pvec, c_xas, wt_i, s_t, s_0)
         sigma_out = sigma_out + s_t / 3.0_wp
         sigma0_out = sigma0_out + s_0 / 3.0_wp
       end do

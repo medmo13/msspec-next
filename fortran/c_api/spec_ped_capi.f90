@@ -544,11 +544,12 @@ contains
     integer(c_int32_t), pointer :: z_p(:), grp_p(:), rep_p(:)
     complex(c_double_complex), pointer :: irreg_p(:)
     real(wp) :: ion_arr(0:100)
-    complex(wp) :: k_wave, vcon
+    complex(wp) :: k_wave, vcon, irreg_loc(2)
     logical :: charelx_flag
 
     k_re_out = 0.0_c_double; k_im_out = 0.0_c_double
     rad_out = (0.0_c_double, 0.0_c_double)
+    irreg_loc = (0.0_wp, 0.0_wp)
     vcon_re_out = 0.0_c_double; vcon_im_out = 0.0_c_double; eftr_out = 0.0_c_double
     if (desc%n_types > 0_i32) lmax_type_out = 0_c_int32_t
     if (desc%lmaxt >= 0_i32 .and. desc%n_types > 0_i32) tl_out = (0.0_c_double, 0.0_c_double)
@@ -577,11 +578,15 @@ contains
                         desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                         desc%i_relc, desc%lmax_mode, desc%e_kin_ry, desc%gamma_ry, &
                         ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_out, rad_out, &
-                        vcon, eftr_out, ierr)
+                        vcon, eftr_out, ierr, irreg_out=irreg_loc)
     if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double); k_im_out = aimag(k_wave)
     vcon_re_out = real(vcon, kind=c_double); vcon_im_out = aimag(vcon)
+    if (c_associated(irreg_out_ptr)) then
+      call c_f_pointer(irreg_out_ptr, irreg_p, [2_i32])
+      irreg_p = irreg_loc
+    end if
   end function msspec_phagen_compute
 
   function msspec_phagen_compute_dirac(desc, lmax_type_out, k_re_out, k_im_out, &
@@ -601,12 +606,13 @@ contains
     integer(c_int32_t), pointer :: z_p(:), grp_p(:), rep_p(:)
     complex(c_double_complex), pointer :: tmag_p(:, :, :), irreg_p(:)
     real(wp) :: ion_arr(0:100)
-    complex(wp) :: k_wave, rad_m, rad_p, vcon
+    complex(wp) :: k_wave, rad_m, rad_p, vcon, irreg_loc(2)
     integer(i32) :: nch
     logical :: charelx_flag
 
     k_re_out = 0.0_c_double; k_im_out = 0.0_c_double
     rad_out = (0.0_c_double, 0.0_c_double)
+    irreg_loc = (0.0_wp, 0.0_wp)
     vcon_re_out = 0.0_c_double; vcon_im_out = 0.0_c_double; eftr_out = 0.0_c_double
     if (desc%n_types > 0_i32) lmax_type_out = 0_c_int32_t
     if (desc%lmaxt >= 0_i32 .and. desc%n_types > 0_i32) then
@@ -657,7 +663,7 @@ contains
                                 desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                                 desc%lmax_mode, desc%use_nr_limit, desc%e_kin_ry, desc%gamma_ry, &
                                 ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_kappa_out, &
-                                rad_m, rad_p, vcon, eftr_out, ierr)
+                                rad_m, rad_p, vcon, eftr_out, ierr, irreg_out=irreg_loc)
     end if
     if (ierr /= MSSPEC_OK) return
 
@@ -665,6 +671,10 @@ contains
     rad_out(1) = rad_m
     rad_out(2) = rad_p
     vcon_re_out = real(vcon, kind=c_double); vcon_im_out = aimag(vcon)
+    if (c_associated(irreg_out_ptr)) then
+      call c_f_pointer(irreg_out_ptr, irreg_p, [2_i32])
+      irreg_p = irreg_loc
+    end if
   end function msspec_phagen_compute_dirac
 
 end module spec_ped_capi

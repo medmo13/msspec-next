@@ -41,6 +41,8 @@ def make_degenerate_dirac_tmatrix(
     k_wave: complex,
     rad_minus: complex = 0.0j,
     rad_plus: complex = 1.0 + 0.0j,
+    irreg_minus: complex = 0.0j,
+    irreg_plus: complex = 0.0j,
 ) -> DiracTMatrixData:
     """Broadcast a scalar T-matrix ``tl(l, t)`` identically to both ``j = l ± 1/2`` channels."""
     lmax_g = int(tl_scalar.shape[0] - 1)
@@ -58,6 +60,8 @@ def make_degenerate_dirac_tmatrix(
         lmax_global=lmax_g,
         rad_minus=rad_minus,
         rad_plus=rad_plus,
+        irreg_minus=irreg_minus,
+        irreg_plus=irreg_plus,
     )
 
 
@@ -114,6 +118,8 @@ def run_e8() -> dict[str, object]:
         bundle.tmatrix.k_wave,
         rad_minus=complex(bundle.radial.regular[0]),
         rad_plus=complex(bundle.radial.regular[1]),
+        irreg_minus=bundle.radial.irreg_minus,
+        irreg_plus=bundle.radial.irreg_plus,
     )
     th = np.array([0.0, 20.0, 40.0, 60.0], dtype=np.float64)
     ph = np.array([0.0, 15.0, 30.0, 45.0], dtype=np.float64)

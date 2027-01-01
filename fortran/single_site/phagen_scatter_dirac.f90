@@ -28,6 +28,7 @@ module phagen_scatter_dirac
 
   public :: sigma_z_matrix_element
   public :: solve_dirac_radial_kappa
+  public :: solve_dirac_irreg_kappa
   public :: solve_dirac_phase_shifts_uniform
   public :: solve_dirac_magnetic_site
   public :: rotate_dirac_tmatrix
@@ -225,6 +226,74 @@ contains
     tl_out = ramff / (shf_l * x_ld - dshf_l)
     ramf_out = ramff * ps * r_mt * r_mt * k_rel
   end subroutine solve_dirac_radial_kappa
+
+  subroutine solve_dirac_irreg_kappa(kappa, e_kin_ry, r_mesh, v_pot_ry, c_inv2, &
+                                     shf_l, dshf_l, r_match, k_match, v_con, &
+                                     p_reg, q_reg, chi_out, w_const_out, ierr)
+    ! Integrates the irregular radial Dirac solution (P, Q) inward from r_match down to r(1)
+    ! with boundary condition P(r_mt) = r_mt * shf_l and matching Q(r_mt).
+    ! Returns chi_out(i) = P_irreg(i) / r(i) and exact Dirac Wronskian W_D at r_mt.
+    integer(i32), intent(in) :: kappa
+    real(wp), intent(in) :: e_kin_ry, r_mesh(:), c_inv2, r_match
+    complex(wp), intent(in) :: v_pot_ry(:), shf_l, dshf_l, v_con, p_reg(:), q_reg(:)
+    integer(i32), intent(in) :: k_match
+    complex(wp), intent(out) :: chi_out(:), w_const_out
+    integer(i32), intent(out) :: ierr
+
+    integer(i32) :: nr, km, k0, i, s, n_sub
+    real(wp) :: r0, r1, ra, rb, mag
+    complex(wp) :: ev_ext, p_cur, q_cur, emv0, emv1, emva, emvm, emvb
+    complex(wp) :: pr_mt, qr_mt, dr_tmp
+
+    ierr = MSSPEC_OK
+    nr = size(r_mesh, kind=i32)
+    chi_out = (0.0_wp, 0.0_wp)
+    w_const_out = (0.0_wp, 0.0_wp)
+    if (kappa == 0_i32 .or. nr < 7_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    km = max(4_i32, min(nr - 3_i32, k_match))
+    k0 = km - 3_i32
+    ev_ext = cmplx(e_kin_ry, 0.0_wp, kind=wp) - v_con
+    p_cur = r_match * shf_l
+    q_cur = (r_match * dshf_l + real(kappa + 1_i32, wp) * shf_l) / (1.0_wp + ev_ext * c_inv2)
+
+    call interp_c7(r_mesh(k0:k0 + 6_i32), p_reg(k0:k0 + 6_i32), 7_i32, r_match, pr_mt, dr_tmp, .false.)
+    call interp_c7(r_mesh(k0:k0 + 6_i32), q_reg(k0:k0 + 6_i32), 7_i32, r_match, qr_mt, dr_tmp, .false.)
+    w_const_out = pr_mt * q_cur - qr_mt * p_cur
+
+    ! Step from r_match to r_mesh(km)
+    r0 = r_match
+    r1 = r_mesh(km)
+    if (abs(r1 - r0) > 0.0_wp) then
+      emv0 = ev_ext
+      emv1 = cmplx(e_kin_ry, 0.0_wp, kind=wp) - v_pot_ry(km)
+      emvm = 0.5_wp * (emv0 + emv1)
+      call dirac_rk4_step(r0, r1, p_cur, q_cur, emv0, emvm, emv1, kappa, c_inv2)
+    end if
+    chi_out(km) = p_cur / r_mesh(km)
+
+    do i = km, 2_i32, -1_i32
+      r0 = r_mesh(i)
+      r1 = r_mesh(i - 1_i32)
+      emv0 = cmplx(e_kin_ry, 0.0_wp, kind=wp) - v_pot_ry(i)
+      emv1 = cmplx(e_kin_ry, 0.0_wp, kind=wp) - v_pot_ry(i - 1_i32)
+      n_sub = max(2_i32, min(16_i32, int(abs(r0 - r1) / max(0.08_wp * r1, 1.0e-4_wp), i32) + 1_i32))
+      do s = 0_i32, n_sub - 1_i32
+        ra = r0 + (r1 - r0) * (real(s, wp) / real(n_sub, wp))
+        rb = r0 + (r1 - r0) * (real(s + 1_i32, wp) / real(n_sub, wp))
+        emva = emv0 + (emv1 - emv0) * (real(s, wp) / real(n_sub, wp))
+        emvb = emv0 + (emv1 - emv0) * (real(s + 1_i32, wp) / real(n_sub, wp))
+        emvm = 0.5_wp * (emva + emvb)
+        call dirac_rk4_step(ra, rb, p_cur, q_cur, emva, emvm, emvb, kappa, c_inv2)
+        mag = max(abs(p_cur), abs(q_cur) * rb)
+        if (mag > 1.0e80_wp) return
+      end do
+      chi_out(i - 1_i32) = p_cur / r1
+    end do
+  end subroutine solve_dirac_irreg_kappa
 
   subroutine solve_dirac_mag_1ch(kappa, two_mu, e_kin_ry, r_mesh, v_pot_ry, b_xc_ry, z_nuc, &
                                  c_inv2, sbf_l, dsbf_l, shf_l, dshf_l, tl_out, ierr, &

@@ -16,6 +16,7 @@ module phagen_scatter_f90
   public :: defint0_c
   public :: integrcm_c
   public :: pgenll1m_f90
+  public :: solve_irreg_radial_scalar
 
 contains
 
@@ -491,5 +492,81 @@ contains
     stmat_out = ramff / (shf_l * x_ld - dshf_l)
     ramf_out = ramff * ps * rs * rs * xe
   end subroutine pgenll1m_f90
+
+  pure subroutine solve_irreg_radial_scalar(l, en_ry, rx, v_ll, kmax, kplx, rs, &
+                                            shf_l, dshf_l, chi_out, w_const_out, p_reg)
+    ! Integrates the irregular radial Schrodinger solution chi_l(r) = u(r)/r inward
+    ! from r_mt (index kplx) down to r(1) using 4th-order RK4 with sub-stepping and
+    ! exact boundary conditions chi(rs) = shf_l, chi'(rs) = dshf_l.
+    ! Returns w_const_out = rs^2 * W_r[p_reg, chi] evaluated at r = rs.
+    integer(i32), intent(in) :: l, kmax, kplx
+    real(wp), intent(in) :: en_ry, rx(kmax), rs
+    complex(wp), intent(in) :: v_ll(kmax), shf_l, dshf_l, p_reg(kmax)
+    complex(wp), intent(out) :: chi_out(kmax), w_const_out
+
+    integer(i32) :: km, k0, i, s, n_sub
+    real(wp) :: a_ll, r0, r1, ra, rb, rm, h, mag
+    complex(wp) :: ps_reg, dps_reg, u_cur, du_cur, g0, g1, ga, gm, gb
+    complex(wp) :: k1u, k1d, k2u, k2d, k3u, k3d, k4u, k4d, chi_rs, dchi_rs
+
+    chi_out = (0.0_wp, 0.0_wp)
+    km = max(4_i32, min(kmax - 3_i32, kplx))
+    k0 = km - 3_i32
+    call interp_c7(rx(k0:k0 + 6_i32), p_reg(k0:k0 + 6_i32), 7_i32, rs, ps_reg, dps_reg, .true.)
+    chi_rs = shf_l
+    dchi_rs = dshf_l
+    w_const_out = rs * rs * (ps_reg * dchi_rs - dps_reg * chi_rs)
+
+    a_ll = real(l * (l + 1_i32), wp)
+    u_cur = rs * chi_rs
+    du_cur = chi_rs + rs * dchi_rs
+
+    ! Step from rs to rx(km) first, then march inward km -> 1
+    r0 = rs
+    r1 = rx(km)
+    if (abs(r1 - r0) > 0.0_wp) then
+      call interp_c7(rx(k0:k0 + 6_i32), v_ll(k0:k0 + 6_i32), 7_i32, rs, g0, gm, .false.)
+      g0 = g0 - en_ry + a_ll / (r0 * r0)
+      g1 = v_ll(km) - en_ry + a_ll / (r1 * r1)
+      gm = 0.5_wp * (g0 + g1)
+      h = r1 - r0
+      k1u = du_cur; k1d = g0 * u_cur
+      k2u = du_cur + 0.5_wp * h * k1d; k2d = gm * (u_cur + 0.5_wp * h * k1u)
+      k3u = du_cur + 0.5_wp * h * k2d; k3d = gm * (u_cur + 0.5_wp * h * k2u)
+      k4u = du_cur + h * k3d; k4d = g1 * (u_cur + h * k3u)
+      u_cur = u_cur + (h / 6.0_wp) * (k1u + 2.0_wp * k2u + 2.0_wp * k3u + k4u)
+      du_cur = du_cur + (h / 6.0_wp) * (k1d + 2.0_wp * k2d + 2.0_wp * k3d + k4d)
+    end if
+    chi_out(km) = u_cur / rx(km)
+
+    do i = km, 2_i32, -1_i32
+      r0 = rx(i)
+      r1 = rx(i - 1_i32)
+      n_sub = max(2_i32, min(16_i32, int(abs(r0 - r1) / max(0.08_wp * r1, 1.0e-4_wp), i32) + 1_i32))
+      do s = 0_i32, n_sub - 1_i32
+        ra = r0 + (r1 - r0) * (real(s, wp) / real(n_sub, wp))
+        rb = r0 + (r1 - r0) * (real(s + 1_i32, wp) / real(n_sub, wp))
+        rm = 0.5_wp * (ra + rb)
+        ga = (v_ll(i) + (v_ll(i - 1_i32) - v_ll(i)) * (real(s, wp) / real(n_sub, wp))) - &
+             en_ry + a_ll / (ra * ra)
+        gb = (v_ll(i) + (v_ll(i - 1_i32) - v_ll(i)) * (real(s + 1_i32, wp) / real(n_sub, wp))) - &
+             en_ry + a_ll / (rb * rb)
+        gm = 0.5_wp * (ga + gb)
+        h = rb - ra
+        k1u = du_cur; k1d = ga * u_cur
+        k2u = du_cur + 0.5_wp * h * k1d; k2d = gm * (u_cur + 0.5_wp * h * k1u)
+        k3u = du_cur + 0.5_wp * h * k2d; k3d = gm * (u_cur + 0.5_wp * h * k2u)
+        k4u = du_cur + h * k3d; k4d = gb * (u_cur + h * k3u)
+        u_cur = u_cur + (h / 6.0_wp) * (k1u + 2.0_wp * k2u + 2.0_wp * k3u + k4u)
+        du_cur = du_cur + (h / 6.0_wp) * (k1d + 2.0_wp * k2d + 2.0_wp * k3d + k4d)
+        mag = max(abs(u_cur), abs(du_cur) * rb)
+        if (mag > 1.0e80_wp) then
+          ! Core wavefunction vanishes faster than r^l near the origin; truncate safely
+          return
+        end if
+      end do
+      chi_out(i - 1_i32) = u_cur / r1
+    end do
+  end subroutine solve_irreg_radial_scalar
 
 end module phagen_scatter_f90
