@@ -95,6 +95,7 @@ contains
     integer(i32) :: j_pt, j_at, j_typ, lm_j, ik, kap, l_val, tj, mu, ch_loc, ch_f
     integer(i32) :: two_ms, m_val, ind, oj_d, j_eps, neps, iki, kap_i, tj_i, mu_i
     integer(i32) :: ch_i, off_i, alloc_stat, s_idx
+    logical :: in_fwd, in_bwd
     real(wp) :: pi_use, deg2rad_use, alpha_use, xmfp, gamma_att, vkr, cfm, k2_abs, wt_i
     real(wp) :: rth_ext, rph_ext, rth_int, rth0, rph0, z_surfe, z_surfj, att_se, att_sj, dw_ter
     real(wp) :: kdir(3), lum0(3), dirlum(3), dirpol(3, 2), th_lum, ph_lum, r_vec(3), r_dist, cs_th
@@ -256,6 +257,13 @@ contains
             att_m = cmplx(att_se, 0.0_wp, kind=wp)
           else
             cs_th = dot_product(r_vec, kdir) / r_dist
+            if (allocated(clu%cos_fwd) .or. allocated(clu%cos_bwd)) then
+              in_fwd = .false.
+              in_bwd = .false.
+              if (allocated(clu%cos_fwd)) in_fwd = (cs_th >= clu%cos_fwd(j_at))
+              if (allocated(clu%cos_bwd)) in_bwd = (cs_th <= -clu%cos_bwd(j_at))
+              if (.not. (in_fwd .or. in_bwd)) cycle
+            end if
             att_sj = 1.0_wp
             if (req%iatts /= 0_i32) then
               z_surfj = max(0.0_wp, clu%z_surf - clu%coords(3, j_at))

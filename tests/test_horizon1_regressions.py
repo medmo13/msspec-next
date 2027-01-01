@@ -320,46 +320,26 @@ def test_xmcd_sum_rules_step_edge_modes() -> None:
         xmcd_sum_rules(l3, l2, n_holes=3.39, step_edge_mode="bogus")
 
 
-def test_validate_supported_options_rejects_unwired_fields() -> None:
-    """Non-default unwired config/cluster options fail fast with NotImplementedError."""
+def test_validate_supported_options_all_wired() -> None:
+    """All previously fail-fast Cluster and config options are now wired and accepted."""
     cu = _fcc_cu_13()
     base_cfg = PEDConfig(level="2p", kinetic_energy_ev=400.0)
     validate_supported_options(cu, base_cfg)
 
     for attr in ("mt_radius", "mt_radius_scale", "forward_angle", "backward_angle", "ra_cutoff"):
-        bad = cu.copy()
+        clu_opt = cu.copy()
         val = np.ones(len(cu), dtype=np.int32 if attr == "ra_cutoff" else np.float64)
-        setattr(bad, attr, val)
-        with pytest.raises(NotImplementedError, match=attr):
-            validate_supported_options(bad, base_cfg)
+        setattr(clu_opt, attr, val)
+        validate_supported_options(clu_opt, base_cfg)
 
-    bad_cfgs = [
-        (
-            "average_sampling",
-            PEDConfig("2p", 400.0, detector=DetectorConfig(average_sampling="low")),
-        ),
-        (
-            "vibration_scaling",
-            PEDConfig("2p", 400.0, vibrations=VibrationalConfig(vibration_scaling=1.5)),
-        ),
-        (
-            "averaged_tl",
-            PEDConfig("2p", 400.0, vibrations=VibrationalConfig(mode="averaged_tl")),
-        ),
-        (
-            "ra_cutoff_damping",
-            PEDConfig("2p", 400.0, solver=SolverConfig(ra_cutoff_damping=0.1)),
-        ),
-    ]
-    for label, cfg in bad_cfgs:
-        with pytest.raises(NotImplementedError, match=label):
-            validate_supported_options(cu, cfg)
-
-    # Newly wired Horizon 2 options now pass validation cleanly
     ok_cfgs = [
         PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(tl_threshold=1e-4)),
         PEDConfig("2p", 400.0, tmatrix=TMatrixConfig(max_tl={"Cu": 5})),
+        PEDConfig("2p", 400.0, detector=DetectorConfig(average_sampling="low")),
         PEDConfig("2p", 400.0, vibrations=VibrationalConfig(use_debye_model=True)),
+        PEDConfig("2p", 400.0, vibrations=VibrationalConfig(vibration_scaling=1.5)),
+        PEDConfig("2p", 400.0, vibrations=VibrationalConfig(mode="averaged_tl")),
+        PEDConfig("2p", 400.0, solver=SolverConfig(ra_cutoff_damping=0.1)),
         PEDConfig("2p", 400.0, muffin_tin=MuffinTinConfig(hydrogen_radius_ang=1.1)),
     ]
     cu_h = Cluster(

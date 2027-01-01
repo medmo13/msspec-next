@@ -61,11 +61,11 @@ def _cu_h_cluster() -> Cluster:
     )
 
 
-def test_cabi_v14_descriptor_and_null_safety() -> None:
-    """ABI v14 matches expected version and rejects null descriptor pointers cleanly."""
+def test_cabi_v15_descriptor_and_null_safety() -> None:
+    """ABI v15 matches expected version and rejects null descriptor pointers cleanly."""
     capi = get_capi()
-    assert EXPECTED_ABI_VERSION == 14
-    assert int(capi.lib.msspec_abi_version()) == 14
+    assert EXPECTED_ABI_VERSION == 15
+    assert int(capi.lib.msspec_abi_version()) == 15
 
     coords = np.asfortranarray(np.zeros((3, 2), dtype=np.float64))
     z_arr = np.array([29, 29], dtype=np.int32)

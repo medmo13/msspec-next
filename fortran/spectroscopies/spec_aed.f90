@@ -33,6 +33,7 @@ contains
 
     integer(i32) :: n_pts, nat, abs_idx, abs_typ, lmax_g, nlm_g, nlm_f
     integer(i32) :: j_pt, j_at, j_typ, lm_j, m_e, ind_e, alloc_stat
+    logical :: in_fwd, in_bwd
     real(wp) :: d2r, xmfp, gamma_att, k2_abs, rth_ext, rph_ext, rth_int
     real(wp) :: kdir(3), z_surfe, z_surfj, att_se, att_sj, dw_ter, r_vec(3), r_dist, cs_th
     real(wp) :: s_dir, s_dif
@@ -76,7 +77,8 @@ contains
         ind_e = l_emit * (l_emit + 1_i32) + m_e + 1_i32
         tau(ind_e, ind_e, 1) = tmat%tl(l_emit, abs_typ)
       end do
-    else if (req%ra_cutoff >= 1_i32 .and. (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
+    else if ((req%ra_cutoff >= 1_i32 .or. allocated(clu%ra_cutoff_atom)) .and. &
+             (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
       if (req%algorithm == 2_i32) then
         call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
       else
@@ -84,7 +86,8 @@ contains
       end if
       if (ierr /= MSSPEC_OK) return
       call solve_tau_ra_se_re(clu, tmat, k_eff, req%ra_cutoff, req%n_scat, c_ren, &
-                              l_emit, l_emit, tau, ierr)
+                              l_emit, l_emit, tau, ierr, &
+                              ra_cutoff_damping=req%ra_cutoff_damping)
       if (ierr /= MSSPEC_OK) return
     else
       call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)
@@ -167,6 +170,13 @@ contains
               att_m = cmplx(att_se, 0.0_wp, kind=wp)
             else
               cs_th = dot_product(r_vec, kdir) / r_dist
+              if (allocated(clu%cos_fwd) .or. allocated(clu%cos_bwd)) then
+                in_fwd = .false.
+                in_bwd = .false.
+                if (allocated(clu%cos_fwd)) in_fwd = (cs_th >= clu%cos_fwd(j_at))
+                if (allocated(clu%cos_bwd)) in_bwd = (cs_th <= -clu%cos_bwd(j_at))
+                if (.not. (in_fwd .or. in_bwd)) cycle
+              end if
               att_sj = 1.0_wp
               if (req%iatts /= 0_i32) then
                 z_surfj = max(0.0_wp, clu%z_surf - clu%coords(3, j_at))

@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 14
+EXPECTED_ABI_VERSION = 15
 
 
 def _library_filename() -> str:
@@ -111,10 +111,19 @@ def pack_cluster_desc(
     coords_f: Any,
     atypes_1based: Any,
     uj2: Any | None = None,
+    *,
+    cos_fwd: Any | None = None,
+    cos_bwd: Any | None = None,
+    ra_cutoff_atom: Any | None = None,
 ) -> tuple[Any, tuple[Any, ...]]:
     """Allocate a ``msspec_cluster_desc_t`` with keepalive tuple for referenced buffers."""
     ffi = capi.ffi
     uj2_ptr = ffi.NULL if uj2 is None else ffi.cast("double *", uj2.ctypes.data)
+    cfwd_ptr = ffi.NULL if cos_fwd is None else ffi.cast("double *", cos_fwd.ctypes.data)
+    cbwd_ptr = ffi.NULL if cos_bwd is None else ffi.cast("double *", cos_bwd.ctypes.data)
+    ra_ptr = (
+        ffi.NULL if ra_cutoff_atom is None else ffi.cast("int32_t *", ra_cutoff_atom.ctypes.data)
+    )
     desc = ffi.new(
         "msspec_cluster_desc_t *",
         {
@@ -124,9 +133,12 @@ def pack_cluster_desc(
             "coords": ffi.cast("double *", coords_f.ctypes.data),
             "atom_type": ffi.cast("int32_t *", atypes_1based.ctypes.data),
             "uj2": uj2_ptr,
+            "cos_fwd": cfwd_ptr,
+            "cos_bwd": cbwd_ptr,
+            "ra_cutoff_atom": ra_ptr,
         },
     )
-    keepalive = (coords_f, atypes_1based) if uj2 is None else (coords_f, atypes_1based, uj2)
+    keepalive = (coords_f, atypes_1based, uj2, cos_fwd, cos_bwd, ra_cutoff_atom)
     return desc, keepalive
 
 
@@ -168,6 +180,7 @@ def pack_solver_desc(
     n_ren: int = 1,
     ce_ngr: int = 2,
     ra_cutoff: int = 0,
+    ra_cutoff_damping: float = 0.0,
     gmres_restart: int = 30,
     imfp: int = 2,
     legacy_compat: int = 0,
@@ -197,6 +210,7 @@ def pack_solver_desc(
             "ren_omega_im": float(ren_omega.imag),
             "gmres_tol": float(gmres_tol),
             "xmfp0": float(xmfp0),
+            "ra_cutoff_damping": float(ra_cutoff_damping),
         },
     )
 
@@ -215,6 +229,7 @@ def pack_ped_desc(
     rad_plus: complex = 0.0j,
     irreg_minus: complex = 0.0j,
     irreg_plus: complex = 0.0j,
+    irreg_mag: Any | None = None,
     kappa_i_sel: int = 0,
     ipol: int = 0,
     imod: int = 1,
@@ -225,7 +240,12 @@ def pack_ped_desc(
     ph0_deg: float = 0.0,
 ) -> Any:
     """Allocate a ``msspec_ped_desc_t`` descriptor."""
-    return capi.ffi.new(
+    ffi = capi.ffi
+    irreg_mag_nch = 0 if irreg_mag is None else int(irreg_mag.shape[0])
+    irreg_mag_ptr = (
+        ffi.NULL if irreg_mag is None else ffi.cast("double _Complex *", irreg_mag.ctypes.data)
+    )
+    return ffi.new(
         "msspec_ped_desc_t *",
         {
             "li": int(li),
@@ -251,6 +271,9 @@ def pack_ped_desc(
             "irreg_minus_im": float(irreg_minus.imag),
             "irreg_plus_re": float(irreg_plus.real),
             "irreg_plus_im": float(irreg_plus.imag),
+            "irreg_mag_nch": irreg_mag_nch,
+            "pad_irreg_": 0,
+            "irreg_mag": irreg_mag_ptr,
         },
     )
 
@@ -281,12 +304,18 @@ def pack_phagen_desc(
     b_xc_type_ry: Any | None = None,
     theta_m_rad: Any | None = None,
     phi_m_rad: Any | None = None,
+    mt_radius_ang: Any | None = None,
+    mt_radius_scale: Any | None = None,
 ) -> tuple[Any, tuple[Any, ...]]:
     """Allocate a ``msspec_phagen_desc_t`` with keepalive tuple for referenced buffers."""
     ffi = capi.ffi
     bxc_ptr = ffi.NULL if b_xc_type_ry is None else ffi.cast("double *", b_xc_type_ry.ctypes.data)
     thm_ptr = ffi.NULL if theta_m_rad is None else ffi.cast("double *", theta_m_rad.ctypes.data)
     phm_ptr = ffi.NULL if phi_m_rad is None else ffi.cast("double *", phi_m_rad.ctypes.data)
+    mtr_ptr = ffi.NULL if mt_radius_ang is None else ffi.cast("double *", mt_radius_ang.ctypes.data)
+    mts_ptr = (
+        ffi.NULL if mt_radius_scale is None else ffi.cast("double *", mt_radius_scale.ctypes.data)
+    )
     desc = ffi.new(
         "msspec_phagen_desc_t *",
         {
@@ -314,7 +343,20 @@ def pack_phagen_desc(
             "b_xc_type_ry": bxc_ptr,
             "theta_m_rad": thm_ptr,
             "phi_m_rad": phm_ptr,
+            "mt_radius_ang": mtr_ptr,
+            "mt_radius_scale": mts_ptr,
         },
     )
-    keep = (coords_f, z_arr, grp_arr, rep_arr, ion_arr, b_xc_type_ry, theta_m_rad, phi_m_rad)
+    keep = (
+        coords_f,
+        z_arr,
+        grp_arr,
+        rep_arr,
+        ion_arr,
+        b_xc_type_ry,
+        theta_m_rad,
+        phi_m_rad,
+        mt_radius_ang,
+        mt_radius_scale,
+    )
     return desc, keep

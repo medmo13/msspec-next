@@ -175,7 +175,8 @@ contains
               i * (i + 1_i32) + alloc_stat + 1_i32, 1) = tmat%tl(i, abs_typ)
         end do
       end do
-    else if (req%ra_cutoff >= 1_i32 .and. (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
+    else if ((req%ra_cutoff >= 1_i32 .or. allocated(clu%ra_cutoff_atom)) .and. &
+             (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
       if (req%algorithm == 2_i32) then
         call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
       else
@@ -183,7 +184,8 @@ contains
       end if
       if (ierr /= MSSPEC_OK) return
       call solve_tau_ra_se_re(clu, tmat, k_eff, req%ra_cutoff, req%n_scat, c_ren, &
-                              req%lf1, req%lf2, tau, ierr)
+                              req%lf1, req%lf2, tau, ierr, &
+                              ra_cutoff_damping=req%ra_cutoff_damping)
       if (ierr /= MSSPEC_OK) return
     else
       call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)

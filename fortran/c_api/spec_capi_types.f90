@@ -1,5 +1,5 @@
 module spec_capi_types
-  ! ISO_C_BINDING descriptor structs for struct-based C ABI (ABI v14).
+  ! ISO_C_BINDING descriptor structs for struct-based C ABI (ABI v15).
   ! Every struct layout matches include/msspec_capi.h field-for-field with
   ! explicit 8-byte alignment padding where needed.
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_ptr, c_null_ptr
@@ -19,6 +19,9 @@ module spec_capi_types
     type(c_ptr) :: coords = c_null_ptr
     type(c_ptr) :: atom_type = c_null_ptr
     type(c_ptr) :: uj2 = c_null_ptr
+    type(c_ptr) :: cos_fwd = c_null_ptr
+    type(c_ptr) :: cos_bwd = c_null_ptr
+    type(c_ptr) :: ra_cutoff_atom = c_null_ptr
   end type msspec_cluster_desc_t
 
   type, bind(C) :: msspec_tmatrix_desc_t
@@ -49,6 +52,7 @@ module spec_capi_types
     real(c_double) :: ren_omega_im = 0.0_c_double
     real(c_double) :: gmres_tol = 1.0e-10_c_double
     real(c_double) :: xmfp0 = 15.0_c_double
+    real(c_double) :: ra_cutoff_damping = 0.0_c_double
   end type msspec_solver_desc_t
 
   type, bind(C) :: msspec_ped_desc_t
@@ -75,6 +79,9 @@ module spec_capi_types
     real(c_double) :: irreg_minus_im = 0.0_c_double
     real(c_double) :: irreg_plus_re = 0.0_c_double
     real(c_double) :: irreg_plus_im = 0.0_c_double
+    integer(c_int32_t) :: irreg_mag_nch = 0_c_int32_t
+    integer(c_int32_t) :: pad_irreg_ = 0_c_int32_t
+    type(c_ptr) :: irreg_mag = c_null_ptr
   end type msspec_ped_desc_t
 
   type, bind(C) :: msspec_phagen_desc_t
@@ -102,6 +109,8 @@ module spec_capi_types
     type(c_ptr) :: b_xc_type_ry = c_null_ptr
     type(c_ptr) :: theta_m_rad = c_null_ptr
     type(c_ptr) :: phi_m_rad = c_null_ptr
+    type(c_ptr) :: mt_radius_ang = c_null_ptr
+    type(c_ptr) :: mt_radius_scale = c_null_ptr
   end type msspec_phagen_desc_t
 
 end module spec_capi_types

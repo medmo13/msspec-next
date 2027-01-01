@@ -218,7 +218,18 @@ def run_xas_point(
     sig_p = capi.ffi.new("double *")
     sig0_p = capi.ffi.new("double *")
     clu_d, _k1 = pack_cluster_desc(
-        capi, len(cluster), cluster.absorber + 1, z_surf, coords_f, atypes, uj2
+        capi,
+        len(cluster),
+        cluster.absorber + 1,
+        z_surf,
+        coords_f,
+        atypes,
+        uj2,
+        ra_cutoff_atom=(
+            None
+            if cluster.ra_cutoff is None
+            else np.ascontiguousarray(cluster.ra_cutoff, dtype=np.int32)
+        ),
     )
     tmat_d, _k2 = pack_tmatrix_desc(
         capi, tmatrix.n_types, tmatrix.lmax_global, ipotc_use, tmatrix.k_wave, lmax_t, tl_f
@@ -231,6 +242,7 @@ def run_xas_point(
         n_ren=config.solver.renorm_order,
         ce_ngr=config.solver.ce_group_size,
         ra_cutoff=config.solver.ra_cutoff,
+        ra_cutoff_damping=config.solver.ra_cutoff_damping,
         gmres_restart=config.solver.gmres_restart,
         imfp=imfp,
         legacy_compat=legacy_flag,
@@ -344,7 +356,18 @@ def run_xas_dirac_point(
         else tl_f
     )
     clu_d, _k1 = pack_cluster_desc(
-        capi, len(cluster), cluster.absorber + 1, z_surf, coords_f, atypes, uj2
+        capi,
+        len(cluster),
+        cluster.absorber + 1,
+        z_surf,
+        coords_f,
+        atypes,
+        uj2,
+        ra_cutoff_atom=(
+            None
+            if cluster.ra_cutoff is None
+            else np.ascontiguousarray(cluster.ra_cutoff, dtype=np.int32)
+        ),
     )
     dtmat_d, _k2 = pack_tmatrix_desc(
         capi,
@@ -364,6 +387,7 @@ def run_xas_dirac_point(
         n_ren=config.solver.renorm_order,
         ce_ngr=config.solver.ce_group_size,
         ra_cutoff=config.solver.ra_cutoff,
+        ra_cutoff_damping=config.solver.ra_cutoff_damping,
         gmres_restart=config.solver.gmres_restart,
         imfp=imfp,
         legacy_compat=legacy_flag,

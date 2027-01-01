@@ -104,6 +104,7 @@ contains
     integer(i32) :: n_pts, nat, abs_idx, abs_typ, lmax_g, nlm_g, nlm_f, alloc_stat
     integer(i32) :: j_pt, j_at, j_typ, lm_j, lf, mf, ind_f, mi, j_eps, neps, i_pol_slot
     integer(i32) :: l1, l2, l_val, m_val, ind
+    logical :: in_fwd, in_bwd
     real(wp) :: pi_use, deg2rad_use, alpha_use
     real(wp) :: xmfp, gamma_att, vkr, cfm, k2_abs
     real(wp) :: rth_ext, rph_ext, rth_int, rth0, rph0
@@ -151,7 +152,8 @@ contains
     cfm = 8.0_wp * pi_use * req%e_photon * alpha_use
 
     ! Assemble T*G propagator (or use matrix-free Rehr-Albers for SE/RE when ra_cutoff >= 1)
-    if (req%ra_cutoff >= 1_i32 .and. (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
+    if ((req%ra_cutoff >= 1_i32 .or. allocated(clu%ra_cutoff_atom)) .and. &
+        (req%algorithm == 2_i32 .or. req%algorithm == 3_i32)) then
       if (req%algorithm == 2_i32) then
         call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
       else
@@ -159,7 +161,8 @@ contains
       end if
       if (ierr /= MSSPEC_OK) return
       call solve_tau_ra_se_re(clu, tmat, k_eff, req%ra_cutoff, req%n_scat, c_ren, &
-                              req%lf1, req%lf2, tau, ierr)
+                              req%lf1, req%lf2, tau, ierr, &
+                              ra_cutoff_damping=req%ra_cutoff_damping)
     else
       call build_tg_matrix(clu, tmat, k_eff, req%legacy_compat, tg_mat, offsets, ierr)
       if (ierr /= MSSPEC_OK) return
@@ -264,6 +267,13 @@ contains
                 att_m = cmplx(att_se, 0.0_wp, kind=wp)
               else
                 cs_th = dot_product(r_vec, kdir) / r_dist
+                if (allocated(clu%cos_fwd) .or. allocated(clu%cos_bwd)) then
+                  in_fwd = .false.
+                  in_bwd = .false.
+                  if (allocated(clu%cos_fwd)) in_fwd = (cs_th >= clu%cos_fwd(j_at))
+                  if (allocated(clu%cos_bwd)) in_bwd = (cs_th <= -clu%cos_bwd(j_at))
+                  if (.not. (in_fwd .or. in_bwd)) cycle
+                end if
                 att_sj = 1.0_wp
                 if (req%iatts /= 0_i32) then
                   z_surfj = max(0.0_wp, clu%z_surf - clu%coords(3, j_at))

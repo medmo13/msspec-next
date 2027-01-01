@@ -34,6 +34,7 @@ from msspec.config import (
     SourceConfig,
     TMatrixConfig,
     VibrationalConfig,
+    average_tmatrix_debye_waller,
     debye_mean_square_displacement,
 )
 from msspec.eig import run_eig
@@ -64,7 +65,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.28"
+__version__ = "0.0.29"
 
 __all__ = [
     "__version__",
@@ -96,6 +97,7 @@ __all__ = [
     "XMCDSumRuleResult",
     "add_empty_spheres",
     "aed",
+    "average_tmatrix_debye_waller",
     "cluster",
     "config",
     "data",

@@ -17,10 +17,17 @@ from msspec.config import (
     PEDConfig,
     SolverConfig,
     TMatrixConfig,
+    VibrationalConfig,
     resolve_ipotc,
     validate_supported_options,
 )
-from msspec.ped import _ALGO_CODE, _mfp_code
+from msspec.ped import (
+    _ALGO_CODE,
+    _expand_cone_angles,
+    _extract_cluster_arrays,
+    _mfp_code,
+    _resolve_vibrations,
+)
 from msspec.phagen import compute_potential_and_tmatrix
 from msspec.phagen_bridge import TMatrixData
 from msspec.results import PEDResult
@@ -37,6 +44,7 @@ class AEDConfig:
     muffin_tin: MuffinTinConfig = field(default_factory=MuffinTinConfig)
     tmatrix: TMatrixConfig = field(default_factory=TMatrixConfig)
     detector: DetectorConfig = field(default_factory=DetectorConfig)
+    vibrations: VibrationalConfig = field(default_factory=VibrationalConfig)
     solver: SolverConfig = field(default_factory=SolverConfig)
 
     def __post_init__(self) -> None:
@@ -74,18 +82,30 @@ def run_aed(
 
     coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)
-    uj2 = (
-        np.zeros(len(cluster), dtype=np.float64)
-        if cluster.mean_square_vibration is None
-        else np.ascontiguousarray(cluster.mean_square_vibration, dtype=np.float64)
-    )
+    cos_fwd, cos_bwd, ra_atom = _extract_cluster_arrays(cluster)
     if z_surf is None:
         z_surf = float(np.max(cluster.atoms.get_positions()[:, 2]))
 
     tl_f = np.asfortranarray(tmatrix.tl, dtype=np.complex128)
     lmax_t = np.ascontiguousarray(tmatrix.lmax_type, dtype=np.int32)
-    direct = np.empty(th.size, dtype=np.float64)
-    cross = np.empty(th.size, dtype=np.float64)
+    uj2, tl_f, idwsph_eff = _resolve_vibrations(
+        cluster, atypes, config.vibrations, tl_f, lmax_t, tmatrix.k_wave, idwsph, is_dirac=False
+    )
+
+    use_quad = (
+        config.detector.average_sampling is not None
+        and config.detector.angular_acceptance_deg > 0.0
+    )
+    if use_quad:
+        assert config.detector.average_sampling is not None
+        th_run, ph_run, q_weights = _expand_cone_angles(
+            th, ph, config.detector.angular_acceptance_deg, config.detector.average_sampling
+        )
+    else:
+        th_run, ph_run, q_weights = th, ph, None
+
+    direct = np.empty(th_run.size, dtype=np.float64)
+    cross = np.empty(th_run.size, dtype=np.float64)
 
     imfp = _mfp_code(config.solver.mean_free_path)
     xmfp0 = 15.0 if config.solver.mfp_ang is None else float(config.solver.mfp_ang)
@@ -93,7 +113,16 @@ def run_aed(
 
     capi = get_capi()
     clu_d, _k1 = pack_cluster_desc(
-        capi, len(cluster), cluster.absorber + 1, z_surf, coords_f, atypes, uj2
+        capi,
+        len(cluster),
+        cluster.absorber + 1,
+        z_surf,
+        coords_f,
+        atypes,
+        uj2,
+        cos_fwd=cos_fwd,
+        cos_bwd=cos_bwd,
+        ra_cutoff_atom=ra_atom,
     )
     tmat_d, _k2 = pack_tmatrix_desc(
         capi, tmatrix.n_types, tmatrix.lmax_global, ipotc_use, tmatrix.k_wave, lmax_t, tl_f
@@ -106,9 +135,10 @@ def run_aed(
         n_ren=config.solver.renorm_order,
         ce_ngr=config.solver.ce_group_size,
         ra_cutoff=config.solver.ra_cutoff,
+        ra_cutoff_damping=config.solver.ra_cutoff_damping,
         imfp=imfp,
         legacy_compat=legacy_flag,
-        idwsph=idwsph,
+        idwsph=idwsph_eff,
         iatts=iatts,
         ren_omega=config.solver.renorm_omega,
         xmfp0=xmfp0,
@@ -123,15 +153,20 @@ def run_aed(
             float(config.amp_emit.imag),
             float(config.kinetic_energy_ev),
             float(config.muffin_tin.interstitial_potential_ev),
-            int(th.size),
-            capi.ffi.cast("double *", th.ctypes.data),
-            capi.ffi.cast("double *", ph.ctypes.data),
+            int(th_run.size),
+            capi.ffi.cast("double *", th_run.ctypes.data),
+            capi.ffi.cast("double *", ph_run.ctypes.data),
             capi.ffi.cast("double *", direct.ctypes.data),
             capi.ffi.cast("double *", cross.ctypes.data),
         )
     )
     if ierr != 0:
         raise RuntimeError(f"msspec_aed_scan failed with ierr={ierr}")
+
+    if q_weights is not None:
+        nq = int(q_weights.size)
+        direct = np.ascontiguousarray(direct.reshape(th.size, nq) @ q_weights, dtype=np.float64)
+        cross = np.ascontiguousarray(cross.reshape(th.size, nq) @ q_weights, dtype=np.float64)
 
     result = PEDResult(
         theta_deg=th,
@@ -142,7 +177,7 @@ def run_aed(
         algorithm=config.solver.algorithm.value,
         metadata={"spectroscopy": "AED", "l_emit": config.l_emit},
     )
-    if config.detector.angular_acceptance_deg > 0.0:
+    if not use_quad and config.detector.angular_acceptance_deg > 0.0:
         return result.broaden(config.detector.angular_acceptance_deg)
     return result
 
@@ -165,6 +200,7 @@ def run_aed_from_atoms(
         muffin_tin=config.muffin_tin,
         tmatrix=config.tmatrix,
         detector=config.detector,
+        vibrations=config.vibrations,
         solver=config.solver,
     )
     bundle = compute_potential_and_tmatrix(cluster, ped_cfg, lmaxt_override=lmaxt_override)

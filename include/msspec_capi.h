@@ -13,6 +13,9 @@ typedef struct {
     const double *coords;
     const int32_t *atom_type;
     const double *uj2;
+    const double *cos_fwd;
+    const double *cos_bwd;
+    const int32_t *ra_cutoff_atom;
 } msspec_cluster_desc_t;
 
 typedef struct {
@@ -43,6 +46,7 @@ typedef struct {
     double ren_omega_im;
     double gmres_tol;
     double xmfp0;
+    double ra_cutoff_damping;
 } msspec_solver_desc_t;
 
 typedef struct {
@@ -69,6 +73,9 @@ typedef struct {
     double irreg_minus_im;
     double irreg_plus_re;
     double irreg_plus_im;
+    int32_t irreg_mag_nch;
+    int32_t pad_irreg_;
+    const double _Complex *irreg_mag;
 } msspec_ped_desc_t;
 
 typedef struct {
@@ -96,6 +103,8 @@ typedef struct {
     const double *b_xc_type_ry;
     const double *theta_m_rad;
     const double *phi_m_rad;
+    const double *mt_radius_ang;
+    const double *mt_radius_scale;
 } msspec_phagen_desc_t;
 
 int32_t msspec_abi_version(void);
@@ -214,7 +223,7 @@ int32_t msspec_lsda_bxc_profile(
     double *b_xc_ry_out
 );
 
-/* Struct-based spectroscopy & phagen entry points (ABI v14). */
+/* Struct-based spectroscopy & phagen entry points (ABI v15). */
 
 int32_t msspec_ped_scan(
     const msspec_cluster_desc_t *clu,
@@ -324,6 +333,7 @@ int32_t msspec_phagen_compute_dirac(
     double _Complex *t_mat_mag_out,
     double _Complex *rad_out,
     double _Complex *irreg_out,
+    double _Complex *irreg_mag_out,
     double *vcon_re_out,
     double *vcon_im_out,
     double *eftr_out

@@ -1,5 +1,5 @@
 module spec_ped_capi
-  ! Struct-based ISO_C_BINDING layer (ABI v14) for spectroscopies and phagen.
+  ! Struct-based ISO_C_BINDING layer (ABI v15) for spectroscopies and phagen.
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_double_complex, &
                                          c_ptr, c_null_ptr, c_associated, c_f_pointer
   use spec_kinds, only: wp, i32
@@ -47,8 +47,8 @@ contains
     type(cluster_t), intent(out) :: clu
     integer(c_int32_t), intent(out) :: ierr
 
-    real(c_double), pointer :: coords_p(:, :), uj2_p(:)
-    integer(c_int32_t), pointer :: atype_p(:)
+    real(c_double), pointer :: coords_p(:, :), uj2_p(:), cfwd_p(:), cbwd_p(:)
+    integer(c_int32_t), pointer :: atype_p(:), ra_p(:)
 
     ierr = MSSPEC_ERR_INVALID_ARG
     if (desc%n_atoms <= 0_c_int32_t) return
@@ -70,6 +70,21 @@ contains
       clu%uj2 = uj2_p
     else
       clu%uj2 = 0.0_wp
+    end if
+    if (c_associated(desc%cos_fwd)) then
+      call c_f_pointer(desc%cos_fwd, cfwd_p, [desc%n_atoms])
+      allocate(clu%cos_fwd(desc%n_atoms))
+      clu%cos_fwd = cfwd_p
+    end if
+    if (c_associated(desc%cos_bwd)) then
+      call c_f_pointer(desc%cos_bwd, cbwd_p, [desc%n_atoms])
+      allocate(clu%cos_bwd(desc%n_atoms))
+      clu%cos_bwd = cbwd_p
+    end if
+    if (c_associated(desc%ra_cutoff_atom)) then
+      call c_f_pointer(desc%ra_cutoff_atom, ra_p, [desc%n_atoms])
+      allocate(clu%ra_cutoff_atom(desc%n_atoms))
+      clu%ra_cutoff_atom = ra_p
     end if
     ierr = MSSPEC_OK
   end subroutine unpack_cluster
@@ -142,10 +157,11 @@ contains
     ierr = MSSPEC_OK
   end subroutine unpack_dirac_tmatrix
 
-  pure subroutine unpack_ped_req(sol, ped, req)
+  subroutine unpack_ped_req(sol, ped, req)
     type(msspec_solver_desc_t), intent(in) :: sol
     type(msspec_ped_desc_t), intent(in) :: ped
     type(ped_request_t), intent(out) :: req
+    complex(c_double_complex), pointer :: imag_p(:, :)
 
     req%li = ped%li
     req%lf1 = ped%lf1
@@ -165,6 +181,11 @@ contains
     req%rad_plus = cmplx(ped%rad_plus_re, ped%rad_plus_im, kind=wp)
     req%irreg_minus = cmplx(ped%irreg_minus_re, ped%irreg_minus_im, kind=wp)
     req%irreg_plus = cmplx(ped%irreg_plus_re, ped%irreg_plus_im, kind=wp)
+    if (ped%irreg_mag_nch > 0_c_int32_t .and. c_associated(ped%irreg_mag)) then
+      call c_f_pointer(ped%irreg_mag, imag_p, [ped%irreg_mag_nch, ped%irreg_mag_nch])
+      allocate(req%irreg_mag(ped%irreg_mag_nch, ped%irreg_mag_nch))
+      req%irreg_mag = imag_p
+    end if
 
     req%algorithm = sol%algorithm
     req%n_scat = sol%n_scat
@@ -173,6 +194,7 @@ contains
     req%ren_omega = cmplx(sol%ren_omega_re, sol%ren_omega_im, kind=wp)
     req%ce_ngr = sol%ce_ngr
     req%ra_cutoff = sol%ra_cutoff
+    req%ra_cutoff_damping = sol%ra_cutoff_damping
     req%gmres_restart = sol%gmres_restart
     req%gmres_tol = sol%gmres_tol
     req%imfp = sol%imfp
@@ -387,6 +409,7 @@ contains
     req%ren_omega = cmplx(sol_d%ren_omega_re, sol_d%ren_omega_im, kind=wp)
     req%ce_ngr = sol_d%ce_ngr
     req%ra_cutoff = sol_d%ra_cutoff
+    req%ra_cutoff_damping = sol_d%ra_cutoff_damping
     req%legacy_compat = sol_d%legacy_compat
     req%idwsph = sol_d%idwsph
     req%iatts = sol_d%iatts
@@ -540,10 +563,10 @@ contains
     type(c_ptr), value, intent(in) :: irreg_out_ptr
     integer(c_int32_t) :: ierr
 
-    real(c_double), pointer :: coords_p(:, :), ion_p(:)
+    real(c_double), pointer :: coords_p(:, :), ion_p(:), mtr_p(:), mts_p(:)
     integer(c_int32_t), pointer :: z_p(:), grp_p(:), rep_p(:)
     complex(c_double_complex), pointer :: irreg_p(:)
-    real(wp) :: ion_arr(0:100)
+    real(wp) :: ion_arr(0:100), mtr_arr(desc%n_types), mts_arr(desc%n_types)
     complex(wp) :: k_wave, vcon, irreg_loc(2)
     logical :: charelx_flag
 
@@ -573,13 +596,24 @@ contains
     call c_f_pointer(desc%ionicity_by_z, ion_p, [101_i32])
     ion_arr(0:100) = ion_p(1:101)
     charelx_flag = (desc%charelx_ex /= 0_c_int32_t)
+    mtr_arr = 0.0_wp
+    mts_arr = 0.0_wp
+    if (c_associated(desc%mt_radius_ang)) then
+      call c_f_pointer(desc%mt_radius_ang, mtr_p, [desc%n_types])
+      mtr_arr = mtr_p
+    end if
+    if (c_associated(desc%mt_radius_scale)) then
+      call c_f_pointer(desc%mt_radius_scale, mts_p, [desc%n_types])
+      mts_arr = mts_p
+    end if
 
     call phagen_compute(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, rep_p, &
                         desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                         desc%i_relc, desc%lmax_mode, desc%e_kin_ry, desc%gamma_ry, &
                         ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_out, rad_out, &
                         vcon, eftr_out, ierr, irreg_out=irreg_loc, &
-                        hydrogen_radius_ang=desc%hydrogen_radius_ang)
+                        hydrogen_radius_ang=desc%hydrogen_radius_ang, &
+                        mt_radius_ang_type=mtr_arr, mt_radius_scale_type=mts_arr)
     if (ierr /= MSSPEC_OK) return
 
     k_re_out = real(k_wave, kind=c_double); k_im_out = aimag(k_wave)
@@ -592,21 +626,22 @@ contains
 
   function msspec_phagen_compute_dirac(desc, lmax_type_out, k_re_out, k_im_out, &
                                        tl_kappa_out, t_mat_mag_ptr, rad_out, irreg_out_ptr, &
-                                       vcon_re_out, vcon_im_out, eftr_out) &
+                                       irreg_mag_out_ptr, vcon_re_out, vcon_im_out, eftr_out) &
       bind(C, name="msspec_phagen_compute_dirac") result(ierr)
     type(msspec_phagen_desc_t), intent(in) :: desc
     integer(c_int32_t), intent(out) :: lmax_type_out(desc%n_types)
     real(c_double), intent(out) :: k_re_out, k_im_out, vcon_re_out, vcon_im_out, eftr_out
     complex(c_double_complex), intent(out) :: &
         tl_kappa_out(2_c_int32_t * desc%lmaxt + 1_c_int32_t, desc%n_types)
-    type(c_ptr), value, intent(in) :: t_mat_mag_ptr, irreg_out_ptr
+    type(c_ptr), value, intent(in) :: t_mat_mag_ptr, irreg_out_ptr, irreg_mag_out_ptr
     complex(c_double_complex), intent(out) :: rad_out(2)
     integer(c_int32_t) :: ierr
 
     real(c_double), pointer :: coords_p(:, :), ion_p(:), bxc_p(:), thm_p(:), phm_p(:)
+    real(c_double), pointer :: mtr_p(:), mts_p(:)
     integer(c_int32_t), pointer :: z_p(:), grp_p(:), rep_p(:)
-    complex(c_double_complex), pointer :: tmag_p(:, :, :), irreg_p(:)
-    real(wp) :: ion_arr(0:100)
+    complex(c_double_complex), pointer :: tmag_p(:, :, :), irreg_p(:), imag_p(:, :)
+    real(wp) :: ion_arr(0:100), mtr_arr(desc%n_types), mts_arr(desc%n_types)
     complex(wp) :: k_wave, rad_m, rad_p, vcon, irreg_loc(2)
     integer(i32) :: nch
     logical :: charelx_flag
@@ -622,6 +657,11 @@ contains
     if (c_associated(irreg_out_ptr)) then
       call c_f_pointer(irreg_out_ptr, irreg_p, [2_i32])
       irreg_p = (0.0_c_double, 0.0_c_double)
+    end if
+    if (c_associated(irreg_mag_out_ptr) .and. desc%lmaxt >= 0_i32) then
+      nch = n_dirac_channels(desc%lmaxt)
+      call c_f_pointer(irreg_mag_out_ptr, imag_p, [nch, nch])
+      imag_p = (0.0_c_double, 0.0_c_double)
     end if
 
     if (desc%n_atoms <= 0_i32 .or. desc%n_types <= 0_i32 .or. desc%lmaxt < 0_i32 .or. &
@@ -639,6 +679,16 @@ contains
     call c_f_pointer(desc%ionicity_by_z, ion_p, [101_i32])
     ion_arr(0:100) = ion_p(1:101)
     charelx_flag = (desc%charelx_ex /= 0_c_int32_t)
+    mtr_arr = 0.0_wp
+    mts_arr = 0.0_wp
+    if (c_associated(desc%mt_radius_ang)) then
+      call c_f_pointer(desc%mt_radius_ang, mtr_p, [desc%n_types])
+      mtr_arr = mtr_p
+    end if
+    if (c_associated(desc%mt_radius_scale)) then
+      call c_f_pointer(desc%mt_radius_scale, mts_p, [desc%n_types])
+      mts_arr = mts_p
+    end if
 
     if (c_associated(desc%b_xc_type_ry)) then
       if (.not. c_associated(desc%theta_m_rad) .or. .not. c_associated(desc%phi_m_rad) .or. &
@@ -659,14 +709,16 @@ contains
                                          bxc_p, desc%b_xc_mode, thm_p, phm_p, lmax_type_out, &
                                          k_wave, tl_kappa_out, tmag_p, rad_m, rad_p, vcon, &
                                          eftr_out, ierr, &
-                                         hydrogen_radius_ang=desc%hydrogen_radius_ang)
+                                         hydrogen_radius_ang=desc%hydrogen_radius_ang, &
+                                         mt_radius_ang_type=mtr_arr, mt_radius_scale_type=mts_arr)
     else
       call phagen_compute_dirac(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, rep_p, &
                                 desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &
                                 desc%lmax_mode, desc%use_nr_limit, desc%e_kin_ry, desc%gamma_ry, &
                                 ion_arr, desc%ovlpfac, lmax_type_out, k_wave, tl_kappa_out, &
                                 rad_m, rad_p, vcon, eftr_out, ierr, irreg_out=irreg_loc, &
-                                hydrogen_radius_ang=desc%hydrogen_radius_ang)
+                                hydrogen_radius_ang=desc%hydrogen_radius_ang, &
+                                mt_radius_ang_type=mtr_arr, mt_radius_scale_type=mts_arr)
     end if
     if (ierr /= MSSPEC_OK) return
 

@@ -14,6 +14,9 @@ module spec_types
     real(wp), allocatable :: coords(:, :)       ! (3, n_atoms) in Angstrom
     integer(i32), allocatable :: atom_type(:)   ! (n_atoms) 1-based type index
     real(wp), allocatable :: uj2(:)             ! (n_atoms) MSD <u^2> in Angstrom^2
+    real(wp), allocatable :: cos_fwd(:)         ! optional (n_atoms) cos(forward_angle)
+    real(wp), allocatable :: cos_bwd(:)         ! optional (n_atoms) cos(backward_angle)
+    integer(i32), allocatable :: ra_cutoff_atom(:) ! optional (n_atoms) per-atom RA cutoff
     real(wp) :: z_surf = 0.0_wp                 ! surface z-coordinate (Angstrom)
   end type cluster_t
 
@@ -41,6 +44,7 @@ module spec_types
     complex(wp) :: ren_omega = (1.0_wp, 0.0_wp) ! renormalization parameter omega
     integer(i32) :: ce_ngr = 2_i32              ! group size for CE
     integer(i32) :: ra_cutoff = 0_i32           ! 0 = exact Gaunt, >=1 = matrix-free Rehr-Albers order
+    real(wp) :: ra_cutoff_damping = 0.0_wp      ! exponential damping on RA (|mu|+|nu|) order
     integer(i32) :: gmres_restart = 30_i32      ! restart length m for iterative GMRES(m)
     real(wp) :: gmres_tol = 1.0e-10_wp          ! relative residual tolerance for GMRES(m)
     integer(i32) :: legacy_compat = 0_i32       ! 1=legacy FP64 constants, 0=CODATA
@@ -59,6 +63,7 @@ module spec_types
     complex(wp) :: rad_plus = (0.0_wp, 0.0_wp)    ! R(li -> li + 1)
     complex(wp) :: irreg_minus = (0.0_wp, 0.0_wp) ! Single-site G integral (li -> li - 1)
     complex(wp) :: irreg_plus = (0.0_wp, 0.0_wp)  ! Single-site G integral (li -> li + 1)
+    complex(wp), allocatable :: irreg_mag(:, :)   ! Optional (nch_f, nch_f) magnetic Dirac irreg
   end type ped_request_t
 
 contains

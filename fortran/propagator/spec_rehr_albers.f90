@@ -189,7 +189,8 @@ contains
     ierr = MSSPEC_OK
   end subroutine build_ra_pair_matrix
 
-  subroutine solve_tau_ra_se_re(clu, tmat, k_eff, n_ra, n_scat, c_ren, lf1, lf2, tau_out, ierr)
+  subroutine solve_tau_ra_se_re(clu, tmat, k_eff, n_ra, n_scat, c_ren, lf1, lf2, tau_out, ierr, &
+                                ra_cutoff_damping)
     ! Matrix-free Rehr-Albers separable propagator SE/RE solver on absorber columns.
     ! Memory: O(N * (lmax+1)^2 * n_rhs) -- NEVER allocates an N_tot x N_tot dense matrix.
     ! Complexity per pair per iteration: O(lmax^2 * n_ra * n_rhs) via factored Wigner-d rotations.
@@ -200,18 +201,19 @@ contains
     complex(wp), intent(in) :: c_ren(0:n_scat)
     complex(wp), allocatable, intent(out) :: tau_out(:, :, :)
     integer(i32), intent(out) :: ierr
+    real(wp), intent(in), optional :: ra_cutoff_damping
 
-    integer(i32) :: nat, abs_idx, abs_typ, lmax_g, nlm_g, nlm_f, n_eff, n_rhs
+    integer(i32) :: nat, abs_idx, abs_typ, lmax_g, nlm_g, nlm_f, n_eff, n_rhs, n_pair
     integer(i32) :: lf, mf, idx_f, col_rhs, s, k_at, j_at, k_typ, j_typ, lk_max, lj_max, lmax_p
     integer(i32) :: l, lk, lj, mk, mj, mu, am, nu, row, col, nlm_k, d_err, alloc_stat
-    real(wp) :: k_re, k_im, r_vec(3), r_dist, theta, phi, rho_r, sgn_mu
+    real(wp) :: k_re, k_im, r_vec(3), r_dist, theta, phi, rho_r, sgn_mu, damp_use, w_damp
     real(wp), allocatable :: log_fac(:), norm_lk(:, :), norm_lj(:, :)
     type(dmat_l_t), allocatable :: d_mats(:)
     complex(wp) :: rho, pref, tl_0, tl_k, acc
     complex(wp), allocatable :: x_curr(:, :, :), x_next(:, :, :), x_sum(:, :, :)
     complex(wp), allocatable :: hlm(:, :), e_phi(:), u_j(:, :, :), u_k(:, :, :), v_nu(:, :)
     type(pair_geom_t), allocatable :: pair_cache(:, :)
-    logical :: had_err, use_cache
+    logical :: had_err, use_cache, has_atom_ra
     integer(i32) :: cache_bytes_per_pair, max_cache_bytes, n_pairs_est, l2_sum
 
     nat = clu%n_atoms
@@ -220,10 +222,22 @@ contains
     lmax_g = tmat%lmax_global
     nlm_g = (lmax_g + 1_i32) * (lmax_g + 1_i32)
     nlm_f = (lf2 + 1_i32) * (lf2 + 1_i32)
-    n_eff = min(n_ra, lmax_g)
+    has_atom_ra = allocated(clu%ra_cutoff_atom)
+    damp_use = 0.0_wp
+    if (present(ra_cutoff_damping)) damp_use = max(0.0_wp, ra_cutoff_damping)
+    if (has_atom_ra) then
+      if (n_ra >= 1_i32) then
+        n_eff = min(max(n_ra, maxval(clu%ra_cutoff_atom)), lmax_g)
+      else
+        n_eff = min(maxval(clu%ra_cutoff_atom), lmax_g)
+      end if
+    else
+      n_eff = min(n_ra, lmax_g)
+    end if
 
-    if (nat <= 0_i32 .or. n_ra < 1_i32 .or. n_scat < 0_i32 .or. &
-        lf1 < 0_i32 .or. lf2 < lf1 .or. lf2 > tmat%lmax_type(abs_typ)) then
+    if (nat <= 0_i32 .or. n_eff < 0_i32 .or. (n_ra < 1_i32 .and. .not. has_atom_ra) .or. &
+        n_scat < 0_i32 .or. lf1 < 0_i32 .or. lf2 < lf1 .or. &
+        lf2 > tmat%lmax_type(abs_typ)) then
       ierr = MSSPEC_ERR_INVALID_ARG
       return
     end if
@@ -352,7 +366,7 @@ contains
       x_next = C_ZERO
       had_err = .false.
       !$omp parallel default(shared) &
-      !$omp private(k_at, k_typ, lk_max, j_at, j_typ, lj_max, lmax_p, r_vec, r_dist, &
+      !$omp private(k_at, k_typ, lk_max, j_at, j_typ, lj_max, lmax_p, n_pair, w_damp, r_vec, r_dist, &
       !$omp         theta, phi, rho_r, rho, pref, hlm, e_phi, d_mats, d_err, &
       !$omp         u_j, u_k, v_nu, l, lk, lj, mk, mj, mu, am, nu, row, col, tl_k, acc, &
       !$omp         alloc_stat) &
@@ -424,9 +438,14 @@ contains
             end if
 
             ! Step 1: Rotate source atom j_at amplitudes into the bond frame
+            n_pair = min(n_eff, lmax_p)
+            if (has_atom_ra) then
+              n_pair = min(n_pair, max(0_i32, min(clu%ra_cutoff_atom(k_at), &
+                                                  clu%ra_cutoff_atom(j_at))))
+            end if
             u_j = C_ZERO
             do lj = 0_i32, lj_max
-              do mu = -min(n_eff, lj), min(n_eff, lj)
+              do mu = -min(n_pair, lj), min(n_pair, lj)
                 do col = 1_i32, n_rhs
                   acc = C_ZERO
                   do mj = -lj, lj
@@ -440,20 +459,22 @@ contains
 
             ! Step 2: Contract over lj and expand onto lk in the bond frame
             u_k = C_ZERO
-            do mu = -n_eff, n_eff
+            do mu = -n_pair, n_pair
               am = abs(mu)
               if (am > lk_max .or. am > lj_max) cycle
               v_nu = C_ZERO
-              do nu = 0_i32, n_eff - am
+              do nu = 0_i32, n_pair - am
+                w_damp = 1.0_wp
+                if (damp_use > 0.0_wp) w_damp = exp(-damp_use * real(am + nu, wp))
                 do lj = max(am, nu), lj_max
                   do col = 1_i32, n_rhs
                     v_nu(nu, col) = v_nu(nu, col) + &
-                                    (norm_lj(lj, am) * hlm(nu, lj)) * u_j(lj, mu, col)
+                                    (w_damp * norm_lj(lj, am) * hlm(nu, lj)) * u_j(lj, mu, col)
                   end do
                 end do
               end do
               do lk = am, lk_max
-                do nu = 0_i32, min(n_eff - am, lk - am)
+                do nu = 0_i32, min(n_pair - am, lk - am)
                   do col = 1_i32, n_rhs
                     u_k(lk, mu, col) = u_k(lk, mu, col) + &
                                        (norm_lk(lk, am) * hlm(am + nu, lk)) * v_nu(nu, col)
@@ -469,7 +490,7 @@ contains
                 row = lk * (lk + 1_i32) + mk + 1_i32
                 do col = 1_i32, n_rhs
                   acc = C_ZERO
-                  do mu = -min(n_eff, lk), min(n_eff, lk)
+                  do mu = -min(n_pair, lk), min(n_pair, lk)
                     acc = acc + d_mats(lk)%m(mk, mu) * u_k(lk, mu, col)
                   end do
                   x_next(row, col, k_at) = x_next(row, col, k_at) + (tl_k * e_phi(-mk)) * acc

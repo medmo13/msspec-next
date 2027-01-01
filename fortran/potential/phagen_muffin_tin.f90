@@ -331,7 +331,8 @@ contains
 
   subroutine build_muffin_tin(nat, n_types, coords_bohr, z_atoms, groupn_1based, &
                               rep_idx_1based, ihole, charelx_ex, irho, i_exc_pot, &
-                              ionicity_by_z, ovlpfac, mt, ierr, hydrogen_radius_ang)
+                              ionicity_by_z, ovlpfac, mt, ierr, hydrogen_radius_ang, &
+                              mt_radius_ang_type, mt_radius_scale_type)
     ! Builds atomic densities, Mattheiss superposed potential/density, Norman MT radii,
     ! interstitial V_0/rho_0/E_F, and linear-log radial mesh matching phagen vgen + inpot + llmesh.
     ! Atoms are ordered by equivalence class: representative rep_idx_1based(t) for t=1..n_types.
@@ -342,6 +343,7 @@ contains
     type(muffin_tin_t), intent(out) :: mt
     integer(i32), intent(out) :: ierr
     real(wp), intent(in), optional :: hydrogen_radius_ang
+    real(wp), intent(in), optional :: mt_radius_ang_type(n_types), mt_radius_scale_type(n_types)
 
     integer(i32) :: ndat_tot, m, n, i, j, k, ng, mn, mval, imax, nzat, npa, alloc_stat
     integer(i32) :: kmin, kmax_n, kpl, kpl0, kmax_l, n_kmx, k_interp
@@ -715,6 +717,16 @@ contains
           rs_all(m) = 0.5_wp * an_dist(1, m) * (1.0_wp + ovlf)
         else
           rs_all(m) = (an_dist(1, m) - rs_all(mn)) * (1.0_wp + ovlf)
+        end if
+      end if
+      if (present(mt_radius_ang_type)) then
+        if (mt_radius_ang_type(m - 1_i32) > 0.0_wp) then
+          rs_all(m) = min(mt_radius_ang_type(m - 1_i32) / ANTOAU_PHAGEN, 0.95_wp * an_dist(1, m))
+        end if
+      end if
+      if (present(mt_radius_scale_type)) then
+        if (mt_radius_scale_type(m - 1_i32) > 0.0_wp) then
+          rs_all(m) = min(rs_all(m) * mt_radius_scale_type(m - 1_i32), 0.95_wp * an_dist(1, m))
         end if
       end if
     end do

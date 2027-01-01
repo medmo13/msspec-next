@@ -216,6 +216,52 @@ def write_phagen_input(
     return out
 
 
+def _extract_mt_type_arrays(
+    cluster: Cluster,
+    perm_src: list[int],
+    eq_order: NDArray[np.int32],
+    rep_idx_1based: NDArray[np.int32],
+) -> tuple[
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.int32] | None,
+]:
+    """Permute optional per-atom Cluster arrays and extract per-type MT overrides."""
+    rep0 = rep_idx_1based - 1
+    mt_r_sorted = (
+        None
+        if cluster.mt_radius is None
+        else np.ascontiguousarray(cluster.mt_radius[perm_src][eq_order], dtype=np.float64)
+    )
+    mt_s_sorted = (
+        None
+        if cluster.mt_radius_scale is None
+        else np.ascontiguousarray(cluster.mt_radius_scale[perm_src][eq_order], dtype=np.float64)
+    )
+    mt_r_type = None if mt_r_sorted is None else np.ascontiguousarray(mt_r_sorted[rep0])
+    mt_s_type = None if mt_s_sorted is None else np.ascontiguousarray(mt_s_sorted[rep0])
+    fwd_sorted = (
+        None
+        if cluster.forward_angle is None
+        else np.ascontiguousarray(cluster.forward_angle[perm_src][eq_order], dtype=np.float64)
+    )
+    bwd_sorted = (
+        None
+        if cluster.backward_angle is None
+        else np.ascontiguousarray(cluster.backward_angle[perm_src][eq_order], dtype=np.float64)
+    )
+    ra_sorted = (
+        None
+        if cluster.ra_cutoff is None
+        else np.ascontiguousarray(cluster.ra_cutoff[perm_src][eq_order], dtype=np.int32)
+    )
+    return mt_r_type, mt_s_type, mt_r_sorted, mt_s_sorted, fwd_sorted, bwd_sorted, ra_sorted
+
+
 def _apply_tmatrix_truncation(
     lmax_type: NDArray[np.int32],
     tl_arr: NDArray[np.complex128],
@@ -363,6 +409,9 @@ def compute_potential_and_tmatrix(
     pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
     z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
     uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+    mt_r_type, mt_s_type, mt_r_s, mt_s_s, fwd_s, bwd_s, ra_s = _extract_mt_type_arrays(
+        cluster, perm_src, eq_order, rep_idx_1based
+    )
 
     # Pass absorber-centered Angstrom coordinates; phagen_driver converts to Bohr
     # and shifts to the unshifted nuclear-charge center (matching incoor -> seteqs).
@@ -407,6 +456,8 @@ def compute_potential_and_tmatrix(
         grp_arr=grp_arr,
         rep_arr=rep_arr,
         ion_arr=ion_arr,
+        mt_radius_ang=mt_r_type,
+        mt_radius_scale=mt_s_type,
     )
     ierr = int(
         capi.lib.msspec_phagen_compute(
@@ -449,7 +500,12 @@ def compute_potential_and_tmatrix(
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
+        mt_radius=mt_r_s,
+        mt_radius_scale=mt_s_s,
         mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
+        forward_angle=fwd_s,
+        backward_angle=bwd_s,
+        ra_cutoff=ra_s,
     )
     return PhagenBundle(
         cluster=clu_out,
@@ -574,6 +630,9 @@ def compute_dirac_potential_and_tmatrix(
     pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
     z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
     uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+    mt_r_type, mt_s_type, mt_r_s, mt_s_s, fwd_s, bwd_s, ra_s = _extract_mt_type_arrays(
+        cluster, perm_src, eq_order, rep_idx_1based
+    )
 
     coords_f = np.asfortranarray(pos_sorted.T, dtype=np.float64)
     z_arr = np.ascontiguousarray(z_sorted, dtype=np.int32)
@@ -615,6 +674,8 @@ def compute_dirac_potential_and_tmatrix(
         grp_arr=grp_arr,
         rep_arr=rep_arr,
         ion_arr=ion_arr,
+        mt_radius_ang=mt_r_type,
+        mt_radius_scale=mt_s_type,
     )
     ierr = int(
         capi.lib.msspec_phagen_compute_dirac(
@@ -626,6 +687,7 @@ def compute_dirac_potential_and_tmatrix(
             capi.ffi.NULL,
             capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
+            capi.ffi.NULL,
             vc_re,
             vc_im,
             eftr_p,
@@ -653,7 +715,12 @@ def compute_dirac_potential_and_tmatrix(
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
+        mt_radius=mt_r_s,
+        mt_radius_scale=mt_s_s,
         mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
+        forward_angle=fwd_s,
+        backward_angle=bwd_s,
+        ra_cutoff=ra_s,
     )
     return clu_out, grp_arr, dmat
 
@@ -790,6 +857,9 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
     z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
     uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+    mt_r_type, mt_s_type, mt_r_s, mt_s_s, fwd_s, bwd_s, ra_s = _extract_mt_type_arrays(
+        cluster, perm_src, eq_order, rep_idx_1based
+    )
 
     coords_f = np.asfortranarray(pos_sorted.T, dtype=np.float64)
     z_arr = np.ascontiguousarray(z_sorted, dtype=np.int32)
@@ -853,6 +923,8 @@ def compute_dirac_magnetic_potential_and_tmatrix(
         b_xc_type_ry=b_xc_type_ry,
         theta_m_rad=th_m_rad,
         phi_m_rad=ph_m_rad,
+        mt_radius_ang=mt_r_type,
+        mt_radius_scale=mt_s_type,
     )
     ierr = int(
         capi.lib.msspec_phagen_compute_dirac(
@@ -864,6 +936,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
             capi.ffi.cast("double _Complex *", t_mag_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
+            capi.ffi.NULL,
             vc_re,
             vc_im,
             eftr_p,
@@ -893,6 +966,11 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
         absorber=0,
+        mt_radius=mt_r_s,
+        mt_radius_scale=mt_s_s,
         mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
+        forward_angle=fwd_s,
+        backward_angle=bwd_s,
+        ra_cutoff=ra_s,
     )
     return clu_out, grp_arr, dmat
