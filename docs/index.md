@@ -1,4 +1,4 @@
-# msspec-next (`v0.0.31`)
+# msspec-next (`v0.0.32`)
 
 Modern, **100% pure Fortran 2008+** and Python/ASE engine for multiple-scattering electron & X-ray
 spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, `AED`, `EIG`, `RFACTOR`, in-memory `phagen`), built around:
@@ -18,7 +18,7 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 
 - [Tutorial](tutorial.md) — end-to-end `PED`, `SP-PED`, `GMRES`, `XMCD`, `PhD`, Rehr–Albers, `XAS`, `LEED`, `AED`, `EIG`, and `RFACTOR` walkthroughs.
 - [API Reference](api.md) — full module documentation generated via `mkdocstrings`.
-- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (verified in CI for `v0.0.31`).
+- [examples/quickstart.ipynb](https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb) — runnable Jupyter walkthrough (verified in CI for `v0.0.32`).
 
 ## Architecture Overview
 
@@ -32,8 +32,8 @@ spectroscopy (`PED`/`XPD`/`SP-PED`/`PhD`, `XAS`/`XMCD`/`XANES`/`EXAFS`, `LEED`, 
 | Layer 4: Solvers | `fortran/solvers/` | `spec_tau_mi`, `spec_tau_sm`, `spec_tau_se_re`, `spec_tau_ce`, `spec_eig` |
 | Layer 5: Coupling | `fortran/coupling/` | `spec_dipole_scalar`, `spec_dipole_dirac` |
 | Layer 6: Spectroscopies | `fortran/spectroscopies/` | `spec_ped`, `spec_ped_dirac`, `spec_xas`, `spec_xas_dirac`, `spec_leed`, `spec_aed` |
-| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | Struct-based `ISO_C_BINDING` ABI (`v15`) for `cffi` |
-| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `phagen_bridge`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
+| Layer 7: C ABI | `fortran/c_api/`, `include/msspec_capi.h` | Struct-based `ISO_C_BINDING` ABI (`v16`) for `cffi` |
+| Python API | `src/msspec/` | `cluster`, `config`, `data`, `math`, `phagen`, `phagen_bridge`, `potential`, `ped`, `xas`, `leed`, `aed`, `eig`, `rfactor`, `results`, `sweep` |
 | Evaluation Suite | `evals/` | `E0–E8` gates + 20 frozen material oracles + scaling & parity audit figures |
 
 !!! note "Versioning"

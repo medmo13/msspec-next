@@ -13,7 +13,7 @@ from typing import Any
 from cffi import FFI
 from threadpoolctl import threadpool_limits
 
-EXPECTED_ABI_VERSION = 15
+EXPECTED_ABI_VERSION = 16
 
 
 def _library_filename() -> str:
@@ -359,4 +359,53 @@ def pack_phagen_desc(
         mt_radius_ang,
         mt_radius_scale,
     )
+    return desc, keep
+
+
+def pack_ext_pot_desc(
+    capi: _CAPI,
+    *,
+    n_types: int,
+    nr_max: int,
+    lmaxt: int,
+    ihole: int,
+    l0i: int,
+    e_ry: float,
+    vcon_re_ry: float,
+    vcon_im_ry: float,
+    z_types: Any,
+    nr_type: Any,
+    r_mt_bohr: Any,
+    r_mesh_bohr: Any,
+    v_avg_ry: Any,
+    b_xc_ry: Any,
+    theta_m_rad: Any,
+    phi_m_rad: Any,
+    use_nr_limit: int = 0,
+) -> tuple[Any, tuple[Any, ...]]:
+    """Allocate a ``msspec_ext_pot_desc_t`` with keepalive tuple for referenced buffers."""
+    ffi = capi.ffi
+    desc = ffi.new(
+        "msspec_ext_pot_desc_t *",
+        {
+            "n_types": int(n_types),
+            "nr_max": int(nr_max),
+            "lmaxt": int(lmaxt),
+            "ihole": int(ihole),
+            "l0i": int(l0i),
+            "use_nr_limit": int(use_nr_limit),
+            "e_ry": float(e_ry),
+            "vcon_re_ry": float(vcon_re_ry),
+            "vcon_im_ry": float(vcon_im_ry),
+            "z_types": ffi.cast("int32_t *", z_types.ctypes.data),
+            "nr_type": ffi.cast("int32_t *", nr_type.ctypes.data),
+            "r_mt_bohr": ffi.cast("double *", r_mt_bohr.ctypes.data),
+            "r_mesh_bohr": ffi.cast("double *", r_mesh_bohr.ctypes.data),
+            "v_avg_ry": ffi.cast("double *", v_avg_ry.ctypes.data),
+            "b_xc_ry": ffi.cast("double *", b_xc_ry.ctypes.data),
+            "theta_m_rad": ffi.cast("double *", theta_m_rad.ctypes.data),
+            "phi_m_rad": ffi.cast("double *", phi_m_rad.ctypes.data),
+        },
+    )
+    keep = (z_types, nr_type, r_mt_bohr, r_mesh_bohr, v_avg_ry, b_xc_ry, theta_m_rad, phi_m_rad)
     return desc, keep

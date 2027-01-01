@@ -107,6 +107,26 @@ typedef struct {
     const double *mt_radius_scale;
 } msspec_phagen_desc_t;
 
+typedef struct {
+    int32_t n_types;
+    int32_t nr_max;
+    int32_t lmaxt;
+    int32_t ihole;
+    int32_t l0i;
+    int32_t use_nr_limit;
+    double e_ry;
+    double vcon_re_ry;
+    double vcon_im_ry;
+    const int32_t *z_types;
+    const int32_t *nr_type;
+    const double *r_mt_bohr;
+    const double *r_mesh_bohr;
+    const double *v_avg_ry;
+    const double *b_xc_ry;
+    const double *theta_m_rad;
+    const double *phi_m_rad;
+} msspec_ext_pot_desc_t;
+
 int32_t msspec_abi_version(void);
 
 int32_t msspec_ylm_all(
@@ -337,6 +357,17 @@ int32_t msspec_phagen_compute_dirac(
     double *vcon_re_out,
     double *vcon_im_out,
     double *eftr_out
+);
+
+int32_t msspec_phagen_compute_dirac_from_potential(
+    const msspec_ext_pot_desc_t *desc,
+    int32_t *lmax_type_out,
+    double *k_re_out,
+    double *k_im_out,
+    double _Complex *tl_kappa_out,
+    double _Complex *t_mat_mag_out,
+    double _Complex *rad_out,
+    double _Complex *irreg_mag_out
 );
 
 #ifdef __cplusplus

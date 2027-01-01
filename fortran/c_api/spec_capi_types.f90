@@ -1,5 +1,5 @@
 module spec_capi_types
-  ! ISO_C_BINDING descriptor structs for struct-based C ABI (ABI v15).
+  ! ISO_C_BINDING descriptor structs for struct-based C ABI (ABI v16).
   ! Every struct layout matches include/msspec_capi.h field-for-field with
   ! explicit 8-byte alignment padding where needed.
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_ptr, c_null_ptr
@@ -11,6 +11,7 @@ module spec_capi_types
   public :: msspec_solver_desc_t
   public :: msspec_ped_desc_t
   public :: msspec_phagen_desc_t
+  public :: msspec_ext_pot_desc_t
 
   type, bind(C) :: msspec_cluster_desc_t
     integer(c_int32_t) :: n_atoms = 0_c_int32_t
@@ -112,5 +113,25 @@ module spec_capi_types
     type(c_ptr) :: mt_radius_ang = c_null_ptr
     type(c_ptr) :: mt_radius_scale = c_null_ptr
   end type msspec_phagen_desc_t
+
+  type, bind(C) :: msspec_ext_pot_desc_t
+    integer(c_int32_t) :: n_types = 0_c_int32_t
+    integer(c_int32_t) :: nr_max = 0_c_int32_t
+    integer(c_int32_t) :: lmaxt = 0_c_int32_t
+    integer(c_int32_t) :: ihole = 1_c_int32_t
+    integer(c_int32_t) :: l0i = 0_c_int32_t
+    integer(c_int32_t) :: use_nr_limit = 0_c_int32_t
+    real(c_double) :: e_ry = 0.0_c_double
+    real(c_double) :: vcon_re_ry = 0.0_c_double
+    real(c_double) :: vcon_im_ry = 0.0_c_double
+    type(c_ptr) :: z_types = c_null_ptr
+    type(c_ptr) :: nr_type = c_null_ptr
+    type(c_ptr) :: r_mt_bohr = c_null_ptr
+    type(c_ptr) :: r_mesh_bohr = c_null_ptr
+    type(c_ptr) :: v_avg_ry = c_null_ptr
+    type(c_ptr) :: b_xc_ry = c_null_ptr
+    type(c_ptr) :: theta_m_rad = c_null_ptr
+    type(c_ptr) :: phi_m_rad = c_null_ptr
+  end type msspec_ext_pot_desc_t
 
 end module spec_capi_types

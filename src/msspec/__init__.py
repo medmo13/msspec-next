@@ -13,6 +13,7 @@ from msspec import (
     ped,
     phagen,
     phagen_bridge,
+    potential,
     results,
     rfactor,
     sweep,
@@ -50,6 +51,13 @@ from msspec.ped import (
     scan_stereogram,
     scan_theta,
 )
+from msspec.potential import (
+    ScfPotentialResult,
+    SitePotential,
+    SpinResolvedPotential,
+    build_scf_3d_potential,
+    compute_dirac_tmatrix_from_potential,
+)
 from msspec.results import EIGResult, EnergyScanResult, PEDResult
 from msspec.rfactor import pearson_r, r1, r2, r_pendry
 from msspec.sweep import Sweep, run_sweep
@@ -65,7 +73,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.31"
+__version__ = "0.0.32"
 
 __all__ = [
     "__version__",
@@ -86,8 +94,11 @@ __all__ = [
     "PEDResult",
     "ParityMode",
     "Polarization",
+    "ScfPotentialResult",
+    "SitePotential",
     "SolverConfig",
     "SourceConfig",
+    "SpinResolvedPotential",
     "Sweep",
     "TMatrixConfig",
     "VibrationalConfig",
@@ -98,6 +109,8 @@ __all__ = [
     "add_empty_spheres",
     "aed",
     "average_tmatrix_debye_waller",
+    "build_scf_3d_potential",
+    "compute_dirac_tmatrix_from_potential",
     "cluster",
     "config",
     "data",
@@ -110,6 +123,7 @@ __all__ = [
     "ped",
     "phagen",
     "phagen_bridge",
+    "potential",
     "r1",
     "r2",
     "r_pendry",

@@ -1,12 +1,13 @@
 module spec_ped_capi
-  ! Struct-based ISO_C_BINDING layer (ABI v15) for spectroscopies and phagen.
+  ! Struct-based ISO_C_BINDING layer (ABI v16) for spectroscopies and phagen.
   use, intrinsic :: iso_c_binding, only: c_int32_t, c_double, c_double_complex, &
                                          c_ptr, c_null_ptr, c_associated, c_f_pointer
   use spec_kinds, only: wp, i32
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG
   use spec_types, only: cluster_t, tmatrix_t, ped_request_t
   use spec_capi_types, only: msspec_cluster_desc_t, msspec_tmatrix_desc_t, &
-                             msspec_solver_desc_t, msspec_ped_desc_t, msspec_phagen_desc_t
+                             msspec_solver_desc_t, msspec_ped_desc_t, &
+                             msspec_phagen_desc_t, msspec_ext_pot_desc_t
   use spec_propagator, only: build_tg_matrix
   use spec_eig, only: spectral_radius_power
   use spec_ped, only: compute_ped_scan
@@ -19,7 +20,8 @@ module spec_ped_capi
   use phagen_scatter_f90, only: solve_radial_phase_shifts
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_phase_shifts_uniform, &
                                   solve_dirac_magnetic_tmatrix_uniform
-  use phagen_driver, only: phagen_compute, phagen_compute_dirac, phagen_compute_dirac_magnetic
+  use phagen_driver, only: phagen_compute, phagen_compute_dirac, &
+                           phagen_compute_dirac_magnetic, phagen_compute_dirac_from_potential
   use phagen_xc, only: compute_lsda_bxc_radial
   use spec_spin_angular, only: n_dirac_channels
   implicit none
@@ -36,6 +38,7 @@ module spec_ped_capi
   public :: msspec_dirac_phase_shifts
   public :: msspec_phagen_compute
   public :: msspec_phagen_compute_dirac
+  public :: msspec_phagen_compute_dirac_from_potential
   public :: msspec_dirac_magnetic_tmatrix
   public :: msspec_lsda_bxc_profile
 
@@ -747,5 +750,62 @@ contains
       irreg_p = irreg_loc
     end if
   end function msspec_phagen_compute_dirac
+
+  function msspec_phagen_compute_dirac_from_potential( &
+      desc, lmax_type_out, k_re_out, k_im_out, tl_kappa_out, &
+      t_mat_mag_out, rad_out, irreg_mag_out) &
+      bind(C, name="msspec_phagen_compute_dirac_from_potential") result(ierr)
+    type(msspec_ext_pot_desc_t), intent(in) :: desc
+    integer(c_int32_t), intent(out) :: lmax_type_out(desc%n_types)
+    real(c_double), intent(out) :: k_re_out, k_im_out
+    complex(c_double_complex), intent(out) :: tl_kappa_out(2_i32 * desc%lmaxt + 1_i32, desc%n_types)
+    complex(c_double_complex), intent(out) :: t_mat_mag_out(n_dirac_channels(desc%lmaxt), &
+                                                            n_dirac_channels(desc%lmaxt), &
+                                                            desc%n_types)
+    complex(c_double_complex), intent(out) :: rad_out(2_i32)
+    complex(c_double_complex), intent(out) :: irreg_mag_out(n_dirac_channels(desc%lmaxt), &
+                                                            n_dirac_channels(desc%lmaxt))
+    integer(c_int32_t) :: ierr
+
+    integer(c_int32_t), pointer :: z_p(:), nr_p(:)
+    real(c_double), pointer :: rmt_p(:), r_p(:, :), v_p(:, :), b_p(:, :), thm_p(:), phm_p(:)
+    complex(wp) :: k_wave, rad_m, rad_p
+
+    if (desc%n_types > 0_c_int32_t) lmax_type_out = 0_c_int32_t
+    k_re_out = 0.0_c_double; k_im_out = 0.0_c_double
+    tl_kappa_out = (0.0_c_double, 0.0_c_double)
+    t_mat_mag_out = (0.0_c_double, 0.0_c_double)
+    rad_out = (0.0_c_double, 0.0_c_double)
+    irreg_mag_out = (0.0_c_double, 0.0_c_double)
+
+    if (desc%n_types <= 0_c_int32_t .or. desc%nr_max < 8_c_int32_t .or. desc%lmaxt < 0_c_int32_t .or. &
+        .not. c_associated(desc%z_types) .or. .not. c_associated(desc%nr_type) .or. &
+        .not. c_associated(desc%r_mt_bohr) .or. .not. c_associated(desc%r_mesh_bohr) .or. &
+        .not. c_associated(desc%v_avg_ry) .or. .not. c_associated(desc%b_xc_ry) .or. &
+        .not. c_associated(desc%theta_m_rad) .or. .not. c_associated(desc%phi_m_rad)) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+
+    call c_f_pointer(desc%z_types, z_p, [desc%n_types])
+    call c_f_pointer(desc%nr_type, nr_p, [desc%n_types])
+    call c_f_pointer(desc%r_mt_bohr, rmt_p, [desc%n_types])
+    call c_f_pointer(desc%r_mesh_bohr, r_p, [desc%nr_max, desc%n_types])
+    call c_f_pointer(desc%v_avg_ry, v_p, [desc%nr_max, desc%n_types])
+    call c_f_pointer(desc%b_xc_ry, b_p, [desc%nr_max, desc%n_types])
+    call c_f_pointer(desc%theta_m_rad, thm_p, [desc%n_types])
+    call c_f_pointer(desc%phi_m_rad, phm_p, [desc%n_types])
+
+    call phagen_compute_dirac_from_potential( &
+        desc%n_types, desc%nr_max, desc%lmaxt, desc%ihole, desc%l0i, desc%use_nr_limit, &
+        desc%e_ry, desc%vcon_re_ry, desc%vcon_im_ry, z_p, nr_p, rmt_p, r_p, v_p, b_p, &
+        thm_p, phm_p, lmax_type_out, k_wave, tl_kappa_out, t_mat_mag_out, rad_m, rad_p, &
+        irreg_mag_out, ierr)
+    if (ierr /= MSSPEC_OK) return
+
+    k_re_out = real(k_wave, kind=c_double); k_im_out = aimag(k_wave)
+    rad_out(1) = rad_m
+    rad_out(2) = rad_p
+  end function msspec_phagen_compute_dirac_from_potential
 
 end module spec_ped_capi

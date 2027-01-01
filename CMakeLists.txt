@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.31 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.32 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)

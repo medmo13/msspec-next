@@ -2,6 +2,12 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.32
+- Added external spin-resolved potential interface (**C ABI `v16`**): `msspec_ext_pot_desc_t`, `phagen_compute_dirac_from_potential` (`fortran/single_site/phagen_driver.f90`), `msspec_phagen_compute_dirac_from_potential` (`spec_ped_capi.f90`), `pack_ext_pot_desc` (`_capi.py`), and Python API `SitePotential`, `SpinResolvedPotential` (with HDF5 I/O), and `compute_dirac_tmatrix_from_potential` (`src/msspec/potential.py`).
+- Added self-consistent spin-polarized `3d` white-line potential builder `build_scf_3d_potential()` using the full `18×18` Clebsch–Gordan spin-projection over the exact unitary `S_d = I - 2i T_d` Wigner–Smith partial DOS (`Q = +i S^† dS/dE`), converging Fe (`m_spin = 2.201 μ_B`, `n_h = 3.39`, `E_F = 5.96 eV`, `Δ_ex = 0.80 eV`) in `13` iterations.
+- Extended `run_xmcd(..., potential=..., energy_reference="fermi")` in `src/msspec/xas.py` and added `evals/benchmark_xmcd_chen1995.py` + `tests/test_external_potential_xmcd.py`.
+- Verified bcc `Fe(001)` white-line `L2,3` XMCD (`0.25..18.0 eV` above `E_F`, `lmax = 3`, exact Dirac `MI`, `0` negative-XAS warnings, `flip err = 1.04e-15`): flat cumulative `p/q` white-line plateaus from `6..15 eV` and cluster-stable `m_orb / m_spin_eff` = `+0.0282` (`N=9`), `+0.0314` (`N=27`), `+0.0286` (`N=51`) vs Chen et al. (*PRL* **75**, 152 (1995), `+0.043`).
+
 ## v0.0.31
 - Added large-cluster bcc `Fe(001)` magnetic XMCD sum-rule convergence study (`evals/benchmark_xmcd_convergence.py`, `evals/reports/v0.0.31_xmcd_convergence.{json,png}`) across `O_h`-symmetric spheres `N = 9, 15, 27, 51, 59` (`lmax = 4`), angular-momentum cutoffs `lmax = 3, 4, 5` at `N = 51`, and `HL_COMPLEX` (`irreg_mag`) comparison over `1..35 eV` (`18` points, radial LSDA `2.2 μ_B`, `Block-GMRES`).
   - Cluster-size convergence (`lmax = 4`, `HL_REAL`): `L3` rel `L2` vs `N = 59` drops monotonically `0.637 → 0.561 → 0.472 → 0.304` (`N = 9 → 51`; `L2` edge `0.579 → 0.255`), wall time `5.2 → 105.4 s`.

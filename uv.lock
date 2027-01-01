@@ -1285,7 +1285,7 @@ wheels = [
 
 [[package]]
 name = "msspec-next"
-version = "0.0.31"
+version = "0.0.32"
 source = { editable = "." }
 dependencies = [
     { name = "ase" },

@@ -624,11 +624,25 @@ def run_xmcd(
     initl: int = 2,
     ipotc: int | None = None,
     lmaxt_override: int | None = None,
+    potential: Any | None = None,
+    energy_reference: str = "vacuum",
 ) -> XMCDResult:
-    """Compute X-ray magnetic circular dichroism (XMCD) via magnetic Dirac scattering."""
+    """Compute X-ray magnetic circular dichroism (XMCD) via magnetic Dirac scattering.
+
+    When ``potential`` (a ``SpinResolvedPotential``) is supplied, scattering matrices,
+    radial transition integrals, and ``irreg_mag`` are evaluated directly from the
+    external spin-resolved potentials. With ``energy_reference="fermi"``, ``energies_ev``
+    are measured relative to ``potential.e_fermi_ry``.
+    """
     validate_supported_options(cluster, config)
+    if energy_reference not in {"vacuum", "fermi"}:
+        raise ValueError(f"energy_reference must be 'vacuum' or 'fermi', got {energy_reference!r}")
+    if energy_reference == "fermi" and potential is None:
+        raise ValueError("energy_reference='fermi' requires an external SpinResolvedPotential")
     en = np.ascontiguousarray(energies_ev, dtype=np.float64)
-    if en.ndim != 1 or en.size == 0 or np.any(en <= 0.0):
+    if en.ndim != 1 or en.size == 0:
+        raise ValueError("energies_ev must be a non-empty 1D array")
+    if potential is None and np.any(en <= 0.0):
         raise ValueError("energies_ev must be a non-empty 1D array of positive values")
 
     # Build circular polarization basis perpendicular to magnetization direction
@@ -658,36 +672,52 @@ def run_xmcd(
     s_plus = np.empty(en.size, dtype=np.float64)
     s_minus = np.empty(en.size, dtype=np.float64)
     for idx, ke_ev in enumerate(en):
+        ke_f = float(ke_ev)
+        ke_pos = max(ke_f, 1e-3)
         ped_cfg = PEDConfig(
             level=config.level,
-            kinetic_energy_ev=float(ke_ev),
+            kinetic_energy_ev=ke_pos,
             muffin_tin=config.muffin_tin,
             tmatrix=config.tmatrix,
             solver=config.solver,
         )
-        clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
-            cluster, ped_cfg, lmaxt_override=lmaxt_override
-        )
-        sp, _ = run_xas_dirac_point(
-            clu_out, grp_arr, dmat, cfg_p, float(ke_ev), initl=initl, ipotc=ipotc
-        )
-        sm, _ = run_xas_dirac_point(
-            clu_out, grp_arr, dmat, cfg_m, float(ke_ev), initl=initl, ipotc=ipotc
-        )
+        if potential is not None:
+            from msspec.phagen import RY_TO_EV
+            from msspec.potential import compute_dirac_tmatrix_from_potential
+
+            e_ry = (
+                float(potential.e_fermi_ry) + ke_f / RY_TO_EV
+                if energy_reference == "fermi"
+                else ke_f / RY_TO_EV
+            )
+            clu_out, grp_arr, dmat = compute_dirac_tmatrix_from_potential(
+                cluster, potential, ped_cfg, e_ry, lmaxt_override=lmaxt_override
+            )
+        else:
+            clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
+                cluster, ped_cfg, lmaxt_override=lmaxt_override
+            )
+        sp, _ = run_xas_dirac_point(clu_out, grp_arr, dmat, cfg_p, ke_pos, initl=initl, ipotc=ipotc)
+        sm, _ = run_xas_dirac_point(clu_out, grp_arr, dmat, cfg_m, ke_pos, initl=initl, ipotc=ipotc)
         s_plus[idx] = sp
         s_minus[idx] = sm
 
+    meta: dict[str, Any] = {
+        "level": config.level,
+        "b_xc_ev": dict(config.muffin_tin.b_xc_ev),
+        "magnetic_moments_mu_b": dict(config.muffin_tin.magnetic_moments_mu_b),
+        "mag_direction_deg": list(config.muffin_tin.mag_direction_deg),
+        "energy_reference": energy_reference,
+    }
+    if potential is not None:
+        meta["external_potential"] = True
+        meta["e_fermi_ry"] = float(potential.e_fermi_ry)
     return XMCDResult(
         energies_ev=en,
         sigma_plus=s_plus,
         sigma_minus=s_minus,
         algorithm=f"Dirac-Mag-{config.solver.algorithm.value}",
-        metadata={
-            "level": config.level,
-            "b_xc_ev": dict(config.muffin_tin.b_xc_ev),
-            "magnetic_moments_mu_b": dict(config.muffin_tin.magnetic_moments_mu_b),
-            "mag_direction_deg": list(config.muffin_tin.mag_direction_deg),
-        },
+        metadata=meta,
     )
 
 
