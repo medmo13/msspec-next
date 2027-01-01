@@ -10,6 +10,7 @@ from msspec.aed import AEDConfig, run_aed
 from msspec.cluster import Cluster
 from msspec.config import (
     DetectorConfig,
+    ExchangeCorrelation,
     MSAlgorithm,
     MuffinTinConfig,
     PEDConfig,
@@ -20,7 +21,12 @@ from msspec.config import (
     debye_mean_square_displacement,
 )
 from msspec.ped import run_ped, run_ped_dirac
-from msspec.phagen import compute_dirac_potential_and_tmatrix, compute_potential_and_tmatrix
+from msspec.phagen import (
+    compute_dirac_magnetic_potential_and_tmatrix,
+    compute_dirac_potential_and_tmatrix,
+    compute_potential_and_tmatrix,
+)
+from msspec.xas import XASConfig, run_xas_dirac_point, run_xmcd
 
 
 def _fcc_cu_13() -> Cluster:
@@ -216,3 +222,125 @@ def test_vibration_scaling_averaged_tl_and_aed_vibrations() -> None:
 
     with pytest.raises(ValueError, match="vibration_scaling"):
         VibrationalConfig(vibration_scaling=-0.1)
+
+
+def _bcc_fe_9() -> Cluster:
+    a = 2.866
+    h = 0.5 * a
+    pos = [
+        [0.0, 0.0, 0.0],
+        [h, h, h],
+        [h, h, -h],
+        [h, -h, h],
+        [h, -h, -h],
+        [-h, h, h],
+        [-h, h, -h],
+        [-h, -h, h],
+        [-h, -h, -h],
+    ]
+    return Cluster(atoms=Atoms(symbols=["Fe"] * 9, positions=pos), absorber=0)
+
+
+def test_magnetic_dirac_irreg_hl_complex_xmcd_positivity_and_rotation() -> None:
+    """Spin-polarized irreg_mag is PD, yields warning-free positive HL_COMPLEX XMCD, & rotates."""
+    import warnings
+
+    fe = _bcc_fe_9()
+    # 1. Im_H(irreg_mag[8:18, 8:18]) is symmetric and strictly positive-definite (5 & 50 eV)
+    for xc in (
+        ExchangeCorrelation.HEDIN_LUNDQVIST_REAL,
+        ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
+    ):
+        for e_ev in (5.0, 50.0):
+            cfg = PEDConfig(
+                level="2p3/2",
+                kinetic_energy_ev=e_ev,
+                muffin_tin=MuffinTinConfig(relativistic_mode="dirac", b_xc_ev={"Fe": 1.0}),
+                tmatrix=TMatrixConfig(exchange_correlation=xc, lmax_mode="imposed", lmaxt=3),
+            )
+            _, _, dm = compute_dirac_magnetic_potential_and_tmatrix(fe, cfg, lmaxt_override=3)
+            assert dm.irreg_mag is not None
+            block = dm.irreg_mag[8:18, 8:18]
+            np.testing.assert_allclose(block, block.T, atol=1e-12, rtol=1e-12)
+            im_h = (block - block.conj().T) / (2.0j)
+            min_eig = float(np.min(np.linalg.eigvalsh(im_h)))
+            assert min_eig > 0.0, f"Non-PD Im_H(irreg_mag) at {xc}, {e_ev} eV: min_eig={min_eig}"
+
+    # 2. bcc Fe L3 & L2 HL_COMPLEX radial LSDA XMCD strictly positive, zero warnings, exact flip
+    energies = np.array([2.0, 5.0, 15.0, 50.0, 120.0])
+    tm_cx = TMatrixConfig(
+        exchange_correlation=ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX,
+        lmax_mode="imposed",
+        lmaxt=3,
+    )
+    for level in ("2p3/2", "2p1/2"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            xp = run_xmcd(
+                fe,
+                XASConfig(
+                    level=level,
+                    muffin_tin=MuffinTinConfig(
+                        relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": 2.2}
+                    ),
+                    tmatrix=tm_cx,
+                ),
+                energies,
+                lmaxt_override=3,
+            )
+            xm = run_xmcd(
+                fe,
+                XASConfig(
+                    level=level,
+                    muffin_tin=MuffinTinConfig(
+                        relativistic_mode="dirac", magnetic_moments_mu_b={"Fe": -2.2}
+                    ),
+                    tmatrix=tm_cx,
+                ),
+                energies,
+                lmaxt_override=3,
+            )
+        neg_warns = [w for w in caught if "negative" in str(w.message).lower()]
+        assert not neg_warns, f"Unexpected negative-XAS warning for {level}: {neg_warns}"
+        assert float(np.min(xp.sigma_plus)) > 0.0
+        assert float(np.min(xp.sigma_minus)) > 0.0
+        flip_err = float(np.max(np.abs(xp.xmcd + xm.xmcd)) / np.max(np.abs(xp.xas_avg)))
+        assert flip_err < 1e-13, f"XMCD flip error too large for {level}: {flip_err:.3e}"
+
+    # 3. Non-collinear (theta_m, phi_m) rotation invariance on isotropic HL_COMPLEX XAS w/ irreg_mag
+    th_deg, ph_deg = 41.0, 33.0
+    ct, st = np.cos(np.deg2rad(th_deg)), np.sin(np.deg2rad(th_deg))
+    cp, sp = np.cos(np.deg2rad(ph_deg)), np.sin(np.deg2rad(ph_deg))
+    rot = np.array([[cp, -sp, 0.0], [sp, cp, 0.0], [0.0, 0.0, 1.0]]) @ np.array(
+        [[ct, 0.0, st], [0.0, 1.0, 0.0], [-st, 0.0, ct]]
+    )
+    fe_rot = Cluster(
+        atoms=Atoms(symbols=["Fe"] * 9, positions=fe.atoms.positions @ rot.T), absorber=0
+    )
+    pc_z = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=50.0,
+        muffin_tin=MuffinTinConfig(
+            relativistic_mode="dirac", b_xc_ev={"Fe": 1.5}, mag_direction_deg=(0.0, 0.0)
+        ),
+        tmatrix=tm_cx,
+    )
+    pc_r = PEDConfig(
+        level="2p3/2",
+        kinetic_energy_ev=50.0,
+        muffin_tin=MuffinTinConfig(
+            relativistic_mode="dirac",
+            b_xc_ev={"Fe": 1.5},
+            mag_direction_deg=(th_deg, ph_deg),
+        ),
+        tmatrix=tm_cx,
+    )
+    cz, gz, dz = compute_dirac_magnetic_potential_and_tmatrix(fe, pc_z, lmaxt_override=3)
+    cr, gr, dr = compute_dirac_magnetic_potential_and_tmatrix(fe_rot, pc_r, lmaxt_override=3)
+    sz = run_xas_dirac_point(
+        cz, gz, dz, XASConfig(level="2p3/2", polarization="isotropic", tmatrix=tm_cx), 50.0
+    )
+    sr = run_xas_dirac_point(
+        cr, gr, dr, XASConfig(level="2p3/2", polarization="isotropic", tmatrix=tm_cx), 50.0
+    )
+    np.testing.assert_allclose(sr, sz, rtol=1e-10, atol=1e-12)

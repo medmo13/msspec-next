@@ -32,7 +32,7 @@ contains
 
     integer(i32) :: off_i, oabs, iki, kap_i, tj_i, mu_i, ch_i, ch_f, ch_fp
     integer(i32) :: ikf, kap_f, tj_f, mu_f, lmax_abs, nch_eff, lf
-    logical :: use_irreg
+    logical :: use_irreg, use_irreg_mag
     complex(wp), allocatable :: dvec(:), dvec_u(:), dvec_left(:), dvec_right(:)
     complex(wp), allocatable :: tl_diag(:), rad_ch(:), irreg_ch(:)
     complex(wp) :: acc_tot, acc_atom, tau_ms
@@ -42,6 +42,7 @@ contains
     lmax_abs = dtmat%lmax_type(abs_typ)
     nch_eff = min(nch_f, size(tau_d, 2))
     use_irreg = (abs(req%irreg_minus) + abs(req%irreg_plus) > 0.0_wp)
+    use_irreg_mag = dtmat%is_magnetic .and. allocated(req%irreg_mag)
     allocate(dvec(nch_eff), dvec_u(nch_eff), dvec_left(nch_eff), dvec_right(nch_eff), &
              tl_diag(nch_eff), rad_ch(nch_eff), irreg_ch(nch_eff))
     tl_diag = C_ZERO
@@ -82,12 +83,25 @@ contains
           dvec_left(ch_f) = conjg(dvec_u(ch_f)) * rad_ch(ch_f)
           dvec_right(ch_f) = dvec_u(ch_f) * rad_ch(ch_f)
         end do
-        if (use_irreg) then
+        if (use_irreg_mag) then
+          do ch_f = 1_i32, nch_eff
+            if (abs(dvec_u(ch_f)) <= 0.0_wp) cycle
+            do ch_fp = 1_i32, nch_eff
+              if (abs(dvec_u(ch_fp)) <= 0.0_wp) cycle
+              if (ch_f <= size(req%irreg_mag, 1) .and. ch_fp <= size(req%irreg_mag, 2)) then
+                acc_atom = acc_atom + &
+                    conjg(dvec_u(ch_f)) * req%irreg_mag(ch_f, ch_fp) * dvec_u(ch_fp)
+                acc_tot = acc_tot + &
+                    conjg(dvec_u(ch_f)) * req%irreg_mag(ch_f, ch_fp) * dvec_u(ch_fp)
+              end if
+              tau_ms = tau_d(oabs + ch_f, ch_fp) - dtmat%t_mat_mag(ch_f, ch_fp, abs_typ)
+              acc_tot = acc_tot + dvec_left(ch_f) * tau_ms * dvec_right(ch_fp)
+            end do
+          end do
+        else if (use_irreg) then
           do ch_f = 1_i32, nch_eff
             if (abs(dvec_u(ch_f)) <= 0.0_wp) cycle
             if (dtmat%is_magnetic) then
-              ! Magnetic Dirac: keep exact Hermitian form (single-site non-magnetic irreg
-              ! does not split m_s = +1/2 vs -1/2 inside the atomic sphere).
               do ch_fp = 1_i32, nch_eff
                 if (abs(dvec(ch_fp)) <= 0.0_wp) cycle
                 acc_atom = acc_atom + &

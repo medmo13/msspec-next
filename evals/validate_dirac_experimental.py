@@ -1,4 +1,4 @@
-"""Experimental benchmark validation for v0.0.28:
+"""Experimental benchmark validation for v0.0.30:
 - Au(001) subsurface 4f7/2 and 4f5/2 SP-PED ([101] forward focusing at 45.0 deg)
 - Pt(111) subsurface 4f7/2 and 4f5/2 SP-PED ([110] forward focusing at 35.3 deg)
 - bcc Fe(001) L3 (2p3/2) & L2 (2p1/2) radial LSDA XMCD & sum rules (Chen et al., PRL 75, 152 (1995))
@@ -407,7 +407,7 @@ def main() -> None:
             "matrix_mb_gsc": mem_it_mb,
         },
     }
-    json_path = report_dir / "v0.0.28_dirac_validation.json"
+    json_path = report_dir / "v0.0.30_dirac_validation.json"
     json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     # 4-panel publication-grade figure
@@ -523,7 +523,7 @@ def main() -> None:
     ax.grid(alpha=0.25, lw=0.6)
 
     fig.tight_layout(pad=1.5)
-    fig_path = report_dir / "v0.0.28_dirac_validation.png"
+    fig_path = report_dir / "v0.0.30_dirac_validation.png"
     fig.savefig(fig_path, dpi=220)
     plt.close(fig)
 

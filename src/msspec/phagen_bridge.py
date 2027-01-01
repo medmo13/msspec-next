@@ -42,6 +42,7 @@ class DiracTMatrixData:
     irreg_minus: complex = 0.0j
     irreg_plus: complex = 0.0j
     t_mat_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max, n_types), Fortran
+    irreg_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max), Fortran
 
 
 @dataclass(frozen=True, slots=True)

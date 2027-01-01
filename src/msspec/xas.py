@@ -395,6 +395,11 @@ def run_xas_dirac_point(
         gmres_tol=config.solver.gmres_tol,
         xmfp0=xmfp0,
     )
+    irreg_mag_buf = (
+        None
+        if dtmatrix.irreg_mag is None
+        else np.asfortranarray(dtmatrix.irreg_mag, dtype=np.complex128)
+    )
     ped_d = pack_ped_desc(
         capi,
         li=li,
@@ -409,6 +414,7 @@ def run_xas_dirac_point(
         rad_plus=rad_plus,
         irreg_minus=dtmatrix.irreg_minus,
         irreg_plus=dtmatrix.irreg_plus,
+        irreg_mag=irreg_mag_buf,
     )
     ierr = int(
         capi.lib.msspec_xas_dirac_point(

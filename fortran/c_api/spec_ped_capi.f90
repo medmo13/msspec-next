@@ -702,15 +702,31 @@ contains
       call c_f_pointer(desc%phi_m_rad, phm_p, [desc%n_types])
       call c_f_pointer(t_mat_mag_ptr, tmag_p, [nch, nch, desc%n_types])
       tmag_p = (0.0_c_double, 0.0_c_double)
-      call phagen_compute_dirac_magnetic(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, &
-                                         rep_p, desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, &
-                                         desc%i_exc_pot, desc%lmax_mode, desc%use_nr_limit, &
-                                         desc%e_kin_ry, desc%gamma_ry, ion_arr, desc%ovlpfac, &
-                                         bxc_p, desc%b_xc_mode, thm_p, phm_p, lmax_type_out, &
-                                         k_wave, tl_kappa_out, tmag_p, rad_m, rad_p, vcon, &
-                                         eftr_out, ierr, &
-                                         hydrogen_radius_ang=desc%hydrogen_radius_ang, &
-                                         mt_radius_ang_type=mtr_arr, mt_radius_scale_type=mts_arr)
+      if (c_associated(irreg_mag_out_ptr)) then
+        call c_f_pointer(irreg_mag_out_ptr, imag_p, [nch, nch])
+        call phagen_compute_dirac_magnetic(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, &
+                                           rep_p, desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, &
+                                           desc%i_exc_pot, desc%lmax_mode, desc%use_nr_limit, &
+                                           desc%e_kin_ry, desc%gamma_ry, ion_arr, desc%ovlpfac, &
+                                           bxc_p, desc%b_xc_mode, thm_p, phm_p, lmax_type_out, &
+                                           k_wave, tl_kappa_out, tmag_p, rad_m, rad_p, vcon, &
+                                           eftr_out, ierr, &
+                                           hydrogen_radius_ang=desc%hydrogen_radius_ang, &
+                                           mt_radius_ang_type=mtr_arr, &
+                                           mt_radius_scale_type=mts_arr, &
+                                           irreg_mag_out=imag_p)
+      else
+        call phagen_compute_dirac_magnetic(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, &
+                                           rep_p, desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, &
+                                           desc%i_exc_pot, desc%lmax_mode, desc%use_nr_limit, &
+                                           desc%e_kin_ry, desc%gamma_ry, ion_arr, desc%ovlpfac, &
+                                           bxc_p, desc%b_xc_mode, thm_p, phm_p, lmax_type_out, &
+                                           k_wave, tl_kappa_out, tmag_p, rad_m, rad_p, vcon, &
+                                           eftr_out, ierr, &
+                                           hydrogen_radius_ang=desc%hydrogen_radius_ang, &
+                                           mt_radius_ang_type=mtr_arr, &
+                                           mt_radius_scale_type=mts_arr)
+      end if
     else
       call phagen_compute_dirac(desc%n_atoms, desc%n_types, coords_p, z_p, grp_p, rep_p, &
                                 desc%lmaxt, desc%ihole, desc%l0i, charelx_flag, desc%i_exc_pot, &

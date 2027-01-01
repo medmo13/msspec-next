@@ -893,6 +893,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     t_mag_raw = np.zeros((nch_max, nch_max, n_types), dtype=np.complex128, order="F")
     rad_raw = np.zeros(2, dtype=np.complex128)
     irreg_raw = np.zeros(2, dtype=np.complex128)
+    irreg_mag_raw = np.zeros((nch_max, nch_max), dtype=np.complex128, order="F")
 
     capi = get_capi()
     k_re, k_im = capi.ffi.new("double *"), capi.ffi.new("double *")
@@ -936,7 +937,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
             capi.ffi.cast("double _Complex *", t_mag_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
             capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
-            capi.ffi.NULL,
+            capi.ffi.cast("double _Complex *", irreg_mag_raw.ctypes.data),
             vc_re,
             vc_im,
             eftr_p,
@@ -951,6 +952,11 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     lmax_type_arr, tl_kap_mag, tmag_conj = _apply_tmatrix_truncation(
         lmax_type_arr, tl_kap_mag, z_types, config, l0i, is_dirac=True, t_mat_mag=tmag_conj
     )
+    irreg_mag_conj = np.asfortranarray(np.conj(irreg_mag_raw), dtype=np.complex128)
+    n_abs_keep = 2 * (int(lmax_type_arr[0]) + 1) * (int(lmax_type_arr[0]) + 1)
+    if n_abs_keep < nch_max:
+        irreg_mag_conj[n_abs_keep:, :] = 0.0j
+        irreg_mag_conj[:, n_abs_keep:] = 0.0j
     dmat = DiracTMatrixData(
         k_wave=np.conj(complex(float(k_re[0]), float(k_im[0]))),
         lmax_type=lmax_type_arr,
@@ -962,6 +968,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
         irreg_minus=complex(np.conj(irreg_raw[0])),
         irreg_plus=complex(np.conj(irreg_raw[1])),
         t_mat_mag=tmag_conj,
+        irreg_mag=irreg_mag_conj,
     )
     clu_out = Cluster(
         atoms=Atoms(numbers=z_sorted, positions=pos_sorted),

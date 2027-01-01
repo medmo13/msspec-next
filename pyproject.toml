@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "msspec-next"
-version = "0.0.29"
+version = "0.0.30"
 description = "Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine"
 readme = "README.md"
 requires-python = ">=3.11"

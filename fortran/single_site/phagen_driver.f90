@@ -13,7 +13,8 @@ module phagen_driver
                                 solve_irreg_radial_scalar
   use phagen_scatter_dirac, only: C_RY_INV2, solve_dirac_radial_kappa, &
                                   solve_dirac_irreg_kappa, &
-                                  solve_dirac_magnetic_site, rotate_dirac_tmatrix
+                                  solve_dirac_magnetic_site, compute_dirac_mag_irreg_site, &
+                                  rotate_dirac_tmatrix
   use spec_spin_angular, only: n_dirac_kappa, n_dirac_channels, index_to_kappa, kappa_to_l
   implicit none
   private
@@ -559,7 +560,8 @@ contains
                                            lmax_type_out, k_wave_out, tl_kappa_out, &
                                            t_mat_mag_out, rad_minus_out, rad_plus_out, &
                                            vcon_out, eftr_out, ierr, hydrogen_radius_ang, &
-                                           mt_radius_ang_type, mt_radius_scale_type)
+                                           mt_radius_ang_type, mt_radius_scale_type, &
+                                           irreg_mag_out)
     ! Full muffin-tin spin-polarized / magnetic Dirac scattering pipeline supporting
     ! per-type uniform exchange fields (b_xc_mode == 0, b_xc_type_ry in Ry) or radial
     ! LSDA exchange fields (b_xc_mode == 1, b_xc_type_ry = site moment in mu_B), plus
@@ -580,12 +582,15 @@ contains
     integer(i32), intent(out) :: ierr
     real(wp), intent(in), optional :: hydrogen_radius_ang
     real(wp), intent(in), optional :: mt_radius_ang_type(n_types), mt_radius_scale_type(n_types)
+    complex(wp), intent(out), optional :: irreg_mag_out(:, :)
 
     type(muffin_tin_t) :: mt
-    real(wp), allocatable :: coords_bohr(:, :), cwfx(:), b_prof(:), b_hs(:)
+    real(wp), allocatable :: coords_bohr(:, :), cwfx(:), b_prof(:), b_hs(:), b_prof_abs(:), w_ll(:)
     complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :)
     complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:), t_loc(:, :), t_glob(:, :)
     complex(wp), allocatable :: p_tmp(:), q_tmp(:), r_abs(:, :), ramf_abs(:), rpix(:), rid(:), cri(:)
+    complex(wp), allocatable :: sbf_abs(:), dsbf_abs(:), shf_abs(:), dshf_abs(:)
+    integer(i32) :: kmx_abs, lmax_abs_mag
     complex(wp) :: ev, k_rel, arg, ramf_tmp, tl_tmp, dx_norm, dmxx(2)
     real(wp) :: e_core_au, fnisx, dh, wt_z, cc(3), c_inv2, b_val, db_dummy
     integer(i32) :: irho, nedhlp, imvhl, na, l, ml, kmx_n, kx, i, np, alloc_stat, kmax_n, j_ll
@@ -755,6 +760,13 @@ contains
       call rotate_dirac_tmatrix(lmax_na, theta_m_rad(na), -phi_m_rad(na), t_loc, t_glob, ierr)
       if (ierr /= MSSPEC_OK) return
       t_mat_mag_out(1:nch_na, 1:nch_na, na) = t_glob(1:nch_na, 1:nch_na)
+      if (na == 1_i32 .and. present(irreg_mag_out)) then
+        kmx_abs = kmx_n
+        lmax_abs_mag = lmax_na
+        allocate(b_prof_abs(kmx_abs), sbf_abs(ml), dsbf_abs(ml), shf_abs(ml), dshf_abs(ml))
+        b_prof_abs = b_prof(1:kmx_abs)
+        sbf_abs = sbf; dsbf_abs = dsbf; shf_abs = shf; dshf_abs = dshf
+      end if
     end do
 
     kmx_n = mt%kmx(1)
@@ -793,6 +805,19 @@ contains
     end do
     if (l0i > 0_i32) rad_minus_out = dmxx(1)
     rad_plus_out = dmxx(2)
+    if (present(irreg_mag_out)) then
+      allocate(w_ll(kx))
+      do i = 1_i32, kx
+        w_ll(i) = mt%rx_ll(i, 1) / (mt%ll_alpha * mt%rx_ll(i, 1) + mt%ll_beta)
+      end do
+      call compute_dirac_mag_irreg_site(kmx_abs, kx, dh, mt%rx_ll(1:kmx_abs, 1), w_ll, &
+                                        rpix(1:kx), vx_ll(1:kmx_abs, 1), b_prof_abs, &
+                                        e_kin_ry, lmax_abs_mag, l0i, mt%nz_type(1), c_inv2, &
+                                        shf_abs, dshf_abs, mt%rs_type(1), mt%kplx(1), &
+                                        vcon_out, theta_m_rad(1), -phi_m_rad(1), &
+                                        irreg_mag_out, ierr)
+      if (ierr /= MSSPEC_OK) return
+    end if
     ierr = MSSPEC_OK
   end subroutine phagen_compute_dirac_magnetic
 

@@ -2,6 +2,17 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.30
+- Implemented the spin-polarized irregular single-site radial Green's function for magnetic Dirac (`B_xc != 0`) scattering: added `solve_dirac_mag_irreg_1ch`, `solve_dirac_mag_irreg_2ch` (with `W(sol, i)` Wronskian matrix), and `compute_dirac_mag_irreg_site` (symmetrized `-(1/pi)*(I_>(1,2)+I_>(2,1))` rotated via `rotate_dirac_tmatrix`) in `fortran/single_site/phagen_scatter_dirac.f90`.
+- Wired optional `irreg_mag_out` through `phagen_compute_dirac_magnetic` (`phagen_driver.f90`), `msspec_phagen_compute_dirac` (`spec_ped_capi.f90`), `DiracTMatrixData.irreg_mag` (`phagen_bridge.py`), `phagen.py`, and `xas.py` into `spec_xas_dirac.f90` (keeping the Hermitian fallback when `irreg_mag` is omitted).
+- Verified positive-definite `Im_H(irreg_mag)` across `2..150 eV` (`HL_REAL` & `HL_COMPLEX`, `B_xc = 1.0 eV`), strictly positive bcc `Fe(001)` `L2,3` radial LSDA `HL_COMPLEX` `XMCD` across `2..150 eV` with **zero** negative-XAS warnings and exact `±m` flip antisymmetry (`≤ 2.8e-16`), and non-collinear `(theta_m, phi_m)` rotation invariance.
+- Refreshed `v0.0.30_dirac_validation.{json,png}`, `evals/reports/v0.0.30.json`, docs, and `examples/quickstart.ipynb`.
+
+## v0.0.29
+- Bumped C ABI `14 -> 15` (`spec_capi_types.f90`, `spec_math_capi.f90`, `include/msspec_capi.h`, `src/msspec/_capi.py`) with nullable `cos_fwd`, `cos_bwd`, `ra_cutoff_atom`, `ra_cutoff_damping`, `mt_radius_ang`, `mt_radius_scale`, and `irreg_mag` descriptor fields.
+- Wired all previously fail-fast (`NotImplementedError`) options: `Cluster.{mt_radius, mt_radius_scale}` (clamped at `0.95 * d_NN`), `Cluster.{forward_angle, backward_angle}` (scalar, Dirac, and `AED`), `Cluster.ra_cutoff` & `SolverConfig.ra_cutoff_damping` (`PED`, `AED`, `XAS`), `DetectorConfig.average_sampling` (`low`/`medium`/`high` = 7/19/37 concentric-ring Gaussian quadrature, including Dirac spin-polarization weighting), and `VibrationalConfig.{vibration_scaling, mode='averaged_tl'}` (exact Pendry/MsSpec `DWSPH` convolution via `average_tmatrix_debye_waller()`).
+- Added `AEDConfig.vibrations`, `tests/test_all_options_wired.py`, and upgraded GitHub Actions to Node 24 (`astral-sh/setup-uv@v10`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`).
+
 ## v0.0.28
 - Wired `MuffinTinConfig.hydrogen_radius_ang` for `Z = 1` atoms through `phagen_muffin_tin.f90`, `phagen_driver.f90`, and `spec_ped_capi.f90` (clamped at `0.95 * d_NN`; non-hydrogen `E2` 20/20 parity untouched).
 - Wired `TMatrixConfig.max_tl` and `TMatrixConfig.tl_threshold` truncation via `_apply_tmatrix_truncation` across scalar, Dirac, and magnetic Dirac `phagen` pipelines (preserving `>= li + 1` on the absorber and zeroing truncated tail entries).
