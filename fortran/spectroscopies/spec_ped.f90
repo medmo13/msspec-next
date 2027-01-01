@@ -34,8 +34,8 @@ contains
 
     integer(i32) :: n_pts, nat, abs_idx, abs_typ, lmax_g, nlm_g, nlm_f, alloc_stat
     integer(i32) :: j_pt, j_at, j_typ, lm_j, lf, mf, ind_f, mi, j_eps, neps, i_pol_slot
-    integer(i32) :: l1, l2, l_val, m_val, ind
-    logical :: in_fwd, in_bwd
+    integer(i32) :: l1, l2, l_val, m_val, ind, err_loc, first_err
+    logical :: in_fwd, in_bwd, had_err
     real(wp) :: pi_use, deg2rad_use, alpha_use
     real(wp) :: xmfp, gamma_att, vkr, cfm, k2_abs
     real(wp) :: rth_ext, rph_ext, rth_int, rth0, rph0
@@ -143,21 +143,39 @@ contains
 
     z_surfe = max(0.0_wp, clu%z_surf - clu%coords(3, abs_idx))
 
+    inv_sq2 = 1.0_wp / sqrt(2.0_wp)
+    had_err = .false.
+    first_err = MSSPEC_OK
+    !$omp parallel do schedule(static) default(shared) &
+    !$omp private(j_pt, rth_ext, rph_ext, rth_int, kdir, dirlum, th_lum, ph_lum, &
+    !$omp         att_se, l1, l2, l_val, m_val, ind, sum_j, j_at, j_typ, lm_j, att_m, &
+    !$omp         r_vec, r_dist, cs_th, in_fwd, in_bwd, att_sj, z_surfj, dw_ter, sl_j, &
+    !$omp         s_dir, s_dif, j_eps, dirpol, i_pol_slot, pol_c, s_mi_dir, s_mi_dif, &
+    !$omp         mi, sj_dir, sj_dif, lf, mf, ind_f, mlil0, ylm, al, bl, err_loc) &
+    !$omp reduction(.or.: had_err) if(n_pts >= 32)
     do j_pt = 1_i32, n_pts
+      if (had_err) cycle
       rth_ext = theta_deg(j_pt) * deg2rad_use
       rph_ext = phi_deg(j_pt) * deg2rad_use
 
       if (abs(req%v_int) < 1.0e-3_wp) then
         rth_int = rth_ext
       else
-        call snell_refract(rth_ext, req%e_kin, abs(req%v_int), rth_int, ierr)
-        if (ierr /= MSSPEC_OK) return
+        call snell_refract(rth_ext, req%e_kin, abs(req%v_int), rth_int, err_loc)
+        if (err_loc /= MSSPEC_OK) then
+          had_err = .true.
+          !$omp critical(ped_scan_err)
+          if (first_err == MSSPEC_OK) first_err = err_loc
+          !$omp end critical(ped_scan_err)
+          cycle
+        end if
       end if
 
       kdir(1) = sin(rth_int) * cos(rph_ext)
       kdir(2) = sin(rth_int) * sin(rph_ext)
       kdir(3) = cos(rth_int)
 
+      dirlum = lum0
       if (req%imod == 1_i32) then
         call rotate_inc_beam(rth_ext, rph_ext, rth0, rph0, req%scan_is_theta, lum0, dirlum)
       end if
@@ -166,8 +184,14 @@ contains
       ph_lum = atan2(dirlum(2), dirlum(1))
 
       ! Build outgoing spherical harmonics once per scan angle
-      call ylm_all(lmax_g, rth_int, rph_ext, ylm, ierr)
-      if (ierr /= MSSPEC_OK) return
+      call ylm_all(lmax_g, rth_int, rph_ext, ylm, err_loc)
+      if (err_loc /= MSSPEC_OK) then
+        had_err = .true.
+        !$omp critical(ped_scan_err)
+        if (first_err == MSSPEC_OK) first_err = err_loc
+        !$omp end critical(ped_scan_err)
+        cycle
+      end if
 
       att_se = 1.0_wp
       if (req%iatts /= 0_i32) then
@@ -285,7 +309,12 @@ contains
       direct_out(j_pt) = s_dir
       cross_out(j_pt) = s_dif
     end do
+    !$omp end parallel do
 
+    if (had_err) then
+      ierr = first_err
+      return
+    end if
     ierr = MSSPEC_OK
   end subroutine compute_ped_scan
 

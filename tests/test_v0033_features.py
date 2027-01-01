@@ -439,4 +439,5 @@ def test_public_all_unchanged_v0033() -> None:
         "import_sprkkr_pot",
         "import_vasp_locpot_chgcar",
         "importers",
+        "set_num_threads",
     }

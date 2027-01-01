@@ -253,11 +253,12 @@ contains
     integer(i32) :: nat, lmax_g, nlm_g, n_rhs, n_eff_g, n_lam_g, n_lam, nch_max
     integer(i32) :: j_at, k_at, j_typ, k_typ, lj_max, lk_max, lmax_p, nlm_j, nlm_k, nch_j
     integer(i32) :: oj_d, c_idx, ch, lm_u, lm_d, l, am, n_eff_p
-    integer(i32) :: lk, mk, lj, mj, rk, cj, rjn, ckn, alloc_stat
+    integer(i32) :: lk, mk, lj, mj, rk, cj, rjn, ckn, alloc_stat, err_loc, first_err
+    logical :: had_err
     real(wp) :: r_vec(3), r_dist, k_abs, k_im, near_thresh, sgn_mu, swap_sgn, damp_use
     real(wp), allocatable :: log_fac(:), norm_lk(:, :), norm_lj(:, :)
     complex(wp) :: pref, xv, tl_val
-    complex(wp), allocatable :: x_sc(:, :, :, :), y_sc(:, :, :, :)
+    complex(wp), allocatable :: x_sc(:, :, :, :), y_sc(:, :, :, :), y_local(:, :, :, :)
     complex(wp), allocatable :: g_kj(:, :), g_jk(:, :), left(:, :), right(:, :), u_buf(:, :)
     complex(wp), allocatable :: y_tmp(:, :), y_blk(:, :)
 
@@ -278,7 +279,7 @@ contains
 
     allocate(x_sc(nlm_g, 2_i32 * n_rhs, 1, nat), y_sc(nlm_g, 2_i32 * n_rhs, 1, nat), &
              log_fac(0:2_i32 * lmax_g), norm_lk(0:lmax_g, 0:n_eff_g), &
-             norm_lj(0:lmax_g, 0:n_eff_g), u_buf(n_lam_g, 2_i32 * n_rhs), stat=alloc_stat)
+             norm_lj(0:lmax_g, 0:n_eff_g), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
@@ -320,77 +321,130 @@ contains
       end do
     end do
 
-    ! 2) Pairwise hybrid exact / Rehr-Albers propagation (k < j symmetry)
+    ! 2) Pairwise hybrid exact / Rehr-Albers propagation (k < j symmetry, Level-B OpenMP)
+    had_err = .false.
+    first_err = MSSPEC_OK
+    !$omp parallel default(shared) &
+    !$omp private(j_at, j_typ, lj_max, nlm_j, k_at, k_typ, lk_max, nlm_k, lmax_p, &
+    !$omp         r_vec, r_dist, near_thresh, err_loc, alloc_stat, &
+    !$omp         lj, mj, cj, rjn, lk, mk, rk, ckn, swap_sgn, n_eff_p, pref, n_lam, &
+    !$omp         g_kj, g_jk, left, right, u_buf, y_local) &
+    !$omp reduction(.or.: had_err) if(nat >= 8)
     allocate(g_kj(nlm_g, nlm_g), g_jk(nlm_g, nlm_g), &
-             left(nlm_g, n_lam_g), right(n_lam_g, nlm_g))
-    do j_at = 1_i32, nat
-      j_typ = clu%atom_type(j_at)
-      lj_max = dtmat%lmax_type(j_typ)
-      nlm_j = (lj_max + 1_i32) * (lj_max + 1_i32)
-      do k_at = 1_i32, j_at - 1_i32
-        k_typ = clu%atom_type(k_at)
-        lk_max = dtmat%lmax_type(k_typ)
-        nlm_k = (lk_max + 1_i32) * (lk_max + 1_i32)
-        lmax_p = max(lk_max, lj_max)
+             left(nlm_g, n_lam_g), right(n_lam_g, nlm_g), &
+             u_buf(n_lam_g, 2_i32 * n_rhs), &
+             y_local(nlm_g, 2_i32 * n_rhs, 1, nat), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      had_err = .true.
+      !$omp critical(ra_dirac_err)
+      if (first_err == MSSPEC_OK) first_err = MSSPEC_ERR_ALLOC
+      !$omp end critical(ra_dirac_err)
+    else
+      y_local = C_ZERO
+      !$omp do schedule(dynamic)
+      do j_at = 1_i32, nat
+        if (had_err) cycle
+        j_typ = clu%atom_type(j_at)
+        lj_max = dtmat%lmax_type(j_typ)
+        nlm_j = (lj_max + 1_i32) * (lj_max + 1_i32)
+        do k_at = 1_i32, j_at - 1_i32
+          k_typ = clu%atom_type(k_at)
+          lk_max = dtmat%lmax_type(k_typ)
+          nlm_k = (lk_max + 1_i32) * (lk_max + 1_i32)
+          lmax_p = max(lk_max, lj_max)
 
-        r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
-        r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
-        if (r_dist <= 1.0e-12_wp) cycle
-        if (exp(-k_im * r_dist) <= 1.0e-10_wp) cycle
+          r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
+          r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
+          if (r_dist <= 1.0e-12_wp) cycle
+          if (exp(-k_im * r_dist) <= 1.0e-10_wp) cycle
 
-        near_thresh = max(2.0_wp, 0.5_wp * real(lmax_p, wp))
-        if (k_abs * r_dist < near_thresh) then
-          call compute_exact_pair_g_sc(r_vec, k_eff, lk_max, lj_max, legacy_compat, &
-                                       g_kj, nlm_g, ierr)
-          if (ierr /= MSSPEC_OK) return
-          call zgemm("N", "N", nlm_k, 2_i32 * n_rhs, nlm_j, C_ONE, &
-                     g_kj, nlm_g, x_sc(1, 1, 1, j_at), nlm_g, C_ONE, &
-                     y_sc(1, 1, 1, k_at), nlm_g)
-          ! Pair symmetry: G^{jk}_{l_j -m_j, l_k -m_k} = (-1)^{l_k+l_j+m_k+m_j} G^{kj}
-          do lj = 0_i32, lj_max
-            do mj = -lj, lj
-              cj = lj * (lj + 1_i32) + mj + 1_i32
-              rjn = lj * (lj + 1_i32) - mj + 1_i32
-              do lk = 0_i32, lk_max
-                do mk = -lk, lk
-                  rk = lk * (lk + 1_i32) + mk + 1_i32
-                  ckn = lk * (lk + 1_i32) - mk + 1_i32
-                  swap_sgn = merge(-1.0_wp, 1.0_wp, mod(abs(lk + lj + mk + mj), 2_i32) /= 0_i32)
-                  g_jk(rjn, ckn) = swap_sgn * g_kj(rk, cj)
+          near_thresh = max(2.0_wp, 0.5_wp * real(lmax_p, wp))
+          if (k_abs * r_dist < near_thresh) then
+            call compute_exact_pair_g_sc(r_vec, k_eff, lk_max, lj_max, legacy_compat, &
+                                         g_kj, nlm_g, err_loc)
+            if (err_loc /= MSSPEC_OK) then
+              had_err = .true.
+              !$omp critical(ra_dirac_err)
+              if (first_err == MSSPEC_OK) first_err = err_loc
+              !$omp end critical(ra_dirac_err)
+              exit
+            end if
+            call zgemm("N", "N", nlm_k, 2_i32 * n_rhs, nlm_j, C_ONE, &
+                       g_kj, nlm_g, x_sc(1, 1, 1, j_at), nlm_g, C_ONE, &
+                       y_local(1, 1, 1, k_at), nlm_g)
+            ! Pair symmetry: G^{jk}_{l_j -m_j, l_k -m_k} = (-1)^{l_k+l_j+m_k+m_j} G^{kj}
+            do lj = 0_i32, lj_max
+              do mj = -lj, lj
+                cj = lj * (lj + 1_i32) + mj + 1_i32
+                rjn = lj * (lj + 1_i32) - mj + 1_i32
+                do lk = 0_i32, lk_max
+                  do mk = -lk, lk
+                    rk = lk * (lk + 1_i32) + mk + 1_i32
+                    ckn = lk * (lk + 1_i32) - mk + 1_i32
+                    swap_sgn = merge(-1.0_wp, 1.0_wp, mod(abs(lk + lj + mk + mj), 2_i32) /= 0_i32)
+                    g_jk(rjn, ckn) = swap_sgn * g_kj(rk, cj)
+                  end do
                 end do
               end do
             end do
-          end do
-          call zgemm("N", "N", nlm_j, 2_i32 * n_rhs, nlm_k, C_ONE, &
-                     g_jk, nlm_g, x_sc(1, 1, 1, k_at), nlm_g, C_ONE, &
-                     y_sc(1, 1, 1, j_at), nlm_g)
-        else
-          n_eff_p = min(n_eff_g, lmax_p)
-          if (allocated(clu%ra_cutoff_atom)) then
-            n_eff_p = min(max(ra_cutoff, max(clu%ra_cutoff_atom(k_at), &
-                                             clu%ra_cutoff_atom(j_at))), lmax_p)
-          end if
-          call build_ra_factors(r_vec, k_eff, lk_max, lj_max, n_eff_p, damp_use, &
-                                norm_lk, norm_lj, pref, left, nlm_g, right, n_lam_g, &
-                                n_lam, ierr)
-          if (ierr /= MSSPEC_OK) return
-          call zgemm("N", "N", n_lam, 2_i32 * n_rhs, nlm_j, C_ONE, &
-                     right, n_lam_g, x_sc(1, 1, 1, j_at), nlm_g, C_ZERO, u_buf, n_lam_g)
-          call zgemm("N", "N", nlm_k, 2_i32 * n_rhs, n_lam, pref, &
-                     left, nlm_g, u_buf, n_lam_g, C_ONE, y_sc(1, 1, 1, k_at), nlm_g)
+            call zgemm("N", "N", nlm_j, 2_i32 * n_rhs, nlm_k, C_ONE, &
+                       g_jk, nlm_g, x_sc(1, 1, 1, k_at), nlm_g, C_ONE, &
+                       y_local(1, 1, 1, j_at), nlm_g)
+          else
+            n_eff_p = min(n_eff_g, lmax_p)
+            if (allocated(clu%ra_cutoff_atom)) then
+              n_eff_p = min(max(ra_cutoff, max(clu%ra_cutoff_atom(k_at), &
+                                               clu%ra_cutoff_atom(j_at))), lmax_p)
+            end if
+            call build_ra_factors(r_vec, k_eff, lk_max, lj_max, n_eff_p, damp_use, &
+                                  norm_lk, norm_lj, pref, left, nlm_g, right, n_lam_g, &
+                                  n_lam, err_loc)
+            if (err_loc /= MSSPEC_OK) then
+              had_err = .true.
+              !$omp critical(ra_dirac_err)
+              if (first_err == MSSPEC_OK) first_err = err_loc
+              !$omp end critical(ra_dirac_err)
+              exit
+            end if
+            call zgemm("N", "N", n_lam, 2_i32 * n_rhs, nlm_j, C_ONE, &
+                       right, n_lam_g, x_sc(1, 1, 1, j_at), nlm_g, C_ZERO, u_buf, n_lam_g)
+            call zgemm("N", "N", nlm_k, 2_i32 * n_rhs, n_lam, pref, &
+                       left, nlm_g, u_buf, n_lam_g, C_ONE, y_local(1, 1, 1, k_at), nlm_g)
 
-          ! Reverse direction r_jk = -r_kj via exact RA separation
-          call build_ra_factors(-r_vec, k_eff, lj_max, lk_max, n_eff_p, damp_use, &
-                                norm_lk, norm_lj, pref, left, nlm_g, right, n_lam_g, &
-                                n_lam, ierr)
-          if (ierr /= MSSPEC_OK) return
-          call zgemm("N", "N", n_lam, 2_i32 * n_rhs, nlm_k, C_ONE, &
-                     right, n_lam_g, x_sc(1, 1, 1, k_at), nlm_g, C_ZERO, u_buf, n_lam_g)
-          call zgemm("N", "N", nlm_j, 2_i32 * n_rhs, n_lam, pref, &
-                     left, nlm_g, u_buf, n_lam_g, C_ONE, y_sc(1, 1, 1, j_at), nlm_g)
-        end if
+            ! Reverse direction r_jk = -r_kj via exact RA separation
+            call build_ra_factors(-r_vec, k_eff, lj_max, lk_max, n_eff_p, damp_use, &
+                                  norm_lk, norm_lj, pref, left, nlm_g, right, n_lam_g, &
+                                  n_lam, err_loc)
+            if (err_loc /= MSSPEC_OK) then
+              had_err = .true.
+              !$omp critical(ra_dirac_err)
+              if (first_err == MSSPEC_OK) first_err = err_loc
+              !$omp end critical(ra_dirac_err)
+              exit
+            end if
+            call zgemm("N", "N", n_lam, 2_i32 * n_rhs, nlm_k, C_ONE, &
+                       right, n_lam_g, x_sc(1, 1, 1, k_at), nlm_g, C_ZERO, u_buf, n_lam_g)
+            call zgemm("N", "N", nlm_j, 2_i32 * n_rhs, n_lam, pref, &
+                       left, nlm_g, u_buf, n_lam_g, C_ONE, y_local(1, 1, 1, j_at), nlm_g)
+          end if
+        end do
       end do
-    end do
+      !$omp end do
+      !$omp critical(ra_dirac_merge)
+      y_sc = y_sc + y_local
+      !$omp end critical(ra_dirac_merge)
+    end if
+    if (allocated(g_kj)) deallocate(g_kj)
+    if (allocated(g_jk)) deallocate(g_jk)
+    if (allocated(left)) deallocate(left)
+    if (allocated(right)) deallocate(right)
+    if (allocated(u_buf)) deallocate(u_buf)
+    if (allocated(y_local)) deallocate(y_local)
+    !$omp end parallel
+    if (had_err) then
+      ierr = first_err
+      return
+    end if
 
     ! 3) Transform back (l, m, m_s) -> (kappa, mu) and apply T_dirac
     y_out = C_ZERO

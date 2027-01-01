@@ -215,6 +215,7 @@ def run_leed(
         imfp=imfp,
         iatts=iatts,
         legacy_compat=legacy_flag,
+        num_threads=config.solver.num_threads,
         xmfp0=xmfp0,
     )
     ierr = int(

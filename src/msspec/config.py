@@ -193,6 +193,7 @@ class SolverConfig:
     mean_free_path: MeanFreePathModel = MeanFreePathModel.SEAH_DENCH
     mfp_ang: float | None = None
     parity_mode: ParityMode = ParityMode.CODATA
+    num_threads: int = 0
 
     def __post_init__(self) -> None:
         if self.scattering_order < 0:
@@ -207,6 +208,8 @@ class SolverConfig:
             raise ValueError("gmres_restart must be >= 2")
         if self.gmres_tol <= 0.0:
             raise ValueError("gmres_tol must be > 0")
+        if self.num_threads < 0:
+            raise ValueError("num_threads must be >= 0")
 
 
 @dataclass(frozen=True, slots=True)

@@ -189,6 +189,7 @@ def run_aed(
         legacy_compat=legacy_flag,
         idwsph=idwsph_eff,
         iatts=iatts,
+        num_threads=config.solver.num_threads,
         ren_omega=config.solver.renorm_omega,
         xmfp0=xmfp0,
     )

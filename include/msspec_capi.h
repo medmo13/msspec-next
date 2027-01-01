@@ -260,6 +260,9 @@ int32_t msspec_lsda_bxc_profile(
     double *b_xc_ry_out
 );
 
+/* Thread-control helper (does not alter ABI v17 descriptor layouts). */
+int32_t msspec_set_num_threads(int32_t n_threads);
+
 /* Struct-based spectroscopy & phagen entry points (ABI v17, frozen through v0.1.0).
  * All phagen outputs are returned directly in the MsSpec propagator convention
  * (no caller conjugation or azimuthal negation required).

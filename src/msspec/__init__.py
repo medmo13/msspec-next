@@ -20,6 +20,7 @@ from msspec import (
     sweep,
     xas,
 )
+from msspec._capi import set_num_threads
 from msspec.aed import AEDConfig, run_aed, run_aed_from_atoms, scan_aed_stereogram, scan_aed_theta
 from msspec.cluster import Cluster, EmptySphere, add_empty_spheres, hemispherical_cluster
 from msspec.config import (
@@ -82,7 +83,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.37"
+__version__ = "0.0.38"
 
 __all__ = [
     "__version__",
@@ -166,6 +167,7 @@ __all__ = [
     "scan_phi",
     "scan_stereogram",
     "scan_theta",
+    "set_num_threads",
     "sweep",
     "xas",
     "xmcd_sum_rules",

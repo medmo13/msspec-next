@@ -116,10 +116,18 @@ def raise_for_capi_error(func_name: str, ierr: int, capi: _CAPI | None = None) -
     raise RuntimeError(f"{func_name} failed with ierr={ierr}")
 
 
+def set_num_threads(n_threads: int) -> int:
+    """Set the OpenMP thread count for ``libmsspec_spec`` and return the active count."""
+    if n_threads < 0:
+        raise ValueError("n_threads must be >= 0")
+    capi = get_capi()
+    return int(capi.lib.msspec_set_num_threads(int(n_threads)))
+
+
 @contextmanager
 def single_thread_blas() -> Iterator[None]:
-    """Limit BLAS/OpenMP thread pools to 1 thread to prevent oversubscription."""
-    with threadpool_limits(limits=1):
+    """Limit BLAS thread pools to 1 thread without restricting OpenMP threads."""
+    with threadpool_limits(limits=1, user_api="blas"):
         yield
 
 

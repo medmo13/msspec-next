@@ -20,9 +20,11 @@ module spec_spectro_capi
   use spec_aed, only: compute_aed_scan
   use spec_propagator_dirac, only: dirac_tmatrix_t
   use spec_spin_angular, only: n_dirac_channels
+  !$ use omp_lib, only: omp_set_num_threads, omp_get_max_threads
   implicit none
   private
 
+  public :: msspec_set_num_threads
   public :: msspec_ped_scan
   public :: msspec_ped_dirac_scan
   public :: msspec_xas_point
@@ -32,6 +34,30 @@ module spec_spectro_capi
   public :: msspec_eig_spectral_radius
 
 contains
+
+  function msspec_set_num_threads(n_threads) &
+      bind(C, name="msspec_set_num_threads") result(actual)
+    integer(c_int32_t), value, intent(in) :: n_threads
+    integer(c_int32_t) :: actual
+    actual = 1_c_int32_t
+    !$ if (n_threads > 0_c_int32_t) call omp_set_num_threads(int(n_threads))
+    !$ actual = int(omp_get_max_threads(), c_int32_t)
+  end function msspec_set_num_threads
+
+  subroutine apply_solver_threads(n_req, n_prev)
+    integer(c_int32_t), intent(in) :: n_req
+    integer(c_int32_t), intent(out) :: n_prev
+    n_prev = 0_c_int32_t
+    !$ if (n_req > 0_c_int32_t) then
+    !$   n_prev = int(omp_get_max_threads(), c_int32_t)
+    !$   call omp_set_num_threads(int(n_req))
+    !$ end if
+  end subroutine apply_solver_threads
+
+  subroutine restore_solver_threads(n_prev)
+    integer(c_int32_t), intent(in) :: n_prev
+    !$ if (n_prev > 0_c_int32_t) call omp_set_num_threads(int(n_prev))
+  end subroutine restore_solver_threads
 
   logical function check_size(got, expected, label)
     integer(c_int32_t), intent(in) :: got, expected
@@ -273,6 +299,7 @@ contains
     type(cluster_t) :: clu
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     if (n_pts > 0_i32) then
@@ -299,7 +326,9 @@ contains
     call unpack_tmatrix(tmat_d, clu, tmat, ierr)
     if (ierr /= MSSPEC_OK) return
     call unpack_ped_req(sol_d, ped_d, req)
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_ped_scan(clu, tmat, req, theta_deg, phi_deg, direct_out, cross_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_ped_scan failed")
   end function msspec_ped_scan
 
@@ -321,6 +350,7 @@ contains
     type(cluster_t) :: clu
     type(dirac_tmatrix_t) :: dtmat
     type(ped_request_t) :: req
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     if (n_pts > 0_i32) then
@@ -350,9 +380,11 @@ contains
     call unpack_dirac_tmatrix(dtmat_d, clu, dtmat, ierr)
     if (ierr /= MSSPEC_OK) return
     call unpack_ped_req(sol_d, ped_d, req)
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_ped_dirac_scan(clu, dtmat, req, ped_d%kappa_i_sel, theta_deg, phi_deg, &
                                 direct_out, cross_out, spin_up_out, spin_dn_out, &
                                 spin_pol_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_ped_dirac_scan failed")
   end function msspec_ped_dirac_scan
 
@@ -371,6 +403,7 @@ contains
     type(cluster_t) :: clu
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     sigma_out = 0.0_c_double
@@ -395,7 +428,9 @@ contains
     call unpack_tmatrix(tmat_d, clu, tmat, ierr)
     if (ierr /= MSSPEC_OK) return
     call unpack_ped_req(sol_d, ped_d, req)
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_xas_point(clu, tmat, req, pol_mode, pol_vec, sigma_out, sigma0_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_xas_point failed")
   end function msspec_xas_point
 
@@ -414,6 +449,7 @@ contains
     type(cluster_t) :: clu
     type(dirac_tmatrix_t) :: dtmat
     type(ped_request_t) :: req
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     sigma_out = 0.0_c_double
@@ -438,8 +474,10 @@ contains
     call unpack_dirac_tmatrix(dtmat_d, clu, dtmat, ierr)
     if (ierr /= MSSPEC_OK) return
     call unpack_ped_req(sol_d, ped_d, req)
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_xas_dirac_point(clu, dtmat, req, ped_d%kappa_i_sel, pol_mode, pol_vec, &
                                  sigma_out, sigma0_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_xas_dirac_point failed")
   end function msspec_xas_dirac_point
 
@@ -458,6 +496,7 @@ contains
 
     type(cluster_t) :: clu
     type(tmatrix_t) :: tmat
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     if (n_pts > 0_i32) then
@@ -479,10 +518,12 @@ contains
     if (ierr /= MSSPEC_OK) return
     call unpack_tmatrix(tmat_d, clu, tmat, ierr)
     if (ierr /= MSSPEC_OK) return
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_leed_scan(clu, tmat, th_in_deg, ph_in_deg, sol_d%algorithm, sol_d%n_scat, &
                            sol_d%imfp, sol_d%iatts, e_kin, v_int, sol_d%xmfp0, &
                            sol_d%legacy_compat, th_out_deg, ph_out_deg, &
                            amp_re_out, amp_im_out, intensity_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_leed_scan failed")
   end function msspec_leed_scan
 
@@ -502,6 +543,7 @@ contains
     type(tmatrix_t) :: tmat
     type(ped_request_t) :: req
     complex(wp) :: amp_emit
+    integer(c_int32_t) :: prev_threads
 
     call set_last_error(MSSPEC_OK, "")
     if (n_pts > 0_i32) then
@@ -540,8 +582,10 @@ contains
     req%v_int = v_int
     req%xmfp0 = sol_d%xmfp0
     amp_emit = cmplx(amp_emit_re, amp_emit_im, kind=wp)
+    call apply_solver_threads(sol_d%num_threads, prev_threads)
     call compute_aed_scan(clu, tmat, req, l_emit, amp_emit, theta_deg, phi_deg, &
                           direct_out, cross_out, ierr)
+    call restore_solver_threads(prev_threads)
     call record_err_if_needed(ierr, "compute_aed_scan failed")
   end function msspec_aed_scan
 
