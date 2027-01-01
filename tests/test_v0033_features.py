@@ -431,4 +431,12 @@ def test_public_all_unchanged_v0033() -> None:
         "xmcd_sum_rules",
     }
     assert expected_v0032.issubset(set(msspec.__all__))
-    assert set(msspec.__all__) - expected_v0032 == {"PotentialCache"}
+    assert set(msspec.__all__) - expected_v0032 == {
+        "PotentialCache",
+        "apply_radial_hl_overlay",
+        "apply_z_plus_1_core_hole",
+        "import_qe_ppx",
+        "import_sprkkr_pot",
+        "import_vasp_locpot_chgcar",
+        "importers",
+    }

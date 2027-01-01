@@ -43,6 +43,7 @@ class DiracTMatrixData:
     irreg_plus: complex = 0.0j
     t_mat_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max, n_types), Fortran
     irreg_mag: NDArray[np.complex128] | None = None  # shape (nch_max, nch_max), Fortran
+    rad_rel: NDArray[np.complex128] | None = None  # shape (4,) kappa_f-resolved (P_c, Q_c) radials
 
 
 @dataclass(frozen=True, slots=True)

@@ -34,7 +34,7 @@ contains
 
     integer(i32) :: off_i, oabs, iki, kap_i, tj_i, mu_i, ch_i, ch_f, ch_fp
     integer(i32) :: ikf, kap_f, tj_f, mu_f, lmax_abs, nch_eff, lf
-    logical :: use_irreg, use_irreg_mag
+    logical :: use_irreg, use_irreg_mag, use_rad_rel
     complex(wp), allocatable :: dvec(:), dvec_u(:), dvec_left(:), dvec_right(:)
     complex(wp), allocatable :: tl_diag(:), rad_ch(:), irreg_ch(:)
     complex(wp) :: acc_tot, acc_atom, tau_ms
@@ -45,6 +45,10 @@ contains
     nch_eff = min(nch_f, size(tau_d, 2))
     use_irreg = (abs(req%irreg_minus) + abs(req%irreg_plus) > 0.0_wp)
     use_irreg_mag = dtmat%is_magnetic .and. allocated(req%irreg_mag)
+    use_rad_rel = .false.
+    if (allocated(req%rad_rel)) then
+      if (size(req%rad_rel) >= 4_i32) use_rad_rel = .true.
+    end if
     allocate(dvec(nch_eff), dvec_u(nch_eff), dvec_left(nch_eff), dvec_right(nch_eff), &
              tl_diag(nch_eff), rad_ch(nch_eff), irreg_ch(nch_eff))
     tl_diag = C_ZERO
@@ -57,7 +61,15 @@ contains
       do mu_f = -tj_f, tj_f, 2_i32
         ch_f = dirac_channel_index(kap_f, mu_f)
         if (ch_f <= nch_eff) then
-          rad_ch(ch_f) = merge(req%rad_minus, req%rad_plus, lf == req%li - 1_i32)
+          if (use_rad_rel) then
+            if (lf == req%li - 1_i32) then
+              rad_ch(ch_f) = merge(req%rad_rel(1), req%rad_rel(2), kap_f < 0_i32)
+            else if (lf == req%li + 1_i32) then
+              rad_ch(ch_f) = merge(req%rad_rel(3), req%rad_rel(4), kap_f < 0_i32)
+            end if
+          else
+            rad_ch(ch_f) = merge(req%rad_minus, req%rad_plus, lf == req%li - 1_i32)
+          end if
           irreg_ch(ch_f) = merge(req%irreg_minus, req%irreg_plus, lf == req%li - 1_i32)
           if (.not. dtmat%is_magnetic) then
             tl_diag(ch_f) = dtmat%tl_kappa(kappa_to_index(kap_f), abs_typ)
@@ -82,6 +94,9 @@ contains
           dvec_u(ch_f) = m_rel_unit(ch_i, ch_f, 1) * pol_vec(1) + &
                          m_rel_unit(ch_i, ch_f, 2) * pol_vec(2) + &
                          m_rel_unit(ch_i, ch_f, 3) * pol_vec(3)
+          if (use_rad_rel) then
+            dvec(ch_f) = dvec_u(ch_f) * rad_ch(ch_f)
+          end if
           dvec_left(ch_f) = conjg(dvec_u(ch_f)) * rad_ch(ch_f)
           dvec_right(ch_f) = dvec_u(ch_f) * rad_ch(ch_f)
         end do

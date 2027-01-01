@@ -24,6 +24,8 @@ module phagen_driver
   type, public :: mt_context_t
     type(muffin_tin_t) :: mt
     complex(wp), allocatable :: rpix(:)       ! pre-normalized absorber r^2 * R_core(r)
+    complex(wp), allocatable :: rpix_rel_p(:) ! relativistic P_c(r) normalized via int(P^2+Q^2)dr=1
+    complex(wp), allocatable :: rpix_rel_q(:) ! relativistic Q_c(r) normalized via int(P^2+Q^2)dr=1
     real(wp), allocatable :: w_ll(:)          ! linear-log Jacobian dr/dx on absorber
     real(wp) :: e_core_au = 0.0_wp
     integer(i32) :: n_types = 0_i32
@@ -40,6 +42,7 @@ module phagen_driver
   public :: phagen_build_mt_context
   public :: phagen_eval_scalar_from_ctx
   public :: phagen_eval_dirac_from_ctx
+  public :: phagen_eval_dirac_rad_rel_from_ctx
   public :: phagen_compute
   public :: phagen_compute_dirac
   public :: phagen_compute_dirac_magnetic
@@ -81,10 +84,10 @@ contains
     real(wp), intent(in), optional :: hydrogen_radius_ang
     real(wp), intent(in), optional :: mt_radius_ang_type(n_types), mt_radius_scale_type(n_types)
 
-    real(wp), allocatable :: coords_bohr(:, :), cwfx(:)
+    real(wp), allocatable :: coords_bohr(:, :), cwfx(:), cwfq(:)
     complex(wp), allocatable :: rid(:)
-    complex(wp) :: dx_norm
-    real(wp) :: wt_z, cc(3), fnisx
+    complex(wp) :: dx_norm, dx_rel_norm
+    real(wp) :: wt_z, cc(3), fnisx, fnisx_rel
     integer(i32) :: i, kmx_n, alloc_stat
 
     if (nat < 2_i32 .or. n_types <= 0_i32) then
@@ -130,13 +133,16 @@ contains
     kmx_n = ctx%mt%kmx(1)
     ctx%kmx_abs = kmx_n
     ctx%kx_abs = kmx_n - 3_i32
-    allocate(cwfx(kmx_n), ctx%rpix(kmx_n), ctx%w_ll(kmx_n), rid(kmx_n), stat=alloc_stat)
+    allocate(cwfx(kmx_n), cwfq(kmx_n), ctx%rpix(kmx_n), &
+             ctx%rpix_rel_p(kmx_n), ctx%rpix_rel_q(kmx_n), ctx%w_ll(kmx_n), &
+             rid(kmx_n), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
     call phagen_atom_core_wf(ctx%mt%nz_type(1), 0_i32, ihole, 0.0_wp, &
-                             ctx%mt%rx_ll(1:kmx_n, 1), kmx_n, cwfx, ctx%e_core_au, ierr)
+                             ctx%mt%rx_ll(1:kmx_n, 1), kmx_n, cwfx, ctx%e_core_au, ierr, &
+                             cwf_small=cwfq)
     if (ierr /= MSSPEC_OK) return
 
     do i = 1_i32, kmx_n
@@ -147,7 +153,14 @@ contains
     call defint0_c(rid, ctx%mt%hx_ll(1), kmx_n, dx_norm, 1_i32)
     fnisx = sqrt(max(real(dx_norm, wp), tiny(1.0_wp)))
     do i = 1_i32, kmx_n
+      rid(i) = cmplx(cwfx(i) * cwfx(i) + cwfq(i) * cwfq(i), 0.0_wp, kind=wp) * ctx%w_ll(i)
+    end do
+    call defint0_c(rid, ctx%mt%hx_ll(1), kmx_n, dx_rel_norm, 1_i32)
+    fnisx_rel = sqrt(max(real(dx_rel_norm, wp), tiny(1.0_wp)))
+    do i = 1_i32, kmx_n
       ctx%rpix(i) = (ctx%mt%rx_ll(i, 1)**2) * ctx%rpix(i) / fnisx
+      ctx%rpix_rel_p(i) = cmplx(ctx%mt%rx_ll(i, 1) * cwfx(i) / fnisx_rel, 0.0_wp, kind=wp)
+      ctx%rpix_rel_q(i) = cmplx(ctx%mt%rx_ll(i, 1) * cwfq(i) / fnisx_rel, 0.0_wp, kind=wp)
     end do
     ierr = MSSPEC_OK
   end subroutine phagen_build_mt_context
@@ -601,6 +614,103 @@ contains
     end if
     ierr = MSSPEC_OK
   end subroutine phagen_eval_dirac_from_ctx
+
+  subroutine phagen_eval_dirac_rad_rel_from_ctx(ctx, lmaxt, lmax_mode, use_nr_limit, &
+                                                e_kin_ry, gamma_ry, rad_rel_out, ierr)
+    ! Computes full 4-component relativistic Dirac dipole radial integrals:
+    !   R(kappa_f) = sqrt(k_rel / PI) / ramf(kappa_f)
+    !                * int_0^{R_MT} [P_c(r) P_{kappa_f}(r) + sqrt(c_inv2) Q_c(r) Q_{kappa_f}(r)] r dr
+    ! Slot order in rad_rel_out(4):
+    !   1: l = li - 1, kappa_f = -(l + 1)   (j_f = l + 1/2)
+    !   2: l = li - 1, kappa_f = +l         (j_f = l - 1/2)
+    !   3: l = li + 1, kappa_f = -(l + 1)   (j_f = l + 1/2)
+    !   4: l = li + 1, kappa_f = +l         (j_f = l - 1/2)
+    type(mt_context_t), intent(in) :: ctx
+    integer(i32), intent(in) :: lmaxt, lmax_mode, use_nr_limit
+    real(wp), intent(in) :: e_kin_ry, gamma_ry
+    complex(wp), intent(out) :: rad_rel_out(4)
+    integer(i32), intent(out) :: ierr
+
+    integer(i32) :: n_types, kmx_n, kx, ml, l_idx, lf, s_idx, kap_f, j, alloc_stat
+    real(wp) :: dh, c_inv2, q_scale
+    complex(wp) :: vcon_out, ev, k_rel, arg, ramf_tmp, tl_tmp
+    complex(wp), allocatable :: vx_ll(:, :), vxr_ll(:, :), bx_ll(:, :)
+    complex(wp), allocatable :: sbf(:), dsbf(:), shf(:), dshf(:)
+    complex(wp), allocatable :: p_tmp(:), q_tmp(:), rid(:), cri(:)
+
+    rad_rel_out = (0.0_wp, 0.0_wp)
+    n_types = ctx%n_types
+    if (n_types <= 0_i32 .or. lmaxt < 0_i32 .or. lmax_mode < 0_i32 .or. lmax_mode > 2_i32) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    c_inv2 = merge(0.0_wp, C_RY_INV2, use_nr_limit /= 0_i32)
+    q_scale = sqrt(c_inv2)
+
+    allocate(vx_ll(ctx%mt%rdx_max, n_types), vxr_ll(ctx%mt%rdx_max, n_types), &
+             bx_ll(ctx%mt%rdx_max, n_types), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    call compute_vxc_and_vrel(ctx%mt, max(e_kin_ry, 1.0e-3_wp), gamma_ry, &
+                              ctx%irho, ctx%nedhlp, ctx%imvhl, &
+                              vcon_out, vx_ll, vxr_ll, bx_ll, ierr)
+    if (ierr /= MSSPEC_OK) return
+
+    ev = cmplx(e_kin_ry, 0.0_wp, kind=wp) - vcon_out
+    if (abs(ev) <= 1.0e-12_wp) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    k_rel = sqrt(ev * (1.0_wp + ev * c_inv2))
+
+    ml = max(lmaxt + 1_i32, ctx%l0i + 3_i32, 3_i32)
+    kmx_n = ctx%mt%kmx(1)
+    kx = ctx%kx_abs
+    dh = ctx%mt%hx_ll(1)
+    allocate(sbf(ml), dsbf(ml), shf(ml), dshf(ml), p_tmp(kmx_n), q_tmp(kmx_n), &
+             rid(kx), cri(kx), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    arg = k_rel * ctx%mt%rs_type(1)
+    call csbf_f90(arg, k_rel, ml, sbf, dsbf, ierr)
+    if (ierr /= MSSPEC_OK) return
+    call cshf2_f90(arg, k_rel, ml, shf, dshf, ierr)
+    if (ierr /= MSSPEC_OK) return
+
+    do l_idx = 1_i32, 2_i32
+      lf = ctx%l0i + (-1_i32)**l_idx
+      if (lf < 0_i32 .or. lf > lmaxt) cycle
+      do s_idx = 1_i32, 2_i32
+        if (s_idx == 1_i32) then
+          kap_f = -(lf + 1_i32)
+        else
+          if (lf == 0_i32) cycle
+          kap_f = lf
+        end if
+        call solve_dirac_radial_kappa(kap_f, e_kin_ry, ctx%mt%rx_ll(1:kmx_n, 1), &
+                                      vx_ll(1:kmx_n, 1), ctx%mt%nz_type(1), c_inv2, &
+                                      k_rel, sbf(lf + 1_i32), dsbf(lf + 1_i32), &
+                                      shf(lf + 1_i32), dshf(lf + 1_i32), &
+                                      p_tmp, q_tmp, ramf_tmp, tl_tmp, ierr, &
+                                      r_match=ctx%mt%rs_type(1), k_match=ctx%mt%kplx(1), &
+                                      v_con=vcon_out)
+        if (ierr /= MSSPEC_OK) return
+        if (abs(ramf_tmp) <= tiny(1.0_wp)) cycle
+        do j = 1_i32, kx
+          rid(j) = (ctx%rpix_rel_p(j) * p_tmp(j) + &
+                    q_scale * ctx%rpix_rel_q(j) * q_tmp(j)) * ctx%w_ll(j)
+        end do
+        call integrcm_c(rid, dh, kx, cri, 1_i32)
+        rad_rel_out(2_i32 * (l_idx - 1_i32) + s_idx) = &
+            (cri(kx) / ramf_tmp) * sqrt(k_rel / PI_PH)
+      end do
+    end do
+    ierr = MSSPEC_OK
+  end subroutine phagen_eval_dirac_rad_rel_from_ctx
 
   subroutine phagen_compute(nat, n_types, coords_ang, z_atoms, groupn_1based, &
                             rep_idx_1based, lmaxt, ihole, l0i, charelx_ex, &

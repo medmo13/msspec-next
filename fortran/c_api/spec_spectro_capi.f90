@@ -209,7 +209,7 @@ contains
     type(msspec_solver_desc_t), intent(in) :: sol
     type(msspec_ped_desc_t), intent(in) :: ped
     type(ped_request_t), intent(out) :: req
-    complex(c_double_complex), pointer :: imag_p(:, :)
+    complex(c_double_complex), pointer :: imag_p(:, :), rrel_p(:)
 
     req%li = ped%li
     req%lf1 = ped%lf1
@@ -233,6 +233,11 @@ contains
       call c_f_pointer(ped%irreg_mag, imag_p, [ped%irreg_mag_nch, ped%irreg_mag_nch])
       allocate(req%irreg_mag(ped%irreg_mag_nch, ped%irreg_mag_nch))
       req%irreg_mag = imag_p
+    end if
+    if (ped%rad_rel_len > 0_c_int32_t .and. c_associated(ped%rad_rel)) then
+      call c_f_pointer(ped%rad_rel, rrel_p, [ped%rad_rel_len])
+      allocate(req%rad_rel(ped%rad_rel_len))
+      req%rad_rel = rrel_p
     end if
 
     req%algorithm = sol%algorithm

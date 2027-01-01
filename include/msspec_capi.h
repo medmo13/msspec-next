@@ -435,6 +435,16 @@ int32_t msspec_mt_context_eval_dirac(
     double *eftr_out
 );
 
+int32_t msspec_mt_context_eval_dirac_rad_rel(
+    void *ctx,
+    int32_t lmaxt,
+    int32_t lmax_mode,
+    int32_t use_nr_limit,
+    double e_kin_ry,
+    double gamma_ry,
+    double _Complex *rad_rel_out
+);
+
 #ifdef __cplusplus
 }
 #endif

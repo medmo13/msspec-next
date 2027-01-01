@@ -64,6 +64,7 @@ module spec_types
     complex(wp) :: irreg_minus = (0.0_wp, 0.0_wp) ! Single-site G integral (li -> li - 1)
     complex(wp) :: irreg_plus = (0.0_wp, 0.0_wp)  ! Single-site G integral (li -> li + 1)
     complex(wp), allocatable :: irreg_mag(:, :)   ! Optional (nch_f, nch_f) magnetic Dirac irreg
+    complex(wp), allocatable :: rad_rel(:)        ! Optional (4) kappa_f-resolved Dirac (P,Q) rad
   end type ped_request_t
 
 contains

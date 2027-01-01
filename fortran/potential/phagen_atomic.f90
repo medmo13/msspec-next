@@ -2134,21 +2134,25 @@ contains
     ierr = MSSPEC_OK
   end subroutine phagen_atom_density
 
-  subroutine phagen_atom_core_wf(iz, ihole, i_radial, xion, r_grid, n_grid, cwf, energy_au, ierr)
+  subroutine phagen_atom_core_wf(iz, ihole, i_radial, xion, r_grid, n_grid, cwf, energy_au, ierr, &
+                                 cwf_small)
     ! Match get_intrp_core(iz, ihole, i_radial, xion, cwfx, rx, kmxn, es).
+    ! Optional cwf_small returns the Desclaux small component Q_c(r) on r_grid.
     integer(i32), intent(in) :: iz, ihole, i_radial, n_grid
     real(wp), intent(in) :: xion, r_grid(n_grid)
     real(wp), intent(out) :: cwf(n_grid), energy_au
     integer(i32), intent(out) :: ierr
+    real(wp), intent(out), optional :: cwf_small(n_grid)
 
     type(atomic_solver_t) :: solver
     real(wp) :: vcoul(ATOM_MP), rho0(ATOM_MP), enp(ATOM_MS)
-    real(wp) :: p_ext(0:ATOM_MP), r_ext(0:ATOM_MP)
+    real(wp) :: p_ext(0:ATOM_MP), q_ext(0:ATOM_MP), r_ext(0:ATOM_MP)
     real(wp) :: eatom, ddex, dex, dm1, dm2
     real(wp), parameter :: r_max = 44.447_wp
     integer(i32) :: i, j, j_orb, i1, i2, i3
 
     cwf = 0.0_wp
+    if (present(cwf_small)) cwf_small = 0.0_wp
     energy_au = 0.0_wp
     if (i_radial < 1_i32 .or. i_radial > N_ORB_TABLE) then
       ierr = MSSPEC_ERR_INVALID_ARG
@@ -2174,10 +2178,12 @@ contains
     dex = exp(0.05_wp)
     ddex = exp(-8.8_wp)
     p_ext(0) = 0.0_wp
+    q_ext(0) = 0.0_wp
     r_ext(0) = 0.0_wp
     do i = 1_i32, ATOM_MP
       r_ext(i) = ddex
       p_ext(i) = solver%cg(i, j_orb)
+      q_ext(i) = solver%cp(i, j_orb)
       ddex = ddex * dex
     end do
 
@@ -2189,6 +2195,10 @@ contains
       i3 = i3 - 1_i32
       call phagen_interp_quad(r_ext(i1), p_ext(i1), r_ext(i2), p_ext(i2), &
                               r_ext(i3), p_ext(i3), r_grid(i), cwf(i), dm1, dm2)
+      if (present(cwf_small)) then
+        call phagen_interp_quad(r_ext(i1), q_ext(i1), r_ext(i2), q_ext(i2), &
+                                r_ext(i3), q_ext(i3), r_grid(i), cwf_small(i), dm1, dm2)
+      end if
     end do
     ierr = MSSPEC_OK
   end subroutine phagen_atom_core_wf

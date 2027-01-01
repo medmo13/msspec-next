@@ -15,6 +15,7 @@ module spec_phagen_capi
                                   solve_dirac_magnetic_tmatrix_uniform
   use phagen_driver, only: mt_context_t, phagen_build_mt_context, &
                            phagen_eval_scalar_from_ctx, phagen_eval_dirac_from_ctx, &
+                           phagen_eval_dirac_rad_rel_from_ctx, &
                            phagen_compute, phagen_compute_dirac, &
                            phagen_compute_dirac_magnetic, phagen_compute_dirac_from_potential
   use phagen_xc, only: compute_lsda_bxc_radial
@@ -33,6 +34,7 @@ module spec_phagen_capi
   public :: msspec_mt_context_destroy
   public :: msspec_mt_context_eval_scalar
   public :: msspec_mt_context_eval_dirac
+  public :: msspec_mt_context_eval_dirac_rad_rel
 
 contains
 
@@ -655,5 +657,34 @@ contains
       irreg_p = conjg(irreg_loc)
     end if
   end function msspec_mt_context_eval_dirac
+
+  function msspec_mt_context_eval_dirac_rad_rel(ctx_ptr, lmaxt, lmax_mode, use_nr_limit, &
+                                                e_kin_ry, gamma_ry, rad_rel_out) &
+      bind(C, name="msspec_mt_context_eval_dirac_rad_rel") result(ierr)
+    type(c_ptr), value, intent(in) :: ctx_ptr
+    integer(c_int32_t), value, intent(in) :: lmaxt, lmax_mode, use_nr_limit
+    real(c_double), value, intent(in) :: e_kin_ry, gamma_ry
+    complex(c_double_complex), intent(out) :: rad_rel_out(4)
+    integer(c_int32_t) :: ierr
+
+    type(mt_context_t), pointer :: ctx_p
+    complex(wp) :: rrel_loc(4)
+
+    call set_last_error(MSSPEC_OK, "")
+    rad_rel_out = (0.0_c_double, 0.0_c_double)
+    if (.not. c_associated(ctx_ptr) .or. lmaxt < 0_c_int32_t) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      call set_last_error(ierr, "mt_context_eval_dirac_rad_rel requires non-NULL ctx & lmaxt >= 0")
+      return
+    end if
+    call c_f_pointer(ctx_ptr, ctx_p)
+    call phagen_eval_dirac_rad_rel_from_ctx(ctx_p, lmaxt, lmax_mode, use_nr_limit, &
+                                            e_kin_ry, gamma_ry, rrel_loc, ierr)
+    if (ierr /= MSSPEC_OK) then
+      call set_last_error(ierr, "phagen_eval_dirac_rad_rel_from_ctx failed")
+      return
+    end if
+    rad_rel_out = conjg(rrel_loc)
+  end function msspec_mt_context_eval_dirac_rad_rel
 
 end module spec_phagen_capi

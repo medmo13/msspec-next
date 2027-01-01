@@ -8,6 +8,7 @@ from msspec import (
     config,
     data,
     eig,
+    importers,
     leed,
     math,
     ped,
@@ -39,6 +40,13 @@ from msspec.config import (
     debye_mean_square_displacement,
 )
 from msspec.eig import run_eig
+from msspec.importers import (
+    apply_radial_hl_overlay,
+    apply_z_plus_1_core_hole,
+    import_qe_ppx,
+    import_sprkkr_pot,
+    import_vasp_locpot_chgcar,
+)
 from msspec.leed import LEEDConfig, LEEDResult, run_leed, scan_leed_iv
 from msspec.ped import (
     run_ped,
@@ -74,7 +82,7 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.34"
+__version__ = "0.0.35"
 
 __all__ = [
     "__version__",
@@ -110,6 +118,8 @@ __all__ = [
     "XMCDSumRuleResult",
     "add_empty_spheres",
     "aed",
+    "apply_radial_hl_overlay",
+    "apply_z_plus_1_core_hole",
     "average_tmatrix_debye_waller",
     "build_scf_3d_potential",
     "compute_dirac_tmatrix_from_potential",
@@ -119,6 +129,10 @@ __all__ = [
     "debye_mean_square_displacement",
     "eig",
     "hemispherical_cluster",
+    "import_qe_ppx",
+    "import_sprkkr_pot",
+    "import_vasp_locpot_chgcar",
+    "importers",
     "leed",
     "math",
     "pearson_r",

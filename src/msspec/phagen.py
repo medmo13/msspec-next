@@ -1394,3 +1394,34 @@ class PotentialCache:
             irreg_mag=irreg_mag_raw,
         )
         return self.cluster, self.atom_types_1based, dmat
+
+    def eval_dirac_rad_rel(
+        self,
+        kinetic_energy_ev: float,
+        *,
+        lmaxt_override: int | None = None,
+        nr_limit: bool = False,
+    ) -> NDArray[np.complex128]:
+        """Compute 4-slot ``kappa_f``-resolved relativistic ``(P_c, Q_c)`` dipole radials.
+
+        Slot order: ``(l=li-1, -l-1), (l=li-1, +l), (l=li+1, -l-1), (l=li+1, +l)``.
+        Returned directly in MsSpec propagator convention.
+        """
+        ctx_ptr = self._ensure_open()
+        lmaxt, mode_code = self._resolve_lmax(11, lmaxt_override)
+        ke_ry = float(kinetic_energy_ev) / RY_TO_EV
+        gamma_ry = float(self._config.tmatrix.imaginary_part_ev) / RY_TO_EV
+        rad_rel = np.zeros(4, dtype=np.complex128)
+        ierr = int(
+            self._capi.lib.msspec_mt_context_eval_dirac_rad_rel(
+                ctx_ptr,
+                lmaxt,
+                mode_code,
+                1 if nr_limit else 0,
+                ke_ry,
+                gamma_ry,
+                self._capi.ffi.cast("double _Complex *", rad_rel.ctypes.data),
+            )
+        )
+        raise_for_capi_error("msspec_mt_context_eval_dirac_rad_rel", ierr, self._capi)
+        return rad_rel
