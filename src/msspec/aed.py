@@ -18,6 +18,7 @@ from msspec.config import (
     SolverConfig,
     TMatrixConfig,
     resolve_ipotc,
+    validate_supported_options,
 )
 from msspec.ped import _ALGO_CODE, _mfp_code
 from msspec.phagen import compute_potential_and_tmatrix
@@ -59,6 +60,7 @@ def run_aed(
     iatts: int = 1,
 ) -> PEDResult:
     """Run an AED scan from a precomputed T-matrix."""
+    validate_supported_options(cluster, config)
     if config.solver.algorithm == MSAlgorithm.GMRES:
         raise ValueError("MSAlgorithm.GMRES is not supported for scalar AED")
     if config.solver.algorithm not in _ALGO_CODE:

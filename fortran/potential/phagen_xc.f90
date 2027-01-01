@@ -3,16 +3,15 @@ module phagen_xc
   ! cubic, ffq, f1, f2, f3, gauss) and scalar-relativistic potential (vrel).
   ! Zero COMMON, zero EQUIVALENCE, zero STOP, zero file I/O, 100% re-entrant.
   use spec_kinds, only: wp, i32
+  use spec_constants, only: PI, FSCS4 => PHAGEN_FSCS4
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_NUMERIC
   use phagen_atomic, only: phagen_nearest
   use phagen_muffin_tin, only: muffin_tin_t, HS_RD
   implicit none
   private
 
-  real(wp), parameter :: PI = 3.14159265358979323846264338_wp
   real(wp), parameter :: OT = 1.0_wp / 3.0_wp
   real(wp), parameter :: ETA2 = 1.0e-6_wp
-  real(wp), parameter :: FSCS4 = 1.331283e-5_wp
 
   type :: hedin_ctx_t
     real(wp) :: wp2 = 0.0_wp

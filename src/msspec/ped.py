@@ -20,6 +20,7 @@ from msspec.config import (
     ParityMode,
     PEDConfig,
     resolve_ipotc,
+    validate_supported_options,
 )
 from msspec.data import parse_level
 from msspec.phagen import (
@@ -71,6 +72,7 @@ def run_ped(
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run an in-memory PED scan via the clean-room Fortran 2008+ ``libspec`` engine."""
+    validate_supported_options(cluster, config)
     if config.solver.algorithm == MSAlgorithm.GMRES:
         raise ValueError(
             "MSAlgorithm.GMRES is only supported in relativistic Dirac mode (run_ped_dirac)"
@@ -226,6 +228,7 @@ def run_ped_dirac(
     scan_is_theta: bool = True,
 ) -> PEDResult:
     """Run a full relativistic Dirac spin-resolved PED (SP-PED) scan."""
+    validate_supported_options(cluster, config)
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     th = np.ascontiguousarray(theta_deg, dtype=np.float64)
     ph = np.ascontiguousarray(phi_deg, dtype=np.float64)
@@ -443,6 +446,7 @@ def run_ped_dirac_from_atoms(
     nr_limit: bool = False,
 ) -> PEDResult:
     """End-to-end full relativistic Dirac SP-PED scan from a ``Cluster``."""
+    validate_supported_options(cluster, config)
     if config.muffin_tin.b_xc_ev or config.muffin_tin.magnetic_moments_mu_b:
         clu_out, grp_arr, dmat = compute_dirac_magnetic_potential_and_tmatrix(
             cluster,
@@ -515,6 +519,7 @@ def run_ped_from_atoms(
             scan_is_theta=scan_is_theta,
             lmaxt_override=lmaxt_override,
         )
+    validate_supported_options(cluster, config)
     bundle = compute_potential_and_tmatrix(
         cluster,
         config,

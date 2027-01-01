@@ -21,6 +21,7 @@ from msspec.config import (
     SolverConfig,
     TMatrixConfig,
     resolve_ipotc,
+    validate_supported_options,
 )
 from msspec.ped import _ALGO_CODE, _mfp_code
 from msspec.phagen import compute_potential_and_tmatrix
@@ -129,6 +130,7 @@ def run_leed(
     z_surf: float | None = None,
 ) -> LEEDResult:
     """Compute elastic LEED scattering amplitude and intensity from precomputed T-matrix."""
+    validate_supported_options(cluster, config)
     if config.solver.algorithm not in {MSAlgorithm.MI, MSAlgorithm.SM, MSAlgorithm.SE}:
         raise ValueError(
             f"LEED currently supports MI, SM, or SE; got {config.solver.algorithm.value!r}"

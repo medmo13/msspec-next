@@ -12,7 +12,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from msspec._capi import get_capi
 from msspec.cluster import Cluster, seteqs_cluster
-from msspec.config import ExchangeCorrelation, PEDConfig
+from msspec.config import ExchangeCorrelation, PEDConfig, validate_supported_options
 from msspec.data import parse_level
 from msspec.phagen_bridge import DiracTMatrixData, RadialData, TMatrixData
 
@@ -231,6 +231,7 @@ def compute_potential_and_tmatrix(
     Calls ``msspec_phagen_compute`` inside ``libmsspec_spec.so`` directly in memory
     (zero subprocesses, zero temporary files, zero legacy Fortran 77).
     """
+    validate_supported_options(cluster, config)
     _ = (workdir, keep_workdir, timeout_s)
     _, l0i, _, xray_name = parse_level(config.level)
     ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
@@ -430,6 +431,7 @@ def compute_dirac_potential_and_tmatrix(
     nr_limit: bool = False,
 ) -> tuple[Cluster, NDArray[np.int32], DiracTMatrixData]:
     """Compute full muffin-tin potential and kappa-resolved Dirac T-matrix in pure F2008+."""
+    validate_supported_options(cluster, config)
     _, l0i, _, xray_name = parse_level(config.level)
     ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
     if ihole is None:
@@ -634,6 +636,7 @@ def compute_dirac_magnetic_potential_and_tmatrix(
     nr_limit: bool = False,
 ) -> tuple[Cluster, NDArray[np.int32], DiracTMatrixData]:
     """Compute muffin-tin potential and magnetic Dirac T-matrix with optional non-collinear M."""
+    validate_supported_options(cluster, config)
     _, l0i, _, xray_name = parse_level(config.level)
     ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
     if ihole is None:

@@ -24,6 +24,7 @@ from msspec.config import (
     SolverConfig,
     TMatrixConfig,
     resolve_ipotc,
+    validate_supported_options,
 )
 from msspec.data import parse_level
 from msspec.ped import _ALGO_CODE, _level_to_kappa_sel, _mfp_code
@@ -167,6 +168,7 @@ def run_xas_point(
     z_surf: float | None = None,
 ) -> tuple[float, float]:
     """Evaluate dipole XAS ``(sigma, sigma0)`` at a single energy from precomputed T-matrix."""
+    validate_supported_options(cluster, config)
     if config.solver.algorithm == MSAlgorithm.GMRES:
         raise ValueError(
             "MSAlgorithm.GMRES is only supported in relativistic Dirac mode (run_xas_dirac_point)"
@@ -282,6 +284,7 @@ def run_xas_dirac_point(
     z_surf: float | None = None,
 ) -> tuple[float, float]:
     """Evaluate full relativistic Dirac dipole XAS ``(sigma, sigma0)`` at a single energy."""
+    validate_supported_options(cluster, config)
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
     pol_mode, pol_vec = _resolve_pol(config.polarization)
     pol_c = np.ascontiguousarray(pol_vec, dtype=np.complex128)
@@ -442,6 +445,7 @@ def run_xas(
     lmaxt_override: int | None = None,
 ) -> XASResult:
     """Run an end-to-end pure Fortran 2008+ XAS / XANES / EXAFS energy scan."""
+    validate_supported_options(cluster, config)
     en = np.ascontiguousarray(energies_ev, dtype=np.float64)
     if en.ndim != 1 or en.size == 0 or np.any(en <= 0.0):
         raise ValueError("energies_ev must be a non-empty 1D array of positive values")
@@ -612,6 +616,7 @@ def run_xmcd(
     lmaxt_override: int | None = None,
 ) -> XMCDResult:
     """Compute X-ray magnetic circular dichroism (XMCD) via magnetic Dirac scattering."""
+    validate_supported_options(cluster, config)
     en = np.ascontiguousarray(energies_ev, dtype=np.float64)
     if en.ndim != 1 or en.size == 0 or np.any(en <= 0.0):
         raise ValueError("energies_ev must be a non-empty 1D array of positive values")

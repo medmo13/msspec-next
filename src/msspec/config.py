@@ -240,3 +240,46 @@ def _normalize_for_json(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [_normalize_for_json(x) for x in obj]
     return obj
+
+
+def validate_supported_options(cluster: Any, config: Any) -> None:
+    """Fail fast with ``NotImplementedError`` if any unwired field has a non-default value."""
+    for attr in ("mt_radius", "mt_radius_scale", "forward_angle", "backward_angle", "ra_cutoff"):
+        if getattr(cluster, attr, None) is not None:
+            raise NotImplementedError(
+                f"Cluster.{attr} is not wired into the Fortran 2008+ kernel yet"
+            )
+
+    mt = getattr(config, "muffin_tin", None)
+    if mt is not None and float(mt.hydrogen_radius_ang) != 0.9:
+        atoms = getattr(cluster, "atoms", None)
+        if atoms is not None and any(int(z) == 1 for z in atoms.numbers):
+            raise NotImplementedError(
+                "MuffinTinConfig.hydrogen_radius_ang != 0.9 is not wired for Z=1 atoms yet"
+            )
+
+    tm = getattr(config, "tmatrix", None)
+    if tm is not None:
+        if tm.tl_threshold is not None:
+            raise NotImplementedError("TMatrixConfig.tl_threshold is not implemented yet")
+        if tm.max_tl is not None:
+            raise NotImplementedError("TMatrixConfig.max_tl is not implemented yet")
+
+    det = getattr(config, "detector", None)
+    if det is not None and det.average_sampling is not None:
+        raise NotImplementedError("DetectorConfig.average_sampling is not implemented yet")
+
+    vib = getattr(config, "vibrations", None)
+    if vib is not None:
+        if vib.use_debye_model:
+            raise NotImplementedError("VibrationalConfig.use_debye_model is not implemented yet")
+        if float(vib.vibration_scaling) != 1.0:
+            raise NotImplementedError(
+                "VibrationalConfig.vibration_scaling != 1.0 is not implemented yet"
+            )
+        if vib.mode == "averaged_tl":
+            raise NotImplementedError("VibrationalConfig.mode='averaged_tl' is not implemented yet")
+
+    sol = getattr(config, "solver", None)
+    if sol is not None and float(sol.ra_cutoff_damping) != 0.0:
+        raise NotImplementedError("SolverConfig.ra_cutoff_damping != 0.0 is not implemented yet")

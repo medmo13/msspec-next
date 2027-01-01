@@ -3,6 +3,8 @@ module phagen_driver
   ! Computes muffin-tin potential, XC self-energy, continuum T-matrix (tmatrix.tl),
   ! and dipole + quadrupole radial matrix elements (tmatrix.rad) directly in memory.
   use spec_kinds, only: wp, i32
+  use spec_constants, only: PI_PH => PI, BOHR_K => PHAGEN_BOHR_K, FSC => PHAGEN_ALPHA_FS, &
+                            FSCS4 => PHAGEN_FSCS4
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC
   use phagen_atomic, only: phagen_atom_core_wf
   use phagen_muffin_tin, only: muffin_tin_t, build_muffin_tin, dinterp_real, ANTOAU_PHAGEN
@@ -13,11 +15,6 @@ module phagen_driver
   use spec_spin_angular, only: n_dirac_kappa, n_dirac_channels, index_to_kappa, kappa_to_l
   implicit none
   private
-
-  real(wp), parameter :: PI_PH = 3.141592653589793_wp
-  real(wp), parameter :: BOHR_K = 0.52917715_wp
-  real(wp), parameter :: FSC = 7.29735e-3_wp
-  real(wp), parameter :: FSCS4 = 1.331283e-5_wp
 
   public :: phagen_compute
   public :: phagen_compute_dirac

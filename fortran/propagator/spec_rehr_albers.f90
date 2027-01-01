@@ -15,6 +15,13 @@ module spec_rehr_albers
     real(wp), allocatable :: m(:, :)
   end type dmat_l_t
 
+  type :: pair_geom_t
+    complex(wp) :: pref = (0.0_wp, 0.0_wp)
+    complex(wp), allocatable :: hlm(:, :)
+    complex(wp), allocatable :: e_phi(:)
+    type(dmat_l_t), allocatable :: d_mats(:)
+  end type pair_geom_t
+
 contains
 
   pure subroutine polhan(no, nc, rho, hlm)
@@ -203,7 +210,9 @@ contains
     complex(wp) :: rho, pref, tl_0, tl_k, acc
     complex(wp), allocatable :: x_curr(:, :, :), x_next(:, :, :), x_sum(:, :, :)
     complex(wp), allocatable :: hlm(:, :), e_phi(:), u_j(:, :, :), u_k(:, :, :), v_nu(:, :)
-    logical :: had_err
+    type(pair_geom_t), allocatable :: pair_cache(:, :)
+    logical :: had_err, use_cache
+    integer(i32) :: cache_bytes_per_pair, max_cache_bytes, n_pairs_est, l2_sum
 
     nat = clu%n_atoms
     abs_idx = clu%absorber_idx
@@ -260,6 +269,85 @@ contains
     end do
     x_sum = c_ren(0) * x_curr
 
+    ! Precompute pair-geometry cache (pref, hlm, e_phi, Wigner d) once across orders
+    ! when n_scat >= 2 and total cache footprint stays within 128 MB (nat <= 64).
+    use_cache = .false.
+    if (n_scat >= 2_i32 .and. nat >= 2_i32 .and. nat <= 64_i32) then
+      l2_sum = 0_i32
+      do l = 0_i32, lmax_g
+        l2_sum = l2_sum + (2_i32 * l + 1_i32) * (2_i32 * l + 1_i32)
+      end do
+      cache_bytes_per_pair = 16_i32 * ((n_eff + 1_i32) * (lmax_g + 1_i32) + &
+                                       (2_i32 * lmax_g + 1_i32)) + 8_i32 * l2_sum
+      max_cache_bytes = 134217728_i32
+      n_pairs_est = nat * (nat - 1_i32)
+      if (cache_bytes_per_pair > 0_i32 .and. &
+          n_pairs_est <= max_cache_bytes / cache_bytes_per_pair) then
+        allocate(pair_cache(nat, nat), stat=alloc_stat)
+        if (alloc_stat == 0) then
+          use_cache = .true.
+          had_err = .false.
+          !$omp parallel do collapse(2) default(shared) &
+          !$omp private(k_at, k_typ, lk_max, j_at, j_typ, lj_max, lmax_p, r_vec, r_dist, &
+          !$omp         theta, phi, rho_r, rho, l, d_err) &
+          !$omp reduction(.or.: had_err) if(nat >= 4)
+          do k_at = 1_i32, nat
+            do j_at = 1_i32, nat
+              if (j_at == k_at) cycle
+              k_typ = clu%atom_type(k_at)
+              lk_max = tmat%lmax_type(k_typ)
+              j_typ = clu%atom_type(j_at)
+              lj_max = tmat%lmax_type(j_typ)
+              lmax_p = max(lk_max, lj_max)
+
+              r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
+              r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
+              if (r_dist <= 1.0e-12_wp) then
+                had_err = .true.
+                cycle
+              end if
+
+              theta = acos(max(-1.0_wp, min(1.0_wp, r_vec(3) / r_dist)))
+              phi = atan2(r_vec(2), r_vec(1))
+              rho_r = k_re * r_dist
+              rho = cmplx(rho_r, 0.0_wp, kind=wp)
+              pair_cache(k_at, j_at)%pref = exp(-k_im * r_dist) * exp(C_I * rho) / rho
+
+              allocate(pair_cache(k_at, j_at)%hlm(0:n_eff, 0:lmax_p), &
+                       pair_cache(k_at, j_at)%e_phi(-lmax_p:lmax_p), &
+                       pair_cache(k_at, j_at)%d_mats(0:lmax_p))
+              call polhan(n_eff, lmax_p, rho, pair_cache(k_at, j_at)%hlm)
+
+              pair_cache(k_at, j_at)%e_phi(0) = C_ONE
+              if (lmax_p >= 1_i32) then
+                pair_cache(k_at, j_at)%e_phi(1) = exp(C_I * phi)
+                pair_cache(k_at, j_at)%e_phi(-1) = conjg(pair_cache(k_at, j_at)%e_phi(1))
+                do l = 2_i32, lmax_p
+                  pair_cache(k_at, j_at)%e_phi(l) = &
+                      pair_cache(k_at, j_at)%e_phi(l - 1_i32) * pair_cache(k_at, j_at)%e_phi(1)
+                  pair_cache(k_at, j_at)%e_phi(-l) = conjg(pair_cache(k_at, j_at)%e_phi(l))
+                end do
+              end if
+
+              do l = 0_i32, lmax_p
+                allocate(pair_cache(k_at, j_at)%d_mats(l)%m(-l:l, -l:l))
+                call wigner_d(l, theta, pair_cache(k_at, j_at)%d_mats(l)%m, d_err)
+                if (d_err /= MSSPEC_OK) then
+                  had_err = .true.
+                  exit
+                end if
+              end do
+            end do
+          end do
+          !$omp end parallel do
+          if (had_err) then
+            ierr = MSSPEC_ERR_INVALID_ARG
+            return
+          end if
+        end if
+      end if
+    end if
+
     do s = 1_i32, n_scat
       x_next = C_ZERO
       had_err = .false.
@@ -292,39 +380,48 @@ contains
             lj_max = tmat%lmax_type(j_typ)
             lmax_p = max(lk_max, lj_max)
 
-            r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
-            r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
-            if (r_dist <= 1.0e-12_wp) then
-              had_err = .true.
-              exit
-            end if
-
-            theta = acos(max(-1.0_wp, min(1.0_wp, r_vec(3) / r_dist)))
-            phi = atan2(r_vec(2), r_vec(1))
-            rho_r = k_re * r_dist
-            rho = cmplx(rho_r, 0.0_wp, kind=wp)
-            pref = exp(-k_im * r_dist) * exp(C_I * rho) / rho
-
-            call polhan(n_eff, lmax_p, rho, hlm(0:n_eff, 0:lmax_p))
-
-            e_phi(0) = C_ONE
-            if (lmax_p >= 1_i32) then
-              e_phi(1) = exp(C_I * phi)
-              e_phi(-1) = conjg(e_phi(1))
-              do l = 2_i32, lmax_p
-                e_phi(l) = e_phi(l - 1_i32) * e_phi(1)
-                e_phi(-l) = conjg(e_phi(l))
+            if (use_cache) then
+              pref = pair_cache(k_at, j_at)%pref
+              hlm(0:n_eff, 0:lmax_p) = pair_cache(k_at, j_at)%hlm(0:n_eff, 0:lmax_p)
+              e_phi(-lmax_p:lmax_p) = pair_cache(k_at, j_at)%e_phi(-lmax_p:lmax_p)
+              do l = 0_i32, lmax_p
+                d_mats(l)%m(-l:l, -l:l) = pair_cache(k_at, j_at)%d_mats(l)%m(-l:l, -l:l)
               end do
-            end if
-
-            do l = 0_i32, lmax_p
-              call wigner_d(l, theta, d_mats(l)%m, d_err)
-              if (d_err /= MSSPEC_OK) then
+            else
+              r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
+              r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
+              if (r_dist <= 1.0e-12_wp) then
                 had_err = .true.
                 exit
               end if
-            end do
-            if (had_err) exit
+
+              theta = acos(max(-1.0_wp, min(1.0_wp, r_vec(3) / r_dist)))
+              phi = atan2(r_vec(2), r_vec(1))
+              rho_r = k_re * r_dist
+              rho = cmplx(rho_r, 0.0_wp, kind=wp)
+              pref = exp(-k_im * r_dist) * exp(C_I * rho) / rho
+
+              call polhan(n_eff, lmax_p, rho, hlm(0:n_eff, 0:lmax_p))
+
+              e_phi(0) = C_ONE
+              if (lmax_p >= 1_i32) then
+                e_phi(1) = exp(C_I * phi)
+                e_phi(-1) = conjg(e_phi(1))
+                do l = 2_i32, lmax_p
+                  e_phi(l) = e_phi(l - 1_i32) * e_phi(1)
+                  e_phi(-l) = conjg(e_phi(l))
+                end do
+              end if
+
+              do l = 0_i32, lmax_p
+                call wigner_d(l, theta, d_mats(l)%m, d_err)
+                if (d_err /= MSSPEC_OK) then
+                  had_err = .true.
+                  exit
+                end if
+              end do
+              if (had_err) exit
+            end if
 
             ! Step 1: Rotate source atom j_at amplitudes into the bond frame
             u_j = C_ZERO

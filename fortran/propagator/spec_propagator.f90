@@ -62,11 +62,11 @@ contains
     logical :: had_err
     integer(i32) :: q, k_at, j_at, k_typ, j_typ, lk_max, lj_max
     integer(i32) :: lk, mk, lj, mj, l_val, m_val, am, amk, amj
-    integer(i32) :: ik, ij, row, col, idx_lm, il_pair, parity
+    integer(i32) :: ik, ij, row_k, col_j, row_j_neg, col_k_neg, idx_lm, il_pair, parity
     real(wp) :: rkj_vec(3), rkj, theta, phi, att_kj, k_re, k_im, pi4_use, two_pi_use
-    real(wp) :: x, sx, sgn_mk, sgn_mj, sgn_m
+    real(wp) :: x, sx, sgn_mk, sgn_mj, sgn_m, swap_sgn
     real(wp), allocatable :: nodes(:), weights(:), plm_tmp(:, :), wplm(:, :, :), plm_q(:, :, :)
-    complex(wp) :: g_val, tl_k, i_pow(0:4)
+    complex(wp) :: g_val, tl_k, tl_j, i_pow(0:4)
     complex(wp), allocatable :: ylm(:), h1(:), ih1(:)
     complex(wp), allocatable :: s_par(:, :, :)  ! (ng, -l2_max:l2_max, 0:1)
 
@@ -128,18 +128,20 @@ contains
     k_re = real(k_eff, kind=wp)
     k_im = aimag(k_eff)
 
-    ! Outer loop over pairs (j_at, k_at): Y_L^M, h_L^(1), and S_par computed ONCE per pair
+    ! Outer loop over unordered pairs (j_at < k_at) using inversion/time-reversal symmetry:
+    !   G^{jk}_{lj,-mj; lk,-mk} = (-1)^{lj+lk+mj+mk} * G^{kj}_{lk,mk; lj,mj}
+    ! Halves Y_L^M, h_L^(1), parity-split kernel, and Gauss-Legendre contraction work.
     had_err = .false.
-    !$omp parallel do collapse(2) default(shared) &
+    !$omp parallel do schedule(dynamic) default(shared) &
     !$omp private(j_at, k_at, j_typ, k_typ, lj_max, lk_max, rkj_vec, rkj, theta, phi, &
     !$omp         il_pair, ylm, h1, ih1, att_kj, l_val, s_par, parity, m_val, am, idx_lm, q, &
-    !$omp         lj, mj, ij, col, amj, sgn_mj, lk, tl_k, mk, ik, row, amk, sgn_mk, sgn_m, g_val, ierr) &
+    !$omp         lj, mj, ij, col_j, row_j_neg, amj, sgn_mj, tl_j, &
+    !$omp         lk, mk, ik, row_k, col_k_neg, amk, sgn_mk, tl_k, sgn_m, swap_sgn, g_val, ierr) &
     !$omp reduction(.or.: had_err) if(nat >= 8)
-    do j_at = 1_i32, nat
-      do k_at = 1_i32, nat
-        if (k_at == j_at) cycle
-        j_typ = clu%atom_type(j_at)
-        lj_max = tmat%lmax_type(j_typ)
+    do j_at = 1_i32, nat - 1_i32
+      j_typ = clu%atom_type(j_at)
+      lj_max = tmat%lmax_type(j_typ)
+      do k_at = j_at + 1_i32, nat
         k_typ = clu%atom_type(k_at)
         lk_max = tmat%lmax_type(k_typ)
 
@@ -186,9 +188,11 @@ contains
         end do
 
         do lj = 0_i32, lj_max
+          tl_j = tmat%tl(lj, j_typ)
           do mj = -lj, lj
             ij = lj * (lj + 1_i32) + mj + 1_i32
-            col = offsets(j_at) + ij - 1_i32
+            col_j = offsets(j_at) + ij - 1_i32
+            row_j_neg = offsets(j_at) + (lj * (lj + 1_i32) - mj)
             amj = abs(mj)
             sgn_mj = m_sign(mj)
             do lk = 0_i32, lk_max
@@ -196,17 +200,21 @@ contains
               parity = mod(lj + lk, 2_i32)
               do mk = -lk, lk
                 ik = lk * (lk + 1_i32) + mk + 1_i32
-                row = offsets(k_at) + ik - 1_i32
+                row_k = offsets(k_at) + ik - 1_i32
+                col_k_neg = offsets(k_at) + (lk * (lk + 1_i32) - mk)
                 amk = abs(mk)
                 sgn_mk = m_sign(mk)
                 m_val = mj - mk
                 sgn_m = sgn_mj * sgn_mk * m_sign(m_val)
+                swap_sgn = merge(-1.0_wp, 1.0_wp, mod(abs(lj + lk + mj + mk), 2_i32) /= 0_i32)
                 g_val = C_ZERO
                 do q = 1_i32, ng
                   g_val = g_val + (wplm(q, lj, amj) * plm_q(q, lk, amk)) * &
                           s_par(q, m_val, parity)
                 end do
-                tg_mat(row, col) = tl_k * (sgn_m * g_val)
+                g_val = sgn_m * g_val
+                tg_mat(row_k, col_j) = tl_k * g_val
+                tg_mat(row_j_neg, col_k_neg) = tl_j * (swap_sgn * g_val)
               end do
             end do
           end do

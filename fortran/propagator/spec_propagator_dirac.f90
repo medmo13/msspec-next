@@ -69,6 +69,22 @@ module spec_propagator_dirac
     integer(i32) :: ipotc = 1_i32
   end type dirac_tmatrix_t
 
+  type :: cg_table_t
+    integer(i32) :: nch_max = 0_i32
+    integer(i32), allocatable :: ik_of_ch(:)
+    integer(i32), allocatable :: lm_up(:)
+    integer(i32), allocatable :: lm_dn(:)
+    real(wp), allocatable :: cg_up(:)
+    real(wp), allocatable :: cg_dn(:)
+  end type cg_table_t
+
+  type :: dirac_ws_t
+    complex(wp), allocatable :: x_sc(:, :)
+    complex(wp), allocatable :: y_sc(:, :)
+    complex(wp), allocatable :: y_tmp(:, :)
+    complex(wp), allocatable :: y_blk(:, :)
+  end type dirac_ws_t
+
   public :: build_dirac_offsets
   public :: apply_td_gd_batch
   public :: solve_tau_dirac_mi
@@ -171,49 +187,107 @@ contains
     end if
   end subroutine fill_emitter_rhs
 
-  subroutine apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_in, y_out)
-    ! Applies Y_out = T_dirac * G_dirac * X_in using sparse CG transforms and a single
-    ! BLAS-3 zgemm on the 4x-smaller scalar propagator G_sc.
+  subroutine build_cg_table(lmax_max, tbl)
+    ! Precomputes sparse spin-angular CG transform mapping each local Dirac channel
+    ! ch = 1..n_dirac_channels(lmax_max) to its <= 2 (lm_sc, spin, cg_v) entries.
+    integer(i32), intent(in) :: lmax_max
+    type(cg_table_t), intent(out) :: tbl
+
+    integer(i32) :: nch_max, ik, kap, l_val, tj, mu, ch_loc, m_val
+
+    nch_max = n_dirac_channels(lmax_max)
+    tbl%nch_max = nch_max
+    allocate(tbl%ik_of_ch(nch_max), tbl%lm_up(nch_max), tbl%lm_dn(nch_max), &
+             tbl%cg_up(nch_max), tbl%cg_dn(nch_max))
+    tbl%ik_of_ch = 0_i32
+    tbl%lm_up = 0_i32
+    tbl%lm_dn = 0_i32
+    tbl%cg_up = 0.0_wp
+    tbl%cg_dn = 0.0_wp
+
+    do ik = 1_i32, n_dirac_kappa(lmax_max)
+      kap = index_to_kappa(ik)
+      l_val = kappa_to_l(kap)
+      tj = kappa_to_two_j(kap)
+      do mu = -tj, tj, 2_i32
+        ch_loc = dirac_channel_index(kap, mu)
+        tbl%ik_of_ch(ch_loc) = ik
+        m_val = (mu - 1_i32) / 2_i32
+        if (abs(m_val) <= l_val) then
+          tbl%lm_up(ch_loc) = l_val * (l_val + 1_i32) + m_val + 1_i32
+          tbl%cg_up(ch_loc) = cg_spin_angular(kap, mu, 1_i32)
+        end if
+        m_val = (mu + 1_i32) / 2_i32
+        if (abs(m_val) <= l_val) then
+          tbl%lm_dn(ch_loc) = l_val * (l_val + 1_i32) + m_val + 1_i32
+          tbl%cg_dn(ch_loc) = cg_spin_angular(kap, mu, -1_i32)
+        end if
+      end do
+    end do
+  end subroutine build_cg_table
+
+  subroutine apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_in, y_out, &
+                               cg_tbl_in, ws_in)
+    ! Applies Y_out = T_dirac * G_dirac * X_in using sparse precomputed CG lookup tables
+    ! and a single BLAS-3 zgemm on the 4x-smaller scalar propagator G_sc.
     type(cluster_t), intent(in) :: clu
     type(dirac_tmatrix_t), intent(in) :: dtmat
     complex(wp), intent(in) :: g_sc(:, :), x_in(:, :)
     integer(i32), intent(in) :: sc_offsets(:), d_offsets(:)
     complex(wp), intent(out) :: y_out(:, :)
+    type(cg_table_t), intent(in), optional :: cg_tbl_in
+    type(dirac_ws_t), intent(inout), target, optional :: ws_in
 
     integer(i32) :: nat, n_sc, ncols, j_at, j_typ, lj_max, oj_sc, oj_d, nch_j, nch_max
-    integer(i32) :: ik, kap, l_val, tj, mu, ch_loc, ch_d, two_ms, m_val, lm_sc, col_sc, c_idx
-    real(wp) :: cg_v
-    complex(wp) :: tl_val
-    complex(wp), allocatable :: x_sc(:, :), y_sc(:, :), y_tmp(:, :), y_blk(:, :)
+    integer(i32) :: ch, ch_d, c_idx, lm_u, lm_d
+    real(wp) :: cg_u, cg_d
+    complex(wp) :: tl_val, xv
+    type(cg_table_t), target :: tbl_loc
+    type(cg_table_t), pointer :: tbl
+    complex(wp), allocatable, target :: x_sc_loc(:, :), y_sc_loc(:, :)
+    complex(wp), allocatable, target :: y_tmp_loc(:, :), y_blk_loc(:, :)
+    complex(wp), pointer :: x_sc(:, :), y_sc(:, :), y_tmp(:, :), y_blk(:, :)
 
     nat = clu%n_atoms
     n_sc = size(g_sc, 1)
     ncols = size(x_in, 2)
-    allocate(x_sc(n_sc, 2_i32 * ncols), y_sc(n_sc, 2_i32 * ncols))
-    x_sc = C_ZERO
 
-    ! 1) Transform Dirac (kappa, mu) -> spin-product (l, m, sigma), column-major cache-friendly
+    if (present(cg_tbl_in)) then
+      call build_cg_table_ptr(cg_tbl_in, tbl)
+    else
+      call build_cg_table(dtmat%lmax_global, tbl_loc)
+      tbl => tbl_loc
+    end if
+
+    if (present(ws_in)) then
+      x_sc => ws_in%x_sc
+      y_sc => ws_in%y_sc
+    else
+      allocate(x_sc_loc(n_sc, 2_i32 * ncols), y_sc_loc(n_sc, 2_i32 * ncols))
+      x_sc => x_sc_loc
+      y_sc => y_sc_loc
+    end if
+    x_sc(:, 1:2_i32 * ncols) = C_ZERO
+
+    ! 1) Transform Dirac (kappa, mu) -> spin-product (l, m, sigma) via sparse CG table
     do c_idx = 1_i32, ncols
       do j_at = 1_i32, nat
         j_typ = clu%atom_type(j_at)
         lj_max = dtmat%lmax_type(j_typ)
+        nch_j = n_dirac_channels(lj_max)
         oj_sc = sc_offsets(j_at) - 1_i32
         oj_d = d_offsets(j_at) - 1_i32
-        do ik = 1_i32, n_dirac_kappa(lj_max)
-          kap = index_to_kappa(ik)
-          l_val = kappa_to_l(kap)
-          tj = kappa_to_two_j(kap)
-          do mu = -tj, tj, 2_i32
-            ch_d = oj_d + dirac_channel_index(kap, mu)
-            do two_ms = 1_i32, -1_i32, -2_i32
-              m_val = (mu - two_ms) / 2_i32
-              if (abs(m_val) > l_val) cycle
-              cg_v = cg_spin_angular(kap, mu, two_ms)
-              lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
-              col_sc = merge(c_idx, ncols + c_idx, two_ms == 1_i32)
-              x_sc(lm_sc, col_sc) = x_sc(lm_sc, col_sc) + cg_v * x_in(ch_d, c_idx)
-            end do
-          end do
+        do ch = 1_i32, nch_j
+          xv = x_in(oj_d + ch, c_idx)
+          lm_u = tbl%lm_up(ch)
+          if (lm_u > 0_i32) then
+            x_sc(oj_sc + lm_u, c_idx) = x_sc(oj_sc + lm_u, c_idx) + tbl%cg_up(ch) * xv
+          end if
+          lm_d = tbl%lm_dn(ch)
+          if (lm_d > 0_i32) then
+            x_sc(oj_sc + lm_d, ncols + c_idx) = x_sc(oj_sc + lm_d, ncols + c_idx) + &
+                                                tbl%cg_dn(ch) * xv
+          end if
         end do
       end do
     end do
@@ -226,65 +300,68 @@ contains
     y_out = C_ZERO
     if (dtmat%is_magnetic) then
       nch_max = size(dtmat%t_mat_mag, 1)
-      allocate(y_tmp(nch_max, ncols), y_blk(nch_max, ncols))
+      if (present(ws_in)) then
+        y_tmp => ws_in%y_tmp
+        y_blk => ws_in%y_blk
+      else
+        allocate(y_tmp_loc(nch_max, ncols), y_blk_loc(nch_max, ncols))
+        y_tmp => y_tmp_loc
+        y_blk => y_blk_loc
+      end if
       do j_at = 1_i32, nat
         j_typ = clu%atom_type(j_at)
         lj_max = dtmat%lmax_type(j_typ)
         nch_j = n_dirac_channels(lj_max)
         oj_sc = sc_offsets(j_at) - 1_i32
         oj_d = d_offsets(j_at) - 1_i32
-        y_tmp(1:nch_j, 1:ncols) = C_ZERO
         do c_idx = 1_i32, ncols
-          do ik = 1_i32, n_dirac_kappa(lj_max)
-            kap = index_to_kappa(ik)
-            l_val = kappa_to_l(kap)
-            tj = kappa_to_two_j(kap)
-            do mu = -tj, tj, 2_i32
-              ch_loc = dirac_channel_index(kap, mu)
-              do two_ms = 1_i32, -1_i32, -2_i32
-                m_val = (mu - two_ms) / 2_i32
-                if (abs(m_val) > l_val) cycle
-                cg_v = cg_spin_angular(kap, mu, two_ms)
-                lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
-                col_sc = merge(c_idx, ncols + c_idx, two_ms == 1_i32)
-                y_tmp(ch_loc, c_idx) = y_tmp(ch_loc, c_idx) + cg_v * y_sc(lm_sc, col_sc)
-              end do
-            end do
+          do ch = 1_i32, nch_j
+            xv = C_ZERO
+            lm_u = tbl%lm_up(ch)
+            if (lm_u > 0_i32) xv = xv + tbl%cg_up(ch) * y_sc(oj_sc + lm_u, c_idx)
+            lm_d = tbl%lm_dn(ch)
+            if (lm_d > 0_i32) xv = xv + tbl%cg_dn(ch) * y_sc(oj_sc + lm_d, ncols + c_idx)
+            y_tmp(ch, c_idx) = xv
           end do
         end do
         call zgemm("N", "N", nch_j, ncols, nch_j, C_ONE, &
                    dtmat%t_mat_mag(1, 1, j_typ), nch_max, &
-                   y_tmp, nch_max, C_ZERO, y_blk, nch_max)
+                   y_tmp, size(y_tmp, 1), C_ZERO, y_blk, size(y_blk, 1))
         y_out(oj_d + 1_i32:oj_d + nch_j, 1:ncols) = y_blk(1:nch_j, 1:ncols)
       end do
-      deallocate(y_tmp, y_blk)
     else
       do c_idx = 1_i32, ncols
         do j_at = 1_i32, nat
           j_typ = clu%atom_type(j_at)
           lj_max = dtmat%lmax_type(j_typ)
+          nch_j = n_dirac_channels(lj_max)
           oj_sc = sc_offsets(j_at) - 1_i32
           oj_d = d_offsets(j_at) - 1_i32
-          do ik = 1_i32, n_dirac_kappa(lj_max)
-            kap = index_to_kappa(ik)
-            l_val = kappa_to_l(kap)
-            tj = kappa_to_two_j(kap)
-            tl_val = dtmat%tl_kappa(ik, j_typ)
-            do mu = -tj, tj, 2_i32
-              ch_d = oj_d + dirac_channel_index(kap, mu)
-              do two_ms = 1_i32, -1_i32, -2_i32
-                m_val = (mu - two_ms) / 2_i32
-                if (abs(m_val) > l_val) cycle
-                cg_v = cg_spin_angular(kap, mu, two_ms)
-                lm_sc = oj_sc + l_val * (l_val + 1_i32) + m_val + 1_i32
-                col_sc = merge(c_idx, ncols + c_idx, two_ms == 1_i32)
-                y_out(ch_d, c_idx) = y_out(ch_d, c_idx) + (tl_val * cg_v) * y_sc(lm_sc, col_sc)
-              end do
-            end do
+          do ch = 1_i32, nch_j
+            ch_d = oj_d + ch
+            tl_val = dtmat%tl_kappa(tbl%ik_of_ch(ch), j_typ)
+            xv = C_ZERO
+            lm_u = tbl%lm_up(ch)
+            if (lm_u > 0_i32) then
+              cg_u = tbl%cg_up(ch)
+              xv = xv + cg_u * y_sc(oj_sc + lm_u, c_idx)
+            end if
+            lm_d = tbl%lm_dn(ch)
+            if (lm_d > 0_i32) then
+              cg_d = tbl%cg_dn(ch)
+              xv = xv + cg_d * y_sc(oj_sc + lm_d, ncols + c_idx)
+            end if
+            y_out(ch_d, c_idx) = tl_val * xv
           end do
         end do
       end do
     end if
+  contains
+    subroutine build_cg_table_ptr(src, dst)
+      type(cg_table_t), intent(in), target :: src
+      type(cg_table_t), pointer, intent(out) :: dst
+      dst => src
+    end subroutine build_cg_table_ptr
   end subroutine apply_td_gd_batch
 
   subroutine solve_tau_dirac_mi(clu, dtmat, k_eff, lf_max, legacy_compat, &
@@ -444,8 +521,9 @@ contains
   end subroutine solve_tau_dirac_mi
 
   subroutine solve_tau_dirac_se_re(clu, dtmat, k_eff, lf_max, n_scat, c_ren, legacy_compat, &
-                                   tau_dirac, d_offsets, ierr)
-    ! Matrix-free-in-Dirac Series / Renormalized Expansion (SE/RE) using 4x-smaller G_sc.
+                                   tau_dirac, d_offsets, ierr, lf1_in, istep_in)
+    ! Matrix-free-in-Dirac Series / Renormalized Expansion (SE/RE) using 4x-smaller G_sc,
+    ! precomputed sparse CG lookup table, hoisted workspace, and active-RHS filtering.
     type(cluster_t), intent(in) :: clu
     type(dirac_tmatrix_t), intent(in) :: dtmat
     complex(wp), intent(in) :: k_eff
@@ -454,10 +532,14 @@ contains
     complex(wp), allocatable, intent(out) :: tau_dirac(:, :)
     integer(i32), allocatable, intent(out) :: d_offsets(:)
     integer(i32), intent(out) :: ierr
+    integer(i32), intent(in), optional :: lf1_in, istep_in
 
-    complex(wp), allocatable :: g_sc(:, :), x_cur(:, :), x_nxt(:, :)
-    integer(i32), allocatable :: sc_offsets(:)
-    integer(i32) :: nat, n_tot_d, abs_typ, nch_f, s, alloc_stat
+    complex(wp), allocatable :: g_sc(:, :), rhs(:, :), x_cur(:, :), x_nxt(:, :), x_sum(:, :)
+    integer(i32), allocatable :: sc_offsets(:), act_cols(:)
+    integer(i32) :: nat, n_tot_d, abs_typ, nch_f, n_sc, p_act, col, c_idx, s, alloc_stat
+    real(wp) :: nrm_c
+    type(cg_table_t) :: cg_tbl
+    type(dirac_ws_t) :: ws
 
     ierr = MSSPEC_OK
     nat = clu%n_atoms
@@ -479,31 +561,64 @@ contains
     call build_scalar_g(clu, dtmat, k_eff, legacy_compat, g_sc, sc_offsets, ierr)
     if (ierr /= MSSPEC_OK) return
 
-    allocate(x_cur(n_tot_d, nch_f), x_nxt(n_tot_d, nch_f), &
-             tau_dirac(n_tot_d, nch_f), stat=alloc_stat)
+    allocate(rhs(n_tot_d, nch_f), tau_dirac(n_tot_d, nch_f), act_cols(nch_f), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
     end if
 
-    call fill_emitter_rhs(clu, dtmat, lf_max, d_offsets, x_cur)
-    tau_dirac = c_ren(0) * x_cur
+    call fill_emitter_rhs(clu, dtmat, lf_max, d_offsets, rhs, lf1_in, istep_in)
+    tau_dirac = C_ZERO
+
+    p_act = 0_i32
+    do col = 1_i32, nch_f
+      nrm_c = sqrt(real(dot_product(rhs(:, col), rhs(:, col)), wp))
+      if (nrm_c > 1.0e-30_wp) then
+        p_act = p_act + 1_i32
+        act_cols(p_act) = col
+      end if
+    end do
+    if (p_act == 0_i32) return
+
+    n_sc = size(g_sc, 1)
+    call build_cg_table(dtmat%lmax_global, cg_tbl)
+    allocate(x_cur(n_tot_d, p_act), x_nxt(n_tot_d, p_act), x_sum(n_tot_d, p_act), &
+             ws%x_sc(n_sc, 2_i32 * p_act), ws%y_sc(n_sc, 2_i32 * p_act), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    if (dtmat%is_magnetic) then
+      allocate(ws%y_tmp(size(dtmat%t_mat_mag, 1), p_act), &
+               ws%y_blk(size(dtmat%t_mat_mag, 1), p_act), stat=alloc_stat)
+      if (alloc_stat /= 0) then
+        ierr = MSSPEC_ERR_ALLOC
+        return
+      end if
+    end if
+
+    do c_idx = 1_i32, p_act
+      x_cur(:, c_idx) = rhs(:, act_cols(c_idx))
+    end do
+    x_sum = c_ren(0) * x_cur
     do s = 1_i32, n_scat
-      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_cur, x_nxt)
-      tau_dirac = tau_dirac + c_ren(s) * x_nxt
+      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_cur, x_nxt, cg_tbl, ws)
+      x_sum = x_sum + c_ren(s) * x_nxt
       x_cur = x_nxt
+    end do
+    do c_idx = 1_i32, p_act
+      tau_dirac(:, act_cols(c_idx)) = x_sum(:, c_idx)
     end do
   end subroutine solve_tau_dirac_se_re
 
-  subroutine orthonormalize_block_mgs(w_in, n_rows, n_cols, norm_thresh, q_out, r_out, rank_out, &
-                                      ref_norms)
+  subroutine orthonormalize_block_mgs(w_in, n_rows, n_cols, norm_thresh, q_out, r_out, ld_r, &
+                                      rank_out, ref_norms)
     ! Two-pass Kahan-Parlett modified Gram-Schmidt with rank-revealing column deflation.
-    ! When ref_norms is supplied, each column j is retained if its orthogonalized norm exceeds
-    ! max(norm_thresh * ref_norms(j), 1.0e-30_wp); otherwise norm_thresh is used directly.
-    integer(i32), intent(in) :: n_rows, n_cols
+    ! Accepts explicit ld_r so callers can pass contiguous slices without copy-in/copy-out.
+    integer(i32), intent(in) :: n_rows, n_cols, ld_r
     complex(wp), intent(inout) :: w_in(n_rows, n_cols)
     real(wp), intent(in) :: norm_thresh
-    complex(wp), intent(out) :: q_out(n_rows, n_cols), r_out(n_cols, n_cols)
+    complex(wp), intent(out) :: q_out(n_rows, n_cols), r_out(ld_r, n_cols)
     integer(i32), intent(out) :: rank_out
     real(wp), intent(in), optional :: ref_norms(n_cols)
 
@@ -511,7 +626,7 @@ contains
     real(wp) :: nrm, col_thresh
     complex(wp) :: dot_val
 
-    r_out = C_ZERO
+    r_out(1:ld_r, 1:n_cols) = C_ZERO
     q_out = C_ZERO
     rank_out = 0_i32
     do j = 1_i32, n_cols
@@ -561,11 +676,13 @@ contains
     complex(wp), allocatable :: r_tri(:, :)
     real(wp), allocatable :: b_norms(:), w_raw_norms(:), unit_norms(:)
     integer(i32), allocatable :: sc_offsets(:), act_cols(:), blk_start(:), blk_size(:)
-    integer(i32) :: nat, n_tot_d, abs_typ, nch_f, p_act, col, c_idx, alloc_stat
+    integer(i32) :: nat, n_tot_d, n_sc, abs_typ, nch_f, p_act, col, c_idx, alloc_stat
     integer(i32) :: max_basis, max_blk_steps, max_cycles, cyc, n_blk, k_cols, r_cur, r_next
     integer(i32) :: s_cur, n_rows_h, lwork, info, total_iters
     real(wp) :: nrm_c, max_rel_res, res_c, rel_thresh
     complex(wp) :: neg_one, work_query(1)
+    type(cg_table_t) :: cg_tbl
+    type(dirac_ws_t) :: ws
 
     ierr = MSSPEC_OK
     nat = clu%n_atoms
@@ -613,6 +730,8 @@ contains
     max_blk_steps = max(1_i32, max_basis / p_act)
     max_cycles = max(1_i32, (max(max_iter, max_blk_steps) + max_blk_steps - 1_i32) / max_blk_steps)
 
+    n_sc = size(g_sc, 1)
+    call build_cg_table(dtmat%lmax_global, cg_tbl)
     allocate(b_act(n_tot_d, p_act), x_blk(n_tot_d, p_act), ax_blk(n_tot_d, p_act), &
              w_blk(n_tot_d, p_act), q_tmp(n_tot_d, p_act), r_tri(p_act, p_act), &
              b_norms(p_act), w_raw_norms(p_act), unit_norms(p_act), &
@@ -620,10 +739,19 @@ contains
              h_mat(max_basis + p_act, max_basis), h_blk(p_act, p_act), &
              b0_mat(p_act, p_act), h_work(max_basis + p_act, max_basis), &
              g_work(max_basis + p_act, p_act), y_sol(max_basis, p_act), &
-             blk_start(max_blk_steps + 2_i32), blk_size(max_blk_steps + 2_i32), stat=alloc_stat)
+             blk_start(max_blk_steps + 2_i32), blk_size(max_blk_steps + 2_i32), &
+             ws%x_sc(n_sc, 2_i32 * p_act), ws%y_sc(n_sc, 2_i32 * p_act), stat=alloc_stat)
     if (alloc_stat /= 0) then
       ierr = MSSPEC_ERR_ALLOC
       return
+    end if
+    if (dtmat%is_magnetic) then
+      allocate(ws%y_tmp(size(dtmat%t_mat_mag, 1), p_act), &
+               ws%y_blk(size(dtmat%t_mat_mag, 1), p_act), stat=alloc_stat)
+      if (alloc_stat /= 0) then
+        ierr = MSSPEC_ERR_ALLOC
+        return
+      end if
     end if
 
     ! Column-equilibrate active RHS columns so deflation thresholds are scale-invariant
@@ -652,7 +780,7 @@ contains
     total_iters = 0_i32
     max_rel_res = 1.0_wp
     do cyc = 1_i32, max_cycles
-      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk)
+      call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
       w_blk = b_act - (x_blk - ax_blk)
 
       max_rel_res = 0.0_wp
@@ -662,8 +790,8 @@ contains
       end do
       if (max_rel_res <= tol) exit
 
-      call orthonormalize_block_mgs(w_blk, n_tot_d, p_act, rel_thresh, q_tmp, r_tri, r_cur, &
-                                    unit_norms)
+      call orthonormalize_block_mgs(w_blk, n_tot_d, p_act, rel_thresh, q_tmp, r_tri, p_act, &
+                                    r_cur, unit_norms)
       if (r_cur == 0_i32) exit
 
       v_basis(:, 1:r_cur) = q_tmp(:, 1:r_cur)
@@ -684,7 +812,8 @@ contains
 
         ! Single batched operator application for the current Krylov block
         call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, &
-                               v_basis(:, s_cur:s_cur + r_cur - 1_i32), ax_blk(:, 1:r_cur))
+                               v_basis(:, s_cur:s_cur + r_cur - 1_i32), ax_blk(:, 1:r_cur), &
+                               cg_tbl, ws)
         w_blk(:, 1:r_cur) = v_basis(:, s_cur:s_cur + r_cur - 1_i32) - ax_blk(:, 1:r_cur)
         do c_idx = 1_i32, r_cur
           w_raw_norms(c_idx) = sqrt(real(dot_product(w_blk(:, c_idx), w_blk(:, c_idx)), wp))
@@ -704,9 +833,8 @@ contains
             h_mat(1:k_cols, s_cur:s_cur + r_cur - 1_i32) + &
             h_work(1:k_cols, s_cur:s_cur + r_cur - 1_i32)
 
-        call orthonormalize_block_mgs(w_blk(:, 1:r_cur), n_tot_d, r_cur, rel_thresh, &
-                                      q_tmp(:, 1:r_cur), h_blk(1:r_cur, 1:r_cur), r_next, &
-                                      w_raw_norms(1:r_cur))
+        call orthonormalize_block_mgs(w_blk, n_tot_d, r_cur, rel_thresh, &
+                                      q_tmp, h_blk, p_act, r_next, w_raw_norms(1:r_cur))
         if (r_next > 0_i32) then
           v_basis(:, k_cols + 1_i32:k_cols + r_next) = q_tmp(:, 1:r_next)
           h_mat(k_cols + 1_i32:k_cols + r_next, s_cur:s_cur + r_cur - 1_i32) = &
@@ -757,7 +885,7 @@ contains
     end do
 
     ! Final true residual check so non-convergence is never silently masked
-    call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk)
+    call apply_td_gd_batch(clu, dtmat, g_sc, sc_offsets, d_offsets, x_blk, ax_blk, cg_tbl, ws)
     w_blk = b_act - (x_blk - ax_blk)
     max_rel_res = 0.0_wp
     do c_idx = 1_i32, p_act
@@ -793,12 +921,14 @@ contains
       call compute_renorm_coeffs(0_i32, 0_i32, req%n_scat, req%ren_omega, c_ren, ierr)
       if (ierr /= MSSPEC_OK) return
       call solve_tau_dirac_se_re(clu, dtmat, k_eff, req%lf2, req%n_scat, c_ren, &
-                                 req%legacy_compat, tau_dirac, d_offsets, ierr)
+                                 req%legacy_compat, tau_dirac, d_offsets, ierr, &
+                                 req%lf1, req%istep_lf)
     case (3_i32)
       call compute_renorm_coeffs(req%i_ren, req%n_ren, req%n_scat, req%ren_omega, c_ren, ierr)
       if (ierr /= MSSPEC_OK) return
       call solve_tau_dirac_se_re(clu, dtmat, k_eff, req%lf2, req%n_scat, c_ren, &
-                                 req%legacy_compat, tau_dirac, d_offsets, ierr)
+                                 req%legacy_compat, tau_dirac, d_offsets, ierr, &
+                                 req%lf1, req%istep_lf)
     case (5_i32)
       max_it = max(200_i32, 6_i32 * max(req%gmres_restart, 2_i32))
       call solve_tau_dirac_gmres(clu, dtmat, k_eff, req%lf2, max(req%gmres_restart, 2_i32), &

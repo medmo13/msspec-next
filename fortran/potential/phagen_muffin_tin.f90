@@ -3,15 +3,13 @@ module phagen_muffin_tin
   ! molpot, alpha0, inpot) and linear-log mesh (llmesh, linlogmesh).
   ! Zero COMMON, zero EQUIVALENCE, zero STOP, zero file I/O, 100% ALLOCATABLE.
   use spec_kinds, only: wp, i32
+  use spec_constants, only: PI, PI4 => FOUR_PI, ANTOAU_PHAGEN => PHAGEN_BOHR_ANG
   use spec_error, only: MSSPEC_OK, MSSPEC_ERR_INVALID_ARG, MSSPEC_ERR_ALLOC, MSSPEC_ERR_NUMERIC
   use phagen_atomic, only: phagen_atom_density
   implicit none
   private
 
-  real(wp), parameter :: PI = 3.14159265358979323846264338_wp
-  real(wp), parameter :: PI4 = 12.56637061435916_wp
   real(wp), parameter :: THIRD = 1.0_wp / 3.0_wp
-  real(wp), parameter :: ANTOAU_PHAGEN = 0.52917721067_wp
   real(wp), parameter :: HS_SCALE = 0.88534138_wp
   integer(i32), parameter, public :: HS_MESH = 441_i32
   integer(i32), parameter, public :: HS_RD = 440_i32
