@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 from ase import Atoms
 
 from msspec import (
@@ -56,6 +57,15 @@ def _make_dirac_tmat(
     )
 
 
+def test_source_config_default_magic_angle() -> None:
+    """Default SourceConfig.theta_deg is -55.0 deg (always runs, including CI)."""
+    assert SourceConfig().theta_deg == -55.0
+
+
+@pytest.mark.skipif(
+    not (_CU_OLD_OUT / "cluster.clu").exists(),
+    reason="local frozen rebuild_MI reference directory not present in CI",
+)
 def test_source_config_default_magic_angle_and_cu_parity() -> None:
     """Default SourceConfig.theta_deg is -55.0 deg and matches Legacy Cu(001) 2p3/2 > 0.9999."""
     assert SourceConfig().theta_deg == -55.0

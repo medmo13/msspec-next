@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(msspec_next VERSION 0.0.43 LANGUAGES Fortran C)
+project(msspec_next VERSION 0.0.44 LANGUAGES Fortran C)
 
 option(MSSPEC_DEBUG_CHECKS "Enable strict Fortran runtime bounds, sNaN init, and FPE traps" OFF)
 option(MSSPEC_SANITIZERS "Enable ASan + UBSan runtime sanitizers" OFF)
@@ -21,6 +21,9 @@ if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
         -ffp-contract=off
         -fno-fast-math
     )
+    if(CMAKE_Fortran_COMPILER_VERSION VERSION_LESS 15.0)
+        list(APPEND MSSPEC_STRICT_F2008_FLAGS -Wno-maybe-uninitialized)
+    endif()
     if(MSSPEC_DEBUG_CHECKS)
         list(APPEND MSSPEC_STRICT_F2008_FLAGS
             -g
@@ -64,6 +67,7 @@ set(MSSPEC_POTENTIAL_SRCS
     fortran/potential/phagen_atomic_soldir.f90
     fortran/potential/phagen_atomic_scf.f90
     fortran/potential/phagen_atomic.f90
+    fortran/potential/phagen_muffin_tin_helpers.f90
     fortran/potential/phagen_muffin_tin.f90
     fortran/potential/phagen_xc.f90
 )
@@ -75,6 +79,9 @@ set(MSSPEC_SINGLE_SITE_SRCS
     fortran/single_site/phagen_scatter_dirac_mag.f90
     fortran/single_site/phagen_scatter_dirac_irreg.f90
     fortran/single_site/phagen_scatter_dirac.f90
+    fortran/single_site/phagen_driver_scalar.f90
+    fortran/single_site/phagen_driver_dirac.f90
+    fortran/single_site/phagen_driver_ext.f90
     fortran/single_site/phagen_driver.f90
 )
 
@@ -92,6 +99,9 @@ set(MSSPEC_SOLVER_SRCS
     fortran/solvers/spec_tau_sm.f90
     fortran/solvers/spec_tau_se_re.f90
     fortran/solvers/spec_tau_ce.f90
+    fortran/solvers/spec_block_gmres_precond.f90
+    fortran/solvers/spec_block_gmres_ortho.f90
+    fortran/solvers/spec_block_gmres_scalar.f90
     fortran/solvers/spec_block_gmres.f90
     fortran/solvers/spec_eig.f90
 )
@@ -101,6 +111,7 @@ set(MSSPEC_COUPLING_SRCS
     fortran/coupling/spec_dipole_scalar.f90
     fortran/coupling/spec_quadrupole_scalar.f90
     fortran/coupling/spec_dipole_dirac.f90
+    fortran/coupling/spec_quadrupole_dirac.f90
 )
 
 # Layer 6: Spectroscopy observable drivers

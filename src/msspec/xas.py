@@ -493,11 +493,26 @@ def run_xas_dirac_point(
         if dtmatrix.irreg_mag is None
         else np.asfortranarray(dtmatrix.irreg_mag, dtype=np.complex128)
     )
-    rad_rel_buf = (
+    e2_flags = 0
+    rad_rel_base = (
         None
         if dtmatrix.rad_rel is None
         else np.ascontiguousarray(dtmatrix.rad_rel, dtype=np.complex128)
     )
+    rad_rel_buf = rad_rel_base
+    if config.multipole in ("E1+E2", "E2"):
+        e2_flags |= 1
+        if config.multipole == "E2":
+            e2_flags |= 2
+        if config.flip_k_ph:
+            e2_flags |= 4
+        q_val = 1.0 + 0.0j if config.quadrupole_rad is None else complex(config.quadrupole_rad)
+        if rad_rel_base is not None and rad_rel_base.size >= 4:
+            rad_rel_buf = np.concatenate(
+                [rad_rel_base[:4], np.array([q_val, q_val], dtype=np.complex128)]
+            )
+        else:
+            rad_rel_buf = np.array([q_val, q_val], dtype=np.complex128)
     ped_d = pack_ped_desc(
         capi,
         li=li,
@@ -508,12 +523,15 @@ def run_xas_dirac_point(
         e_kin=kinetic_energy_ev,
         e_photon=e_ph,
         v_int=config.muffin_tin.interstitial_potential_ev,
+        th_lum_deg=config.k_ph_dir_deg[0],
+        ph_lum_deg=config.k_ph_dir_deg[1],
         rad_minus=rad_minus,
         rad_plus=rad_plus,
         irreg_minus=dtmatrix.irreg_minus,
         irreg_plus=dtmatrix.irreg_plus,
         irreg_mag=irreg_mag_buf,
         rad_rel=rad_rel_buf,
+        flags=e2_flags,
     )
     ierr = int(
         capi.lib.msspec_xas_dirac_point(

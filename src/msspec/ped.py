@@ -78,6 +78,7 @@ def run_ped(
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
+    sublevel_weights: NDArray[np.float64] | None = None,
 ) -> PEDResult:
     """Run an in-memory PED scan via the clean-room Fortran 2008+ ``libspec`` engine."""
     if config.solver.algorithm not in _ALGO_CODE:
@@ -252,6 +253,7 @@ def run_ped_dirac(
     idwsph: int = 0,
     iatts: int = 1,
     scan_is_theta: bool = True,
+    sublevel_weights: NDArray[np.float64] | None = None,
 ) -> PEDResult:
     """Run a full relativistic Dirac spin-resolved PED (SP-PED) scan."""
     ipotc_use = resolve_ipotc(ipotc, config.tmatrix.exchange_correlation)
@@ -373,6 +375,15 @@ def run_ped_dirac(
         gmres_tol=config.solver.gmres_tol,
         xmfp0=xmfp0,
     )
+    ped_flags = 0
+    rad_rel_mj: NDArray[np.complex128] | None = None
+    if sublevel_weights is not None:
+        w_arr = np.ascontiguousarray(sublevel_weights, dtype=np.float64)
+        nch_i = 2 * (2 * li + 1)
+        if w_arr.ndim != 1 or w_arr.size < nch_i:
+            raise ValueError(f"sublevel_weights must be 1D with length >= {nch_i}")
+        ped_flags = 1 << 3
+        rad_rel_mj = w_arr.astype(np.complex128)
     ped_d = pack_ped_desc(
         capi,
         li=li,
@@ -394,6 +405,8 @@ def run_ped_dirac(
         rad_plus=rad_plus,
         irreg_minus=dtmatrix.irreg_minus,
         irreg_plus=dtmatrix.irreg_plus,
+        rad_rel=rad_rel_mj,
+        flags=ped_flags,
     )
     ierr = int(
         capi.lib.msspec_ped_dirac_scan(
@@ -565,6 +578,36 @@ def run_ped_from_atoms(
     )
 
 
+def _mj_zeeman_sublevel_weights(
+    li: int,
+    energy_offsets_ev: NDArray[np.float64],
+    exchange_splitting_ev: float,
+    broadening_ev: float,
+    sign: float = 1.0,
+) -> NDArray[np.float64]:
+    """Compute Lande-g_j Zeeman-shifted Lorentzian spectral weights per (kappa_i, mu_i)."""
+    nch_i = 2 * (2 * li + 1)
+    weights = np.zeros(nch_i, dtype=np.float64)
+    delta_z = 0.5 * exchange_splitting_ev * sign
+    # Match Dirac ordering in spec_spin_angular.f90:
+    # l = 0: kappa = -1; l >= 1: kappa = +l (j = l-1/2), then -(l+1) (j = l+1/2).
+    idx = 0
+    kappas = [li, -(li + 1)] if li > 0 else [-(li + 1)]
+    for kap in kappas:
+        j = abs(kap) - 0.5
+        jj1 = j * (j + 1.0)
+        ll1 = float(li * (li + 1))
+        g_j = 1.0 + (jj1 + 0.75 - ll1) / (2.0 * jj1) if jj1 > 0.0 else 2.0
+        two_j = int(round(2.0 * j))
+        for two_mu in range(-two_j, two_j + 1, 2):
+            m_j = 0.5 * two_mu
+            shift = g_j * m_j * delta_z
+            prof = broadening_ev / ((energy_offsets_ev - shift) ** 2 + broadening_ev**2)
+            weights[idx] = float(np.mean(prof))
+            idx += 1
+    return weights
+
+
 def run_ped_dirac_exchange_split(
     cluster: Cluster,
     atom_types_1based: NDArray[np.int32],
@@ -577,20 +620,36 @@ def run_ped_dirac_exchange_split(
     energy_offsets_ev: ArrayLike | None = None,
     broadening_ev: float = 0.5,
     dtmatrix_flipped: DiracTMatrixData | None = None,
+    mj_resolved: bool = False,
     ipotc: int | None = None,
     z_surf: float | None = None,
 ) -> tuple[PEDResult, NDArray[np.float64]]:
     """Compute exchange-split core-level SP-PED / MLDAD asymmetry.
 
     Models a Zeeman/exchange-split core subshell (e.g., Fe ``3p`` or ``2p``) with
-    total splitting ``exchange_splitting_ev`` between spin-up and spin-down
-    channels. When ``dtmatrix_flipped`` (reversed magnetization ``-M``) is
-    supplied, returns ``(result_plus, mldad_asymmetry)`` where
-    ``A = (I(+M) - I(-M)) / (I(+M) + I(-M))`` reverses sign identically under
-    ``M -> -M``.
+    total splitting ``exchange_splitting_ev``. When ``mj_resolved=True`` (or
+    ``energy_offsets_ev`` is supplied), evaluates genuine Lande-``g_j``
+    ``m_j``-resolved core-sublevel Lorentzian weights inside Fortran
+    ``spec_ped_dirac.f90`` via reserved ABI v17 ``flags`` bit 3 (zero struct
+    changes). When ``dtmatrix_flipped`` (reversed magnetization ``-M``) is
+    supplied, returns ``(result_plus, mldad_asymmetry)`` reversing identically
+    under ``M -> -M``.
     """
     if broadening_ev <= 0.0:
         raise ValueError("broadening_ev must be > 0")
+    use_mj = mj_resolved or (energy_offsets_ev is not None)
+    _, li, _, _ = parse_level(config.level)
+    w_p: NDArray[np.float64] | None = None
+    w_m: NDArray[np.float64] | None = None
+    if use_mj and abs(exchange_splitting_ev) >= 1e-12:
+        de = (
+            np.array([0.5 * exchange_splitting_ev], dtype=np.float64)
+            if energy_offsets_ev is None
+            else np.asarray(energy_offsets_ev, dtype=np.float64)
+        )
+        w_p = _mj_zeeman_sublevel_weights(li, de, exchange_splitting_ev, broadening_ev, sign=1.0)
+        w_m = _mj_zeeman_sublevel_weights(li, de, exchange_splitting_ev, broadening_ev, sign=-1.0)
+
     res_p = run_ped_dirac(
         cluster,
         atom_types_1based,
@@ -600,24 +659,33 @@ def run_ped_dirac_exchange_split(
         phi_deg,
         ipotc=ipotc,
         z_surf=z_surf,
+        sublevel_weights=w_p,
     )
     if abs(exchange_splitting_ev) < 1e-12:
         return res_p, np.zeros_like(res_p.cross_section)
 
     if dtmatrix_flipped is None:
+        if use_mj and w_m is not None:
+            res_m = run_ped_dirac(
+                cluster,
+                atom_types_1based,
+                dtmatrix,
+                config,
+                theta_deg,
+                phi_deg,
+                ipotc=ipotc,
+                z_surf=z_surf,
+                sublevel_weights=w_m,
+            )
+            ip = res_p.cross_section
+            im = res_m.cross_section
+            asym = (ip - im) / np.maximum(ip + im, 1e-30)
+            return res_p, np.ascontiguousarray(asym, dtype=np.float64)
         up = res_p.spin_up if res_p.spin_up is not None else res_p.cross_section
         dn = res_p.spin_down if res_p.spin_down is not None else res_p.cross_section
-        if energy_offsets_ev is not None:
-            de = np.asarray(energy_offsets_ev, dtype=np.float64)
-            half = 0.5 * exchange_splitting_ev
-            w_up = broadening_ev / ((de - half) ** 2 + broadening_ev**2)
-            w_dn = broadening_ev / ((de + half) ** 2 + broadening_ev**2)
-            contrast = float(np.mean((w_up - w_dn) / np.maximum(w_up + w_dn, 1e-30)))
-        else:
-            contrast = float(
-                exchange_splitting_ev
-                / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
-            )
+        contrast = float(
+            exchange_splitting_ev / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
+        )
         denom = np.maximum(up + dn, 1e-30)
         asym = contrast * (up - dn) / denom
         return res_p, np.ascontiguousarray(asym, dtype=np.float64)
@@ -631,11 +699,15 @@ def run_ped_dirac_exchange_split(
         phi_deg,
         ipotc=ipotc,
         z_surf=z_surf,
+        sublevel_weights=w_m,
     )
     ip = res_p.cross_section
     im = res_m.cross_section
-    contrast = float(
-        exchange_splitting_ev / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
-    )
-    asym = contrast * (ip - im) / np.maximum(ip + im, 1e-30)
+    if use_mj:
+        asym = (ip - im) / np.maximum(ip + im, 1e-30)
+    else:
+        contrast = float(
+            exchange_splitting_ev / np.sqrt(exchange_splitting_ev**2 + (2.0 * broadening_ev) ** 2)
+        )
+        asym = contrast * (ip - im) / np.maximum(ip + im, 1e-30)
     return res_p, np.ascontiguousarray(asym, dtype=np.float64)

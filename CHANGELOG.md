@@ -2,6 +2,24 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.44
+- **True `m_j`-resolved core-level Zeeman shifts (`ABI v17` frozen, zero struct changes):**
+  - Added reserved `flags` bit 3 (`btest(req%flags, 3)`) per-`(kap_i, mu_i)` core-sublevel spectral weights `w_sub = real(req%rad_rel(ch_i), wp)` inside `fortran/spectroscopies/spec_ped_dirac.f90`.
+  - Updated `run_ped_dirac_exchange_split` in `src/msspec/ped.py` with `mj_resolved=True` / Landé-`g_j` Lorentzian Zeeman sublevel shifts (`_mj_zeeman_sublevel_weights`) producing bipolar MLDAD contrast reversing identically under `M -> -M` (`< 1e-12`).
+- **Relativistic Dirac `E2` quadrupole & `E1–E2` XNCD (`ABI v17` frozen, zero struct changes):**
+  - Added `fortran/coupling/spec_quadrupole_dirac.f90` (spin-diagonal Clebsch–Gordan transformation of `spec_quadrupole_scalar::build_e2_matrix` into the `(kappa, mu)` basis) and wired it into `fortran/spectroscopies/spec_xas_dirac.f90` and `src/msspec/xas.py::run_xas_dirac_point` via reserved `flags` bits `0–2` (supporting both `size == 2` and `size >= 6` `rad_rel` buffers).
+  - Verified `1s → 3d` `C4v` angular invariance (`rtol=1e-12`), `e_g` (`x^2`) vs `t_{2g}` (`xy`) quadrupole contrast, non-relativistic scalar parity (`< 1e-11`), and odd chiral `E1–E2` XNCD reversal under `k_ph → −k_ph` (`< 1e-12`).
+- **Modular `< 650L` splits across all 5 remaining `> 900L` files (zero numerical drift):**
+  - `spec_block_gmres.f90` (`1348L`) → `spec_block_gmres_precond.f90` (`516L`) + `spec_block_gmres_ortho.f90` (`196L`) + `spec_block_gmres_scalar.f90` (`328L`) + facade `spec_block_gmres.f90` (`445L`).
+  - `phagen_driver.f90` (`1048L`) → `phagen_driver_scalar.f90` (`379L`) + `phagen_driver_dirac.f90` (`488L`) + `phagen_driver_ext.f90` (`215L`) + facade `phagen_driver.f90` (`21L`).
+  - `phagen_muffin_tin.f90` (`904L`) → `phagen_muffin_tin_helpers.f90` (`290L`) + `phagen_muffin_tin.f90` (`639L`).
+  - `src/msspec/phagen.py` (`1427L`) → `_phagen_common.py` (`525L`) + `_phagen_dirac.py` (`517L`) + facade `phagen.py` (`481L`).
+  - `src/msspec/data.py` (`1284L`) → `_data_tables.py` (`1204L`, static table) + `data.py` (`85L`).
+- **CI & Wheels fixes from `v0.0.43`:**
+  - Guarded local `../rebuild_MI/old_lmax11/Cu` parity test in `tests/test_v0043_features.py` with `@pytest.mark.skipif` plus standalone `test_source_config_default_magic_angle`.
+  - Switched `manylinux` wheel images to `manylinux_2_28` (with `powertools`/`crb` enabled for `openblas-devel`/`lapack-devel`), set `MACOSX_DEPLOYMENT_TARGET = "15.0"` for `delocate-wheel` on `macos-15`, and scoped `-Wno-maybe-uninitialized` strictly to GNU `< 15.0` in `CMakeLists.txt`.
+- **Verified gates (`tests/test_v0044_features.py`, `evals/reports/v0.0.44.json`):** `ZERO_MISSING_INTERNAL_SYMBOLS`, `10/10` strict-debug (`-DMSSPEC_DEBUG_CHECKS=ON`) in `1.94 s`, `132/132` release pytest, `ruff`/`pyright` 0 errors (`86` files), `E0–E9` + `20/20` legacy oracles PASS, `mkdocs build --strict` in `0.63 s`.
+
 ## v0.0.43
 - **Default magic-angle photon incidence (`src/msspec/config.py`):** Changed `SourceConfig.theta_deg` default from `0.0°` → **`-55.0°`** (matching Legacy MsSpec and Fortran `spec_capi_types.f90:78`), lifting default `Cu(001) 2p3/2` vs Legacy `results.dat` (`lmax = 11`, `HEDIN_LUNDQVIST_COMPLEX`) to **`pearson_r = 1.000000`**. Added explicit `theta_deg=0.0` to the normal-incidence `C4` test in `tests/test_dirac_spectro.py`.
 - **Zero remaining `NotImplementedError` stubs (`ABI v17` frozen):**

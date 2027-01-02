@@ -43,7 +43,8 @@ contains
     integer(i32) :: j_pt, j_at, j_typ, lm_j, ik, kap, l_val, tj, mu, ch_loc, ch_f
     integer(i32) :: two_ms, m_val, ind, oj_d, j_eps, neps, iki, kap_i, tj_i, mu_i
     integer(i32) :: ch_i, off_i, alloc_stat, s_idx, err_loc, first_err
-    logical :: in_fwd, in_bwd, had_err
+    logical :: in_fwd, in_bwd, had_err, use_mj_weights
+    real(wp) :: w_sub
     real(wp) :: pi_use, deg2rad_use, alpha_use, xmfp, gamma_att, vkr, cfm, k2_abs, wt_i
     real(wp) :: rth_ext, rph_ext, rth_int, rth0, rph0, z_surfe, z_surfj, att_se, att_sj, dw_ter
     real(wp) :: kdir(3), lum0(3), dirlum(3), dirpol(3, 2), th_lum, ph_lum, r_vec(3), r_dist, cs_th
@@ -114,13 +115,18 @@ contains
     had_err = .false.
     first_err = MSSPEC_OK
 
+    use_mj_weights = .false.
+    if (btest(req%flags, 3) .and. allocated(req%rad_rel)) then
+      if (size(req%rad_rel) >= 2_i32 * (2_i32 * req%li + 1_i32)) use_mj_weights = .true.
+    end if
+
     !$omp parallel do schedule(static) default(shared) &
     !$omp private(j_pt, rth_ext, rph_ext, rth_int, kdir, dirlum, th_lum, ph_lum, &
     !$omp         att_se, ylm_abs_spin, ik, kap, l_val, tj, mu, ch_f, two_ms, s_idx, &
     !$omp         m_val, cg_v, ind, ch_loc, j_at, j_typ, lm_j, oj_d, att_m, r_vec, &
     !$omp         r_dist, cs_th, in_fwd, in_bwd, att_sj, z_surfj, dw_ter, &
     !$omp         i_dir, i_up, i_dn, p_x_num, p_y_num, j_eps, dirpol, pol_c, &
-    !$omp         iki, kap_i, tj_i, mu_i, ch_i, chi_dir, chi_dif, d_val, denom, &
+    !$omp         iki, kap_i, tj_i, mu_i, ch_i, w_sub, chi_dir, chi_dif, d_val, denom, &
     !$omp         ylm, al_spin, bl_spin, err_loc) &
     !$omp reduction(.or.: had_err) if(n_pts >= 32)
     do j_pt = 1_i32, n_pts
@@ -298,6 +304,9 @@ contains
           tj_i = kappa_to_two_j(kap_i)
           do mu_i = -tj_i, tj_i, 2_i32
             ch_i = dirac_channel_index(kap_i, mu_i) - off_i
+            w_sub = 1.0_wp
+            if (use_mj_weights) w_sub = real(req%rad_rel(ch_i), wp)
+            if (w_sub <= 0.0_wp) cycle
             chi_dir = C_ZERO
             chi_dif = C_ZERO
             do ch_f = 1_i32, nch_f
@@ -309,12 +318,12 @@ contains
               chi_dif(1) = chi_dif(1) + bl_spin(ch_f, 1) * d_val
               chi_dif(2) = chi_dif(2) + bl_spin(ch_f, 2) * d_val
             end do
-            i_dir = i_dir + real(chi_dir(1) * conjg(chi_dir(1)) + &
-                                 chi_dir(2) * conjg(chi_dir(2)), kind=wp)
-            i_up = i_up + real(chi_dif(1) * conjg(chi_dif(1)), kind=wp)
-            i_dn = i_dn + real(chi_dif(2) * conjg(chi_dif(2)), kind=wp)
-            p_x_num = p_x_num + 2.0_wp * real(conjg(chi_dif(1)) * chi_dif(2), kind=wp)
-            p_y_num = p_y_num + 2.0_wp * aimag(conjg(chi_dif(1)) * chi_dif(2))
+            i_dir = i_dir + w_sub * real(chi_dir(1) * conjg(chi_dir(1)) + &
+                                         chi_dir(2) * conjg(chi_dir(2)), kind=wp)
+            i_up = i_up + w_sub * real(chi_dif(1) * conjg(chi_dif(1)), kind=wp)
+            i_dn = i_dn + w_sub * real(chi_dif(2) * conjg(chi_dif(2)), kind=wp)
+            p_x_num = p_x_num + w_sub * 2.0_wp * real(conjg(chi_dif(1)) * chi_dif(2), kind=wp)
+            p_y_num = p_y_num + w_sub * 2.0_wp * aimag(conjg(chi_dif(1)) * chi_dif(2))
           end do
         end do
       end do

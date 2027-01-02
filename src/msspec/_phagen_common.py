@@ -1,0 +1,523 @@
+"""Pure Fortran 2008+ in-memory potential, phase-shift, and radial-integral interface."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from ase import Atoms
+from ase.data import atomic_numbers, chemical_symbols
+from numpy.typing import ArrayLike, NDArray
+
+from msspec._capi import get_capi, pack_phagen_desc, raise_for_capi_error
+from msspec.cluster import Cluster, seteqs_cluster
+from msspec.config import ExchangeCorrelation, PEDConfig, validate_supported_options
+from msspec.data import parse_level
+from msspec.phagen_bridge import RadialData, TMatrixData
+
+RY_TO_EV = 13.605693009
+
+
+_XC_MAP = {
+    ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX: "hedin",
+    ExchangeCorrelation.HEDIN_LUNDQVIST_REAL: "hdrel",
+    ExchangeCorrelation.DIRAC_HARA: "dhrel",
+    ExchangeCorrelation.XALPHA: "xalph",
+    ExchangeCorrelation.VON_BARTH_HEDIN: "xalph",
+}
+
+_XC_CODE = {
+    ExchangeCorrelation.XALPHA: 1,
+    ExchangeCorrelation.DIRAC_HARA: 2,
+    ExchangeCorrelation.HEDIN_LUNDQVIST_REAL: 3,
+    ExchangeCorrelation.HEDIN_LUNDQVIST_COMPLEX: 5,
+    ExchangeCorrelation.VON_BARTH_HEDIN: 1,
+}
+
+_EDGE_TO_HOLE = {
+    "k": 1,
+    "k1": 1,
+    "l1": 2,
+    "l2": 3,
+    "l3": 4,
+    "m1": 5,
+    "m2": 6,
+    "m3": 7,
+    "m4": 8,
+    "m5": 9,
+    "n1": 10,
+    "n2": 11,
+    "n3": 12,
+    "n4": 13,
+    "n5": 14,
+    "n6": 15,
+    "n7": 16,
+    "o1": 17,
+    "o2": 18,
+    "o3": 19,
+    "o4": 20,
+    "o5": 21,
+    "o6": 22,
+    "o7": 23,
+}
+
+_LMAX_MODE_MAP = {
+    "true_ke": 2,
+    "max_ke": 1,
+    "imposed": 0,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class PhagenBundle:
+    """In-memory potential and scattering outputs from pure F2008+ ``phagen_driver``."""
+
+    cluster: Cluster
+    atom_types_1based: NDArray[np.int32]
+    tmatrix: TMatrixData
+    radial: RadialData
+    vcon_ry: complex = 0.0j
+    eftr_ry: float = 0.0
+    workdir: Path | None = None
+
+
+def solve_radial_phase_shifts(
+    r_mesh: ArrayLike,
+    v_pot_ry: ArrayLike,
+    e_kin_ry: float,
+    lmax: int,
+) -> tuple[NDArray[np.float64], NDArray[np.complex128]]:
+    """Compute continuum phase shifts and T-matrix elements via pure F2008+ Numerov solver.
+
+    Solves ``u_l''(r) + [k^2 - V(r) - l(l+1)/r^2] u_l(r) = 0`` in Rydberg atomic units
+    with ``k = sqrt(e_kin_ry)``, matching at ``R_MT = r_mesh[-1]`` to spherical ``j_l, y_l``.
+    """
+    r = np.ascontiguousarray(r_mesh, dtype=np.float64)
+    v = np.ascontiguousarray(v_pot_ry, dtype=np.float64)
+    if r.ndim != 1 or v.shape != r.shape:
+        raise ValueError("r_mesh and v_pot_ry must be 1D arrays of equal length")
+    if lmax < 0:
+        raise ValueError(f"lmax must be >= 0, got {lmax}")
+    if e_kin_ry <= 0.0:
+        raise ValueError(f"e_kin_ry must be > 0, got {e_kin_ry}")
+
+    delta = np.empty(lmax + 1, dtype=np.float64)
+    tl = np.empty(lmax + 1, dtype=np.complex128)
+    capi = get_capi()
+    ierr = int(
+        capi.lib.msspec_radial_phase_shifts(
+            int(r.size),
+            capi.ffi.cast("double *", r.ctypes.data),
+            capi.ffi.cast("double *", v.ctypes.data),
+            float(e_kin_ry),
+            int(lmax),
+            capi.ffi.cast("double *", delta.ctypes.data),
+            capi.ffi.cast("double _Complex *", tl.ctypes.data),
+        )
+    )
+    if ierr != 0:
+        raise RuntimeError(f"msspec_radial_phase_shifts failed with ierr={ierr}")
+    return delta, tl
+
+
+def write_phagen_input(
+    cluster: Cluster,
+    config: PEDConfig,
+    path: Path | str,
+    *,
+    noproto: bool = True,
+    lmaxt_override: int | None = None,
+) -> Path:
+    """Write a ``phagen``-format ``input.ms`` file for inspection or external cross-checks."""
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    _, _, _, xray_name = parse_level(config.level)
+    ke_ry = config.kinetic_energy_ev / RY_TO_EV
+    potype = _XC_MAP.get(config.tmatrix.exchange_correlation, "hedin")
+    lmax_mode = _LMAX_MODE_MAP.get(config.tmatrix.lmax_mode, 0)
+    lmaxt = (
+        lmaxt_override
+        if lmaxt_override is not None
+        else (config.tmatrix.lmaxt if config.tmatrix.lmaxt is not None else 19)
+    )
+    relc = "sr" if config.muffin_tin.relativistic_mode == "scalar_relativistic" else "nr"
+    charelx = "ex" if config.muffin_tin.charge_relaxation else "no"
+    noproto_str = ".true." if noproto else ".false."
+
+    lines = [
+        " &job",
+        " version='1.1',",
+        " calctype='xpd',",
+        " expmode='cis',",
+        " coor='angs',",
+        " enunit='ryd',",
+        " einc=700.0,",
+        " esct=580.0,",
+        " scangl=0.00,",
+        " lambda=0.0,",
+        f" emin={ke_ry:.4f},",
+        f" emax={ke_ry:.4f},",
+        " delta=0.3000,",
+        " cip=0.0000,",
+        " potgen='in',",
+        f" potype='{potype}',",
+        f" relc='{relc}',",
+        " norman='stdcrm',",
+        f" ovlpfac={config.muffin_tin.radius_overlapping:.4f},",
+        f" gamma={config.tmatrix.imaginary_part_ev:.2f},",
+        f" charelx='{charelx}',",
+        " ionzst='neutral',",
+        " eikappr=' no',",
+        " db=0.01,",
+        " optrsh='n',",
+        f" rsh={config.muffin_tin.hydrogen_radius_ang:.4g},",
+        f" lmax_mode={lmax_mode},",
+        f" lmaxt={lmaxt},",
+        f" edge='{xray_name}',",
+        " edge1='l1',",
+        " edge2='l1',",
+        " l2h=4,",
+        f" noproto= {noproto_str}",
+        " &end",
+        " c Auto-generated by msspec-next",
+        " Computes the T-matrix and radial matrix elements",
+        "",
+    ]
+
+    atoms = cluster.atoms
+    radii = (
+        np.zeros(len(atoms), dtype=np.float64) if cluster.mt_radius is None else cluster.mt_radius
+    )
+    fmt = "{:>10s}{:4d}{:11.6f}{:14.6f}{:14.6f}{:13.4f}"
+    abs_line = ""
+    other_lines: list[str] = []
+    for idx in range(len(atoms)):
+        z = int(atoms.numbers[idx])
+        sym = "ES" if z == 0 else chemical_symbols[z]
+        x, y, zpos = (float(c) for c in atoms.positions[idx])
+        line = fmt.format(sym, z, x, y, zpos, float(radii[idx]))
+        if idx == cluster.absorber:
+            abs_line = line
+        else:
+            other_lines.append(line)
+
+    lines.append(abs_line)
+    lines.extend(other_lines)
+    lines.append(f"{-1:10d}{-1:4d}{0:10.0f}{0:9.0f}{0:9.0f}{0:8.0f}")
+
+    for z in sorted(int(v) for v in np.unique(atoms.numbers)):
+        sym = chemical_symbols[z] if z > 0 else "ES"
+        charge = float(config.muffin_tin.ionicity.get(sym, 0.0))
+        lines.append(f"{z:8d}{charge:9.2f}")
+    lines.append(f"{-1:8d}")
+
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def _extract_mt_type_arrays(
+    cluster: Cluster,
+    perm_src: list[int],
+    eq_order: NDArray[np.int32],
+    rep_idx_1based: NDArray[np.int32],
+) -> tuple[
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.float64] | None,
+    NDArray[np.int32] | None,
+]:
+    """Permute optional per-atom Cluster arrays and extract per-type MT overrides."""
+    rep0 = rep_idx_1based - 1
+    mt_r_sorted = (
+        None
+        if cluster.mt_radius is None
+        else np.ascontiguousarray(cluster.mt_radius[perm_src][eq_order], dtype=np.float64)
+    )
+    mt_s_sorted = (
+        None
+        if cluster.mt_radius_scale is None
+        else np.ascontiguousarray(cluster.mt_radius_scale[perm_src][eq_order], dtype=np.float64)
+    )
+    mt_r_type = None if mt_r_sorted is None else np.ascontiguousarray(mt_r_sorted[rep0])
+    mt_s_type = None if mt_s_sorted is None else np.ascontiguousarray(mt_s_sorted[rep0])
+    fwd_sorted = (
+        None
+        if cluster.forward_angle is None
+        else np.ascontiguousarray(cluster.forward_angle[perm_src][eq_order], dtype=np.float64)
+    )
+    bwd_sorted = (
+        None
+        if cluster.backward_angle is None
+        else np.ascontiguousarray(cluster.backward_angle[perm_src][eq_order], dtype=np.float64)
+    )
+    ra_sorted = (
+        None
+        if cluster.ra_cutoff is None
+        else np.ascontiguousarray(cluster.ra_cutoff[perm_src][eq_order], dtype=np.int32)
+    )
+    return mt_r_type, mt_s_type, mt_r_sorted, mt_s_sorted, fwd_sorted, bwd_sorted, ra_sorted
+
+
+def _apply_tmatrix_truncation(
+    lmax_type: NDArray[np.int32],
+    tl_arr: NDArray[np.complex128],
+    z_types: NDArray[np.int32],
+    config: PEDConfig,
+    li: int,
+    *,
+    is_dirac: bool,
+    t_mat_mag: NDArray[np.complex128] | None = None,
+) -> tuple[NDArray[np.int32], NDArray[np.complex128], NDArray[np.complex128] | None]:
+    """Enforce ``TMatrixConfig.max_tl`` and ``TMatrixConfig.tl_threshold`` per atom type.
+
+    Preserves at least ``li + 1`` on the absorber (type 0) so dipole transition channels stay valid,
+    and zeros truncated entries beyond each type's effective ``lmax_type[ityp]``.
+    """
+    max_tl_map = config.tmatrix.max_tl
+    thr = config.tmatrix.tl_threshold
+    if max_tl_map is None and thr is None:
+        return lmax_type, tl_arr, t_mat_mag
+
+    lmax_out = lmax_type.copy()
+    tl_out = tl_arr.copy()
+    tmag_out = None if t_mat_mag is None else t_mat_mag.copy()
+    lmax_global = int(lmax_out.max()) if not is_dirac else int((tl_out.shape[0] - 1) // 2)
+    if not is_dirac:
+        lmax_global = int(tl_out.shape[0] - 1)
+
+    for ityp in range(int(lmax_out.size)):
+        floor_l = (li + 1) if ityp == 0 else 0
+        cap = int(lmax_out[ityp])
+        sym = "ES" if int(z_types[ityp]) == 0 else chemical_symbols[int(z_types[ityp])]
+        if max_tl_map is not None and sym in max_tl_map:
+            user_cap = int(max_tl_map[sym])
+            if user_cap < 0:
+                raise ValueError(f"max_tl[{sym!r}] must be >= 0, got {user_cap}")
+            cap = min(cap, max(floor_l, user_cap))
+        if thr is not None:
+            thr_f = float(thr)
+            if thr_f < 0.0:
+                raise ValueError(f"tl_threshold must be >= 0, got {thr_f}")
+            keep_l = floor_l
+            for ell in range(cap, floor_l - 1, -1):
+                if is_dirac:
+                    if ell == 0:
+                        mag = float(abs(tl_out[0, ityp]))
+                    else:
+                        mag = max(
+                            float(abs(tl_out[2 * ell - 1, ityp])),
+                            float(abs(tl_out[2 * ell, ityp])),
+                        )
+                else:
+                    mag = float(abs(tl_out[ell, ityp]))
+                if mag >= thr_f:
+                    keep_l = ell
+                    break
+            cap = min(cap, keep_l)
+        cap = min(cap, lmax_global)
+        lmax_out[ityp] = cap
+        if is_dirac:
+            for ell in range(cap + 1, lmax_global + 1):
+                tl_out[2 * ell - 1, ityp] = 0.0j
+                tl_out[2 * ell, ityp] = 0.0j
+            if tmag_out is not None:
+                n_keep = 2 * (cap + 1) * (cap + 1)
+                tmag_out[n_keep:, :, ityp] = 0.0j
+                tmag_out[:, n_keep:, ityp] = 0.0j
+        else:
+            if cap + 1 <= lmax_global:
+                tl_out[cap + 1 :, ityp] = 0.0j
+
+    return (
+        lmax_out,
+        np.asfortranarray(tl_out),
+        (None if tmag_out is None else np.asfortranarray(tmag_out)),
+    )
+
+
+def compute_potential_and_tmatrix(
+    cluster: Cluster,
+    config: PEDConfig,
+    *,
+    workdir: Path | str | None = None,
+    keep_workdir: bool = False,
+    noproto: bool = True,
+    lmaxt_override: int | None = None,
+    timeout_s: float = 300.0,
+) -> PhagenBundle:
+    """Compute muffin-tin potential, T-matrix, and dipole radial integrals in pure F2008+.
+
+    Calls ``msspec_phagen_compute`` inside ``libmsspec_spec.so`` directly in memory
+    (zero subprocesses, zero temporary files, zero legacy Fortran 77).
+    """
+    validate_supported_options(cluster, config)
+    _ = (workdir, keep_workdir, timeout_s)
+    _, l0i, _, xray_name = parse_level(config.level)
+    ihole = _EDGE_TO_HOLE.get(xray_name.strip().lower())
+    if ihole is None:
+        raise ValueError(f"Unsupported core-hole edge: {xray_name!r}")
+
+    ke_ry = float(config.kinetic_energy_ev) / RY_TO_EV
+    gamma_ry = float(config.tmatrix.imaginary_part_ev) / RY_TO_EV
+    lmaxt = (
+        int(lmaxt_override)
+        if lmaxt_override is not None
+        else (int(config.tmatrix.lmaxt) if config.tmatrix.lmaxt is not None else 19)
+    )
+    if lmaxt_override is not None or config.tmatrix.lmax_mode == "imposed":
+        lmax_mode_code = 0
+    elif config.tmatrix.lmax_mode == "max_ke":
+        lmax_mode_code = 1
+    else:
+        lmax_mode_code = 2
+    i_exc_pot = _XC_CODE.get(config.tmatrix.exchange_correlation, 5)
+    charelx_ex = 1 if config.muffin_tin.charge_relaxation else 0
+    i_relc = 1 if config.muffin_tin.relativistic_mode == "scalar_relativistic" else 0
+
+    # Place absorber at index 0 and match SETEQS equivalence ordering
+    pos_orig = cluster.atoms.get_positions().astype(np.float64)
+    z_orig = cluster.atoms.get_atomic_numbers().astype(np.int32)
+    uj2_orig = (
+        np.zeros(len(cluster), dtype=np.float64)
+        if cluster.mean_square_vibration is None
+        else np.asarray(cluster.mean_square_vibration, dtype=np.float64)
+    )
+    origin = pos_orig[cluster.absorber].copy()
+    perm_src = [cluster.absorber] + [i for i in range(len(cluster)) if i != cluster.absorber]
+    atoms_abs0 = Atoms(numbers=z_orig[perm_src], positions=pos_orig[perm_src] - origin)
+    clu_abs0 = Cluster(atoms=atoms_abs0, absorber=0, mean_square_vibration=uj2_orig[perm_src])
+
+    seq = seteqs_cluster(clu_abs0)
+    if noproto:
+        n_atoms = len(clu_abs0)
+        eq_order = np.arange(n_atoms, dtype=np.int32)
+        groupn_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+        rep_idx_1based = np.arange(1, n_atoms + 1, dtype=np.int32)
+    else:
+        eq_order = seq.order.astype(np.int32)
+        class_sorted = seq.class_ids[eq_order]
+        groupn_1based = (class_sorted + 1).astype(np.int32)
+        _, first_pos = np.unique(class_sorted, return_index=True)
+        rep_idx_1based = (first_pos + 1).astype(np.int32)
+
+    n_atoms = len(clu_abs0)
+    n_types = int(rep_idx_1based.size)
+    pos_sorted = clu_abs0.atoms.get_positions()[eq_order].astype(np.float64)
+    z_sorted = clu_abs0.atoms.get_atomic_numbers()[eq_order].astype(np.int32)
+    uj2_sorted = uj2_orig[perm_src][eq_order].astype(np.float64)
+    mt_r_type, mt_s_type, mt_r_s, mt_s_s, fwd_s, bwd_s, ra_s = _extract_mt_type_arrays(
+        cluster, perm_src, eq_order, rep_idx_1based
+    )
+
+    # Pass absorber-centered Angstrom coordinates; phagen_driver converts to Bohr
+    # and shifts to the unshifted nuclear-charge center (matching incoor -> seteqs).
+    coords_f = np.asfortranarray(pos_sorted.T, dtype=np.float64)
+    z_arr = np.ascontiguousarray(z_sorted, dtype=np.int32)
+    grp_arr = np.ascontiguousarray(groupn_1based, dtype=np.int32)
+    rep_arr = np.ascontiguousarray(rep_idx_1based, dtype=np.int32)
+
+    ion_arr = np.zeros(101, dtype=np.float64)
+    for sym, chg in config.muffin_tin.ionicity.items():
+        z_sym = atomic_numbers.get(sym)
+        if z_sym is not None and 0 <= z_sym <= 100:
+            ion_arr[z_sym] = float(chg)
+
+    lmax_type_arr = np.zeros(n_types, dtype=np.int32)
+    tl_raw = np.zeros((lmaxt + 1, n_types), dtype=np.complex128, order="F")
+    rad_raw = np.zeros(5, dtype=np.complex128)
+    irreg_raw = np.zeros(2, dtype=np.complex128)
+    capi = get_capi()
+    k_re = capi.ffi.new("double *")
+    k_im = capi.ffi.new("double *")
+    vc_re = capi.ffi.new("double *")
+    vc_im = capi.ffi.new("double *")
+    eftr_p = capi.ffi.new("double *")
+    desc, _keep = pack_phagen_desc(
+        capi,
+        n_atoms=n_atoms,
+        n_types=n_types,
+        lmaxt=lmaxt,
+        ihole=ihole,
+        l0i=l0i,
+        charelx_ex=charelx_ex,
+        i_exc_pot=i_exc_pot,
+        i_relc=i_relc,
+        lmax_mode=lmax_mode_code,
+        e_kin_ry=ke_ry,
+        gamma_ry=gamma_ry,
+        ovlpfac=float(config.muffin_tin.radius_overlapping),
+        hydrogen_radius_ang=float(config.muffin_tin.hydrogen_radius_ang),
+        coords_f=coords_f,
+        z_arr=z_arr,
+        grp_arr=grp_arr,
+        rep_arr=rep_arr,
+        ion_arr=ion_arr,
+        mt_radius_ang=mt_r_type,
+        mt_radius_scale=mt_s_type,
+    )
+    ierr = int(
+        capi.lib.msspec_phagen_compute(
+            desc,
+            capi.ffi.cast("int32_t *", lmax_type_arr.ctypes.data),
+            k_re,
+            k_im,
+            capi.ffi.cast("double _Complex *", tl_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", rad_raw.ctypes.data),
+            capi.ffi.cast("double _Complex *", irreg_raw.ctypes.data),
+            vc_re,
+            vc_im,
+            eftr_p,
+        )
+    )
+    raise_for_capi_error("msspec_phagen_compute", ierr, capi)
+
+    # C API returns outputs directly in the MsSpec propagator convention.
+    k_wave = complex(float(k_re[0]), float(k_im[0]))
+    tl_ms = np.asfortranarray(tl_raw, dtype=np.complex128)
+    z_types = z_sorted[rep_idx_1based - 1]
+    lmax_type_arr, tl_ms, _ = _apply_tmatrix_truncation(
+        lmax_type_arr, tl_ms, z_types, config, l0i, is_dirac=False
+    )
+    rad_reg = rad_raw.astype(np.complex128, copy=True)
+    tmat = TMatrixData(
+        k_wave=k_wave,
+        lmax_type=lmax_type_arr,
+        tl=tl_ms,
+        n_types=n_types,
+        lmax_global=lmaxt,
+    )
+    rad = RadialData(
+        regular=rad_reg,
+        irreg_minus=complex(irreg_raw[0]),
+        irreg_plus=complex(irreg_raw[1]),
+    )
+
+    clu_out = Cluster(
+        atoms=Atoms(numbers=z_sorted, positions=pos_sorted),
+        absorber=0,
+        mt_radius=mt_r_s,
+        mt_radius_scale=mt_s_s,
+        mean_square_vibration=(None if cluster.mean_square_vibration is None else uj2_sorted),
+        forward_angle=fwd_s,
+        backward_angle=bwd_s,
+        ra_cutoff=ra_s,
+        site_labels=(
+            tuple(cluster.site_labels[perm_src[int(i)]] for i in eq_order)
+            if cluster.site_labels is not None
+            else None
+        ),
+    )
+    return PhagenBundle(
+        cluster=clu_out,
+        atom_types_1based=grp_arr,
+        tmatrix=tmat,
+        radial=rad,
+        vcon_ry=complex(float(vc_re[0]), float(vc_im[0])),
+        eftr_ry=float(eftr_p[0]),
+        workdir=None,
+    )
