@@ -3,10 +3,11 @@ name: Docs
 on:
   push:
     branches: [main]
+    tags: ["v0.0.*"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -19,17 +20,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      - name: Build docs strictly (AST only, no Fortran build)
+      - name: Build strict docs and deploy versioned site via mike (AST only, no Fortran build)
         run: |
           uv venv --python 3.11 .venv
-          uv pip install --python .venv/bin/python "mkdocs-material>=9.5" "mkdocstrings[python]>=0.26"
+          uv pip install --python .venv/bin/python "mkdocs-material>=9.5" "mkdocstrings[python]>=0.26" "mike>=2.1"
           .venv/bin/mkdocs build --strict
+          VERSION=$(python3 -c 'import tomllib, pathlib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .venv/bin/mike deploy --push --update-aliases "${VERSION}" latest
+          .venv/bin/mike set-default --push latest
+          rm -rf gh_pages_artifact
+          mkdir -p gh_pages_artifact
+          git fetch origin gh-pages
+          git archive origin/gh-pages | tar -x -C gh_pages_artifact
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: gh_pages_artifact
 
   deploy:
     environment:

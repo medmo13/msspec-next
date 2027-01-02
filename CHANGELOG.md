@@ -2,6 +2,12 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.45
+- **Versioned `mike` docs deployment (`.github/workflows/docs.yml`, `pyproject.toml`):** Added `"mike>=2.1"` to the `docs` extra and upgraded `docs.yml` (AST-only, zero Fortran build, Node-24 actions) to push versioned docs + `latest` alias via `mike deploy --push --update-aliases` / `mike set-default --push latest` and publish via `actions/upload-pages-artifact@v5` + `actions/deploy-pages@v5`.
+- **PyPI / TestPyPI OIDC Trusted Publishing (`.github/workflows/publish.yml`):** Added manual `workflow_dispatch` release workflow using `pypa/gh-action-pypi-publish@release/v1` with `id-token: write` and `testpypi`/`pypi` target selector (zero stored API tokens).
+- **Workflow verification (`tests/test_v0045_workflows.py`):** Validates `mike` AST-only docs workflow, OIDC Trusted Publishing workflow, and approved wheel platform matrix (`manylinux_{x86_64,aarch64}`, `macos-15`, best-effort `win_amd64`).
+- **Verified gates (`evals/reports/v0.0.45.json`, `ABI v17` frozen):** `ruff`/`pyright` 0 errors (`87` files), full pytest + `E0–E9` + `20/20` legacy oracles PASS, `mkdocs build --strict` in `1.11 s`.
+
 ## v0.0.44
 - **True `m_j`-resolved core-level Zeeman shifts (`ABI v17` frozen, zero struct changes):**
   - Added reserved `flags` bit 3 (`btest(req%flags, 3)`) per-`(kap_i, mu_i)` core-sublevel spectral weights `w_sub = real(req%rad_rel(ch_i), wp)` inside `fortran/spectroscopies/spec_ped_dirac.f90`.
