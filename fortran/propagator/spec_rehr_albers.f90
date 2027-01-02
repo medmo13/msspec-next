@@ -208,10 +208,8 @@ contains
     integer(i32) :: l, lk, lj, mk, mj, mu, am, nu, row, col, nlm_k, d_err, alloc_stat
     real(wp) :: k_re, k_im, r_vec(3), r_dist, theta, phi, rho_r, sgn_mu, damp_use, w_damp
     real(wp), allocatable :: log_fac(:), norm_lk(:, :), norm_lj(:, :)
-    type(dmat_l_t), allocatable :: d_mats(:)
     complex(wp) :: rho, pref, tl_0, tl_k, acc
     complex(wp), allocatable :: x_curr(:, :, :), x_next(:, :, :), x_sum(:, :, :)
-    complex(wp), allocatable :: hlm(:, :), e_phi(:), u_j(:, :, :), u_k(:, :, :), v_nu(:, :)
     type(pair_geom_t), allocatable :: pair_cache(:, :)
     logical :: had_err, use_cache, has_atom_ra
     integer(i32) :: cache_bytes_per_pair, max_cache_bytes, n_pairs_est, l2_sum
@@ -367,145 +365,151 @@ contains
       had_err = .false.
       !$omp parallel default(shared) &
       !$omp private(k_at, k_typ, lk_max, j_at, j_typ, lj_max, lmax_p, n_pair, w_damp, r_vec, r_dist, &
-      !$omp         theta, phi, rho_r, rho, pref, hlm, e_phi, d_mats, d_err, &
-      !$omp         u_j, u_k, v_nu, l, lk, lj, mk, mj, mu, am, nu, row, col, tl_k, acc, &
-      !$omp         alloc_stat) &
+      !$omp         theta, phi, rho_r, rho, pref, d_err, &
+      !$omp         l, lk, lj, mk, mj, mu, am, nu, row, col, tl_k, acc, alloc_stat) &
       !$omp reduction(.or.: had_err) if(nat >= 4)
-      allocate(hlm(0:n_eff, 0:lmax_g), e_phi(-lmax_g:lmax_g), &
-               d_mats(0:lmax_g), &
-               u_j(0:lmax_g, -n_eff:n_eff, n_rhs), &
-               u_k(0:lmax_g, -n_eff:n_eff, n_rhs), &
-               v_nu(0:n_eff, n_rhs), stat=alloc_stat)
-      if (alloc_stat /= 0) then
-        had_err = .true.
-      else
-        do l = 0_i32, lmax_g
-          allocate(d_mats(l)%m(-l:l, -l:l))
-        end do
-        !$omp do schedule(static)
-        do k_at = 1_i32, nat
-          if (had_err) cycle
-          k_typ = clu%atom_type(k_at)
-          lk_max = tmat%lmax_type(k_typ)
+      block
+        complex(wp), allocatable :: hlm_t(:, :), e_phi_t(:), u_j_t(:, :, :), u_k_t(:, :, :)
+        complex(wp), allocatable :: v_nu_t(:, :)
+        type(dmat_l_t), allocatable :: d_mats_t(:)
+        allocate(hlm_t(0:n_eff, 0:lmax_g), e_phi_t(-lmax_g:lmax_g), &
+                 d_mats_t(0:lmax_g), &
+                 u_j_t(0:lmax_g, -n_eff:n_eff, n_rhs), &
+                 u_k_t(0:lmax_g, -n_eff:n_eff, n_rhs), &
+                 v_nu_t(0:n_eff, n_rhs), stat=alloc_stat)
+        if (alloc_stat /= 0) then
+          had_err = .true.
+        else
+          do l = 0_i32, lmax_g
+            allocate(d_mats_t(l)%m(-l:l, -l:l))
+          end do
+          !$omp do schedule(static)
+          do k_at = 1_i32, nat
+            if (had_err) cycle
+            k_typ = clu%atom_type(k_at)
+            lk_max = tmat%lmax_type(k_typ)
 
-          do j_at = 1_i32, nat
-            if (j_at == k_at) cycle
-            j_typ = clu%atom_type(j_at)
-            lj_max = tmat%lmax_type(j_typ)
-            lmax_p = max(lk_max, lj_max)
+            do j_at = 1_i32, nat
+              if (j_at == k_at) cycle
+              j_typ = clu%atom_type(j_at)
+              lj_max = tmat%lmax_type(j_typ)
+              lmax_p = max(lk_max, lj_max)
 
-            if (use_cache) then
-              pref = pair_cache(k_at, j_at)%pref
-              hlm(0:n_eff, 0:lmax_p) = pair_cache(k_at, j_at)%hlm(0:n_eff, 0:lmax_p)
-              e_phi(-lmax_p:lmax_p) = pair_cache(k_at, j_at)%e_phi(-lmax_p:lmax_p)
-              do l = 0_i32, lmax_p
-                d_mats(l)%m(-l:l, -l:l) = pair_cache(k_at, j_at)%d_mats(l)%m(-l:l, -l:l)
-              end do
-            else
-              r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
-              r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
-              if (r_dist <= 1.0e-12_wp) then
-                had_err = .true.
-                exit
-              end if
-
-              theta = acos(max(-1.0_wp, min(1.0_wp, r_vec(3) / r_dist)))
-              phi = atan2(r_vec(2), r_vec(1))
-              rho_r = k_re * r_dist
-              rho = cmplx(rho_r, 0.0_wp, kind=wp)
-              pref = exp(-k_im * r_dist) * exp(C_I * rho) / rho
-
-              call polhan(n_eff, lmax_p, rho, hlm(0:n_eff, 0:lmax_p))
-
-              e_phi(0) = C_ONE
-              if (lmax_p >= 1_i32) then
-                e_phi(1) = exp(C_I * phi)
-                e_phi(-1) = conjg(e_phi(1))
-                do l = 2_i32, lmax_p
-                  e_phi(l) = e_phi(l - 1_i32) * e_phi(1)
-                  e_phi(-l) = conjg(e_phi(l))
+              if (use_cache) then
+                pref = pair_cache(k_at, j_at)%pref
+                hlm_t(0:n_eff, 0:lmax_p) = pair_cache(k_at, j_at)%hlm(0:n_eff, 0:lmax_p)
+                e_phi_t(-lmax_p:lmax_p) = pair_cache(k_at, j_at)%e_phi(-lmax_p:lmax_p)
+                do l = 0_i32, lmax_p
+                  d_mats_t(l)%m(-l:l, -l:l) = pair_cache(k_at, j_at)%d_mats(l)%m(-l:l, -l:l)
                 end do
-              end if
-
-              do l = 0_i32, lmax_p
-                call wigner_d(l, theta, d_mats(l)%m, d_err)
-                if (d_err /= MSSPEC_OK) then
+              else
+                r_vec = clu%coords(:, k_at) - clu%coords(:, j_at)
+                r_dist = sqrt(r_vec(1) * r_vec(1) + r_vec(2) * r_vec(2) + r_vec(3) * r_vec(3))
+                if (r_dist <= 1.0e-12_wp) then
                   had_err = .true.
                   exit
                 end if
-              end do
-              if (had_err) exit
-            end if
 
-            ! Step 1: Rotate source atom j_at amplitudes into the bond frame
-            n_pair = min(n_eff, lmax_p)
-            if (has_atom_ra) then
-              n_pair = min(n_pair, max(0_i32, min(clu%ra_cutoff_atom(k_at), &
-                                                  clu%ra_cutoff_atom(j_at))))
-            end if
-            u_j = C_ZERO
-            do lj = 0_i32, lj_max
-              do mu = -min(n_pair, lj), min(n_pair, lj)
-                do col = 1_i32, n_rhs
-                  acc = C_ZERO
-                  do mj = -lj, lj
-                    row = lj * (lj + 1_i32) + mj + 1_i32
-                    acc = acc + d_mats(lj)%m(mj, mu) * e_phi(mj) * x_curr(row, col, j_at)
+                theta = acos(max(-1.0_wp, min(1.0_wp, r_vec(3) / r_dist)))
+                phi = atan2(r_vec(2), r_vec(1))
+                rho_r = k_re * r_dist
+                rho = cmplx(rho_r, 0.0_wp, kind=wp)
+                pref = exp(-k_im * r_dist) * exp(C_I * rho) / rho
+
+                call polhan(n_eff, lmax_p, rho, hlm_t(0:n_eff, 0:lmax_p))
+
+                e_phi_t(0) = C_ONE
+                if (lmax_p >= 1_i32) then
+                  e_phi_t(1) = exp(C_I * phi)
+                  e_phi_t(-1) = conjg(e_phi_t(1))
+                  do l = 2_i32, lmax_p
+                    e_phi_t(l) = e_phi_t(l - 1_i32) * e_phi_t(1)
+                    e_phi_t(-l) = conjg(e_phi_t(l))
                   end do
-                  u_j(lj, mu, col) = acc
-                end do
-              end do
-            end do
+                end if
 
-            ! Step 2: Contract over lj and expand onto lk in the bond frame
-            u_k = C_ZERO
-            do mu = -n_pair, n_pair
-              am = abs(mu)
-              if (am > lk_max .or. am > lj_max) cycle
-              v_nu = C_ZERO
-              do nu = 0_i32, n_pair - am
-                w_damp = 1.0_wp
-                if (damp_use > 0.0_wp) w_damp = exp(-damp_use * real(am + nu, wp))
-                do lj = max(am, nu), lj_max
+                do l = 0_i32, lmax_p
+                  call wigner_d(l, theta, d_mats_t(l)%m, d_err)
+                  if (d_err /= MSSPEC_OK) then
+                    had_err = .true.
+                    exit
+                  end if
+                end do
+                if (had_err) exit
+              end if
+
+              ! Step 1: Rotate source atom j_at amplitudes into the bond frame
+              n_pair = min(n_eff, lmax_p)
+              if (has_atom_ra) then
+                n_pair = min(n_pair, max(0_i32, min(clu%ra_cutoff_atom(k_at), &
+                                                    clu%ra_cutoff_atom(j_at))))
+              end if
+              u_j_t = C_ZERO
+              do lj = 0_i32, lj_max
+                do mu = -min(n_pair, lj), min(n_pair, lj)
                   do col = 1_i32, n_rhs
-                    v_nu(nu, col) = v_nu(nu, col) + &
-                                    (w_damp * norm_lj(lj, am) * hlm(nu, lj)) * u_j(lj, mu, col)
+                    acc = C_ZERO
+                    do mj = -lj, lj
+                      row = lj * (lj + 1_i32) + mj + 1_i32
+                      acc = acc + d_mats_t(lj)%m(mj, mu) * e_phi_t(mj) * x_curr(row, col, j_at)
+                    end do
+                    u_j_t(lj, mu, col) = acc
                   end do
                 end do
               end do
-              do lk = am, lk_max
-                do nu = 0_i32, min(n_pair - am, lk - am)
+
+              ! Step 2: Contract over lj and expand onto lk in the bond frame
+              u_k_t = C_ZERO
+              do mu = -n_pair, n_pair
+                am = abs(mu)
+                if (am > lk_max .or. am > lj_max) cycle
+                v_nu_t = C_ZERO
+                do nu = 0_i32, n_pair - am
+                  w_damp = 1.0_wp
+                  if (damp_use > 0.0_wp) w_damp = exp(-damp_use * real(am + nu, wp))
+                  do lj = max(am, nu), lj_max
+                    do col = 1_i32, n_rhs
+                      v_nu_t(nu, col) = v_nu_t(nu, col) + &
+                                        (w_damp * norm_lj(lj, am) * hlm_t(nu, lj)) * &
+                                        u_j_t(lj, mu, col)
+                    end do
+                  end do
+                end do
+                do lk = am, lk_max
+                  do nu = 0_i32, min(n_pair - am, lk - am)
+                    do col = 1_i32, n_rhs
+                      u_k_t(lk, mu, col) = u_k_t(lk, mu, col) + &
+                                           (norm_lk(lk, am) * hlm_t(am + nu, lk)) * &
+                                           v_nu_t(nu, col)
+                    end do
+                  end do
+                end do
+              end do
+
+              ! Step 3: Multiply by t_lk * pref and rotate back to lab frame
+              do lk = 0_i32, lk_max
+                tl_k = tmat%tl(lk, k_typ) * pref
+                do mk = -lk, lk
+                  row = lk * (lk + 1_i32) + mk + 1_i32
                   do col = 1_i32, n_rhs
-                    u_k(lk, mu, col) = u_k(lk, mu, col) + &
-                                       (norm_lk(lk, am) * hlm(am + nu, lk)) * v_nu(nu, col)
+                    acc = C_ZERO
+                    do mu = -min(n_pair, lk), min(n_pair, lk)
+                      acc = acc + d_mats_t(lk)%m(mk, mu) * u_k_t(lk, mu, col)
+                    end do
+                    x_next(row, col, k_at) = x_next(row, col, k_at) + (tl_k * e_phi_t(-mk)) * acc
                   end do
                 end do
               end do
-            end do
 
-            ! Step 3: Multiply by t_lk * pref and rotate back to lab frame
-            do lk = 0_i32, lk_max
-              tl_k = tmat%tl(lk, k_typ) * pref
-              do mk = -lk, lk
-                row = lk * (lk + 1_i32) + mk + 1_i32
-                do col = 1_i32, n_rhs
-                  acc = C_ZERO
-                  do mu = -min(n_pair, lk), min(n_pair, lk)
-                    acc = acc + d_mats(lk)%m(mk, mu) * u_k(lk, mu, col)
-                  end do
-                  x_next(row, col, k_at) = x_next(row, col, k_at) + (tl_k * e_phi(-mk)) * acc
-                end do
-              end do
             end do
-
           end do
-        end do
-        !$omp end do
-        do l = 0_i32, lmax_g
-          deallocate(d_mats(l)%m)
-        end do
-        deallocate(hlm, e_phi, d_mats, u_j, u_k, v_nu)
-      end if
+          !$omp end do
+          do l = 0_i32, lmax_g
+            deallocate(d_mats_t(l)%m)
+          end do
+          deallocate(hlm_t, e_phi_t, d_mats_t, u_j_t, u_k_t, v_nu_t)
+        end if
+      end block
       !$omp end parallel
 
       if (had_err) then

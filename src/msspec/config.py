@@ -133,7 +133,7 @@ class SourceConfig:
     """Photon source geometry and energy."""
 
     photon_energy_ev: float = 1253.6
-    theta_deg: float = 0.0
+    theta_deg: float = -55.0
     phi_deg: float = 0.0
     polarization: Polarization = Polarization.UNPOLARIZED
 

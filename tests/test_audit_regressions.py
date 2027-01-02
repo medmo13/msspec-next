@@ -103,7 +103,7 @@ def test_load_tmatrix_tl_rejects_blank_and_truncated(tmp_path: Path, content: st
 
 
 def test_unimplemented_scalar_gmres_mono_and_arnoldi() -> None:
-    """Scalar GMRES and Block-Arnoldi EIG work; explicit error remains for MONO/inversion."""
+    """Scalar GMRES, MONO IMFP, Block-Arnoldi EIG, and dense zgeev EIG all work."""
     clu = _tiny_cu_cluster()
     atypes, tmat, rad = _tiny_tmat_rad()
     th = np.array([0.0, 30.0])
@@ -126,17 +126,19 @@ def test_unimplemented_scalar_gmres_mono_and_arnoldi() -> None:
     cfg_mono = PEDConfig(
         level="2p",
         kinetic_energy_ev=400.0,
-        solver=SolverConfig(algorithm=MSAlgorithm.MI, mean_free_path=MeanFreePathModel.MONO),
+        solver=SolverConfig(
+            algorithm=MSAlgorithm.MI, mean_free_path=MeanFreePathModel.MONO, mfp_ang=2.5
+        ),
     )
-    with pytest.raises(NotImplementedError):
-        run_ped(clu, atypes, tmat, rad, cfg_mono, th, ph, z_surf=1.8)
+    res_mono = run_ped(clu, atypes, tmat, rad, cfg_mono, th, ph, z_surf=1.8)
+    assert np.all(np.isfinite(res_mono.cross_section))
+    assert np.all(res_mono.cross_section > 0.0)
 
     r_pow = run_eig(clu, atypes, tmat, EIGConfig(method="power", tol=1e-13, max_iter=500))
     r_arn = run_eig(clu, atypes, tmat, EIGConfig(method="arnoldi", tol=1e-13, max_iter=100))
+    r_inv = run_eig(clu, atypes, tmat, EIGConfig(method="inversion"))
     np.testing.assert_allclose(r_arn.spectral_radius, r_pow.spectral_radius, rtol=1e-8, atol=1e-10)
-
-    with pytest.raises(NotImplementedError):
-        run_eig(clu, atypes, tmat, EIGConfig(method="inversion"))
+    np.testing.assert_allclose(r_inv.spectral_radius, r_pow.spectral_radius, rtol=1e-10, atol=1e-12)
 
 
 def test_energy_scan_spin_hdf5_roundtrip_and_multi_emitter_spin(tmp_path: Path) -> None:

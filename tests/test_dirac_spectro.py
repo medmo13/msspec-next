@@ -144,7 +144,9 @@ def test_dirac_au_fano_helicity_reversal_and_c4_symmetry() -> None:
         level="2p3/2",
         kinetic_energy_ev=300.0,
         muffin_tin=base_mt,
-        source=SourceConfig(photon_energy_ev=1253.6, polarization=Polarization.UNPOLARIZED),
+        source=SourceConfig(
+            photon_energy_ev=1253.6, theta_deg=0.0, polarization=Polarization.UNPOLARIZED
+        ),
         detector=DetectorConfig(rotate_sample=False),
         tmatrix=base_tm,
     )

@@ -31,7 +31,7 @@ def test_zero_f77_and_version_strictly_under_0_1_0() -> None:
     """Verify zero F77 artifacts (E6), version == 0.0.42 (< 0.1.0), and E0-E9 registered."""
     parts = [int(x) for x in msspec.__version__.split(".")]
     assert (parts[0], parts[1]) == (0, 0), f"Expected 0.0.x, got {msspec.__version__}"
-    assert msspec.__version__ == "0.0.42"
+    assert parts[2] >= 42, f"Expected >= 0.0.42, got {msspec.__version__}"
 
     e6 = run_e6()
     assert e6["passed"], f"E6 engineering gate failed: {e6}"

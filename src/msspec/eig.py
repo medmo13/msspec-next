@@ -17,7 +17,7 @@ from msspec.config import EIGConfig, ParityMode
 from msspec.phagen_bridge import TMatrixData
 from msspec.results import EIGResult
 
-_EIG_METHOD_CODE = {"power": 0, "arnoldi": 1}
+_EIG_METHOD_CODE = {"power": 0, "arnoldi": 1, "inversion": 2}
 
 
 def run_eig(
@@ -29,11 +29,11 @@ def run_eig(
     parity_mode: ParityMode = ParityMode.CODATA,
     energy_ev: float | None = None,
 ) -> EIGResult:
-    """Compute the spectral radius ``rho(T * G)`` using power iteration or Block-Arnoldi."""
+    """Compute the spectral radius ``rho(T * G)`` using power, Arnoldi, or dense zgeev."""
     cfg = EIGConfig() if config is None else config
     if cfg.method not in _EIG_METHOD_CODE:
-        raise NotImplementedError(
-            f"EIG method {cfg.method!r} is not implemented; supported: 'power', 'arnoldi'"
+        raise ValueError(
+            f"Unsupported EIG method {cfg.method!r}; expected 'power', 'arnoldi', or 'inversion'"
         )
     coords_f = np.asfortranarray(cluster.atoms.get_positions().T, dtype=np.float64)
     atypes = np.ascontiguousarray(atom_types_1based, dtype=np.int32)

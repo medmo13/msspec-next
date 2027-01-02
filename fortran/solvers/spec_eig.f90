@@ -10,6 +10,7 @@ module spec_eig
 
   public :: spectral_radius_power
   public :: spectral_radius_arnoldi
+  public :: spectral_radius_dense
 
   interface
     subroutine zgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
@@ -267,5 +268,51 @@ contains
     rho_out = rho_curr
     ierr = MSSPEC_OK
   end subroutine spectral_radius_arnoldi
+
+  subroutine spectral_radius_dense(tg_mat, rho_out, n_iter_out, ierr)
+    ! Exact spectral radius rho(T*G) via LAPACK zgeev (for EIG method="inversion").
+    complex(wp), intent(in) :: tg_mat(:, :)
+    real(wp), intent(out) :: rho_out
+    integer(i32), intent(out) :: n_iter_out, ierr
+
+    integer(i32) :: n, i, lwork, info, alloc_stat
+    real(wp) :: w_abs
+    real(wp), allocatable :: rwork(:)
+    complex(wp) :: work_q(1), vl_dum(1, 1), vr_dum(1, 1)
+    complex(wp), allocatable :: a_copy(:, :), w_eig(:), work(:)
+
+    rho_out = 0.0_wp
+    n_iter_out = 1_i32
+    n = size(tg_mat, 1, kind=i32)
+    if (n <= 0_i32 .or. size(tg_mat, 2) /= n) then
+      ierr = MSSPEC_ERR_INVALID_ARG
+      return
+    end if
+    allocate(a_copy(n, n), w_eig(n), rwork(2_i32 * n), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    a_copy = tg_mat
+    call zgeev('N', 'N', n, a_copy, n, w_eig, vl_dum, 1_i32, vr_dum, 1_i32, &
+               work_q, -1_i32, rwork, info)
+    lwork = max(1_i32, int(real(work_q(1), wp), i32))
+    allocate(work(lwork), stat=alloc_stat)
+    if (alloc_stat /= 0) then
+      ierr = MSSPEC_ERR_ALLOC
+      return
+    end if
+    call zgeev('N', 'N', n, a_copy, n, w_eig, vl_dum, 1_i32, vr_dum, 1_i32, &
+               work, lwork, rwork, info)
+    if (info /= 0_i32) then
+      ierr = MSSPEC_ERR_NUMERIC
+      return
+    end if
+    do i = 1_i32, n
+      w_abs = abs(w_eig(i))
+      if (w_abs > rho_out) rho_out = w_abs
+    end do
+    ierr = MSSPEC_OK
+  end subroutine spectral_radius_dense
 
 end module spec_eig

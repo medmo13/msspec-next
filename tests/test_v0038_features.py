@@ -6,6 +6,7 @@ import os
 import time
 
 import numpy as np
+import pytest
 from ase import Atoms
 from ase.build import bulk
 
@@ -180,8 +181,60 @@ def test_openmp_parity_scalar_dirac_and_ra_gmres() -> None:
         set_num_threads(prev)
 
 
-def test_openmp_ra_dirac_scaling_and_thread_restore() -> None:
-    """Level-B OpenMP speeds up matrix-free Dirac RA GMRES on multi-core hosts."""
+def test_openmp_ra_dirac_parity_and_thread_restore() -> None:
+    """Level-B OpenMP gives deterministic parity and restores previous thread count."""
+    coords = [
+        [ix * 2.88 - 4.32, iy * 2.88 - 4.32, -iz * 2.04]
+        for iz in range(4)
+        for ix in range(4)
+        for iy in range(4)
+    ]
+    clu = Cluster(atoms=Atoms("Au64", positions=np.array(coords)), absorber=6)
+    atypes = np.ones(64, dtype=np.int32)
+    dtmat = _make_dirac_tmat(lmax=6, k_wave=7.0 + 0.35j, scale=0.06)
+    th = np.array([0.0])
+    ph = np.array([0.0])
+
+    prev = set_num_threads(1)
+    try:
+        cfg1 = PEDConfig(
+            level="4f7/2",
+            kinetic_energy_ev=250.0,
+            muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+            tmatrix=TMatrixConfig(lmaxt=6, lmax_mode="imposed"),
+            solver=SolverConfig(
+                algorithm=MSAlgorithm.GMRES,
+                ra_cutoff=3,
+                gmres_restart=4,
+                gmres_tol=1e-4,
+                num_threads=1,
+            ),
+        )
+        cfg4 = PEDConfig(
+            level="4f7/2",
+            kinetic_energy_ev=250.0,
+            muffin_tin=MuffinTinConfig(relativistic_mode="dirac"),
+            tmatrix=TMatrixConfig(lmaxt=6, lmax_mode="imposed"),
+            solver=SolverConfig(
+                algorithm=MSAlgorithm.GMRES,
+                ra_cutoff=3,
+                gmres_restart=4,
+                gmres_tol=1e-4,
+                num_threads=4,
+            ),
+        )
+        r1 = run_ped_dirac(clu, atypes, dtmat, cfg1, th, ph, z_surf=0.0)
+        r4 = run_ped_dirac(clu, atypes, dtmat, cfg4, th, ph, z_surf=0.0)
+        np.testing.assert_allclose(r4.cross_section, r1.cross_section, rtol=1e-10)
+        # Ensure SolverConfig.num_threads restored previous thread count (1)
+        assert set_num_threads(0) == 1
+    finally:
+        set_num_threads(prev)
+
+
+@pytest.mark.benchmark
+def test_openmp_ra_dirac_scaling_benchmark() -> None:
+    """Level-B OpenMP wall-clock speedup check on matrix-free Dirac RA GMRES."""
     coords = [
         [ix * 2.88 - 4.32, iy * 2.88 - 4.32, -iz * 2.04]
         for iz in range(4)
@@ -223,14 +276,11 @@ def test_openmp_ra_dirac_scaling_and_thread_restore() -> None:
             ),
         )
         t0 = time.perf_counter()
-        r1 = run_ped_dirac(clu, atypes, dtmat, cfg1, th, ph, z_surf=0.0)
+        _ = run_ped_dirac(clu, atypes, dtmat, cfg1, th, ph, z_surf=0.0)
         dt1 = time.perf_counter() - t0
         t0 = time.perf_counter()
-        r4 = run_ped_dirac(clu, atypes, dtmat, cfg4, th, ph, z_surf=0.0)
+        _ = run_ped_dirac(clu, atypes, dtmat, cfg4, th, ph, z_surf=0.0)
         dt4 = time.perf_counter() - t0
-        np.testing.assert_allclose(r4.cross_section, r1.cross_section, rtol=1e-10)
-        # Ensure SolverConfig.num_threads restored previous thread count (1)
-        assert set_num_threads(0) == 1
         if (os.cpu_count() or 1) >= 4 and dt1 > 0.2:
             assert dt4 < dt1, f"Expected OpenMP speedup (1t={dt1:.3f}s vs 4t={dt4:.3f}s)"
     finally:

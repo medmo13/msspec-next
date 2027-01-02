@@ -11,7 +11,7 @@ module spec_spectro_capi
                              msspec_solver_desc_t, msspec_ped_desc_t, &
                              msspec_eig_desc_t
   use spec_propagator, only: build_tg_matrix
-  use spec_eig, only: spectral_radius_power, spectral_radius_arnoldi
+  use spec_eig, only: spectral_radius_power, spectral_radius_arnoldi, spectral_radius_dense
   use spec_ped, only: compute_ped_scan
   use spec_ped_dirac, only: compute_ped_dirac_scan
   use spec_xas, only: compute_xas_point
@@ -633,9 +633,11 @@ contains
     case (1_c_int32_t)
       call spectral_radius_arnoldi(tg_mat, eig_d%block_size, eig_d%max_iter, eig_d%tol, &
                                    rho_out, n_iter_out, ierr)
+    case (2_c_int32_t)
+      call spectral_radius_dense(tg_mat, rho_out, n_iter_out, ierr)
     case default
       ierr = MSSPEC_ERR_INVALID_ARG
-      call set_last_error(ierr, "unsupported eig.method (expected 0=power or 1=arnoldi)")
+      call set_last_error(ierr, "unsupported eig.method (expected 0=power, 1=arnoldi, 2=inversion)")
       return
     end select
     call record_err_if_needed(ierr, "eig_spectral_radius solver failed")

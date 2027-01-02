@@ -21,14 +21,13 @@ ALGO_CODE: dict[MSAlgorithm, int] = {
 _MFP_CODE: dict[MeanFreePathModel, int] = {
     MeanFreePathModel.OFF: -1,
     MeanFreePathModel.NUMERIC: 0,
+    MeanFreePathModel.MONO: 1,
     MeanFreePathModel.SEAH_DENCH: 2,
 }
 
 
 def mfp_code(model: MeanFreePathModel) -> int:
     """Map ``MeanFreePathModel`` to Fortran integer code."""
-    if model == MeanFreePathModel.MONO:
-        raise NotImplementedError("MeanFreePathModel.MONO is not implemented")
     if model not in _MFP_CODE:
         raise ValueError(f"Unsupported mean_free_path model: {model!r}")
     return _MFP_CODE[model]

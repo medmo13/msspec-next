@@ -2,6 +2,17 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.43
+- **Default magic-angle photon incidence (`src/msspec/config.py`):** Changed `SourceConfig.theta_deg` default from `0.0°` → **`-55.0°`** (matching Legacy MsSpec and Fortran `spec_capi_types.f90:78`), lifting default `Cu(001) 2p3/2` vs Legacy `results.dat` (`lmax = 11`, `HEDIN_LUNDQVIST_COMPLEX`) to **`pearson_r = 1.000000`**. Added explicit `theta_deg=0.0` to the normal-incidence `C4` test in `tests/test_dirac_spectro.py`.
+- **Zero remaining `NotImplementedError` stubs (`ABI v17` frozen):**
+  - Implemented `MeanFreePathModel.MONO` (`imfp == 1`, Seah & Dench 1979 monolayer formula) in `fortran/basis/spec_types.f90` and `src/msspec/_common.py`.
+  - Implemented `EIGConfig(method="inversion")` (`spectral_radius_dense` via LAPACK `zgeev`, code `2`) in `fortran/solvers/spec_eig.f90`, `fortran/c_api/spec_spectro_capi.f90`, and `src/msspec/eig.py` (agrees with `Block-Arnoldi` to `7e-15` on degenerate `Cu4` where naive power iteration stalls at 500 iterations).
+- **Zero-allocation paired Dirac Rehr–Albers & GCC 14 OpenMP fix:**
+  - Replaced per-call heap allocations and duplicate `+r`/`-r` calls in `fortran/propagator/spec_rehr_albers_dirac.f90` with zero-allocation `build_ra_factors_pair` using exact inversion symmetry `d^l_{m,μ}(π−θ) e^{±im(φ+π)} = (−1)^l d^l_{m,−μ}(θ) e^{±imφ}` inside an OpenMP `block` workspace (exact `θ = π` z-axis `ra_cutoff = 2` matches dense Dirac `MI` to `2.657e-16`; near-field guard `kw = 0.35 + 0.1j` matches `MI` to `2.655e-16`; `Au200 lmax = 8 ra = 3` peak RSS `503.8 MB < 512 MB`).
+  - Moved OpenMP thread-local allocatables in `fortran/propagator/spec_rehr_albers.f90` into an inner `block` to eliminate GCC 14 `-Werror=maybe-uninitialized` on `manylinux_x86_64`.
+- **Wheel CI hardening (`.github/workflows/wheels.yml`, `pyproject.toml`):** Hard-gated `manylinux_x86_64` + `manylinux_aarch64` + `macos-15` (`arm64`) with `win_amd64` kept `experimental: true` (dropped retired `macos-14` and `macos-15-intel`), upgraded to `actions/checkout@v5` and `pypa/cibuildwheel@v2.23.3`, and added `dnf install` fallback before `yum install` for `manylinux`.
+- **Verified gates (`tests/test_v0043_features.py`, `evals/reports/v0.0.43.json`):** `79/79` + `18/18` edited tests pass (split wall-clock OpenMP assertion in `tests/test_v0038_features.py` into `@pytest.mark.benchmark`), `4/4` strict-debug (`-DMSSPEC_DEBUG_CHECKS=ON`) pass on `test_v0043_features.py`, `ruff`/`pyright` 0 errors (`82` files), `mkdocs build --strict` in `3.82 s`, `E0–E9` + `20/20` legacy oracles PASS.
+
 ## v0.0.42
 - **Final ABI `v17` & schema `v1` freeze audit (`tests/test_v0042_freeze_audit.py`):** Locks `EXPECTED_ABI_VERSION == 17`, exact 7 C/Fortran descriptor byte sizes (`[72, 56, 96, 192, 168, 120, 32]`), `SCHEMA_VERSION == 1`, zero Fortran 77 (`E6`), `E0–E9` tier coverage, and strict `0.0.x` versioning (`0.0.42 < 0.1.0`).
 - **Release workflow fix (`.github/workflows/release.yml`):** Fixed `--generate-release-notes` → `--generate-notes` caught by `v0.0.41` CI.

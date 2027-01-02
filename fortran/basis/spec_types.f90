@@ -80,6 +80,10 @@ contains
       xmfp = 1.0e30_wp
     else if (imfp == 0_i32) then
       xmfp = xmfp0
+    else if (imfp == 1_i32) then
+      ! Seah & Dench (1979) monolayer formula (xmfp0 = monolayer thickness in Angstrom)
+      xmfp = max(xmfp0, 2.5_wp) * (538.0_wp / (e_eff * e_eff) + &
+                                   0.41_wp * sqrt(max(xmfp0, 2.5_wp) * 0.1_wp * e_eff))
     else
       ! Seah & Dench universal curve (Angstrom)
       xmfp = 1430.0_wp / (e_eff * e_eff) + 0.54_wp * sqrt(e_eff)
