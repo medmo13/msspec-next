@@ -1,0 +1,641 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine">
+      
+      
+      
+      
+      
+        <link rel="next" href="tutorial/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>msspec-next</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#msspec-next-v0046" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="." title="msspec-next" class="md-header__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            msspec-next
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Home
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="." title="msspec-next" class="md-nav__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    msspec-next
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="." class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-navigation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick Navigation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart Notebook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-navigation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick Navigation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="msspec-next-v0046">msspec-next (<code>v0.0.46</code>)</h1>
+<p>Modern, <strong>100% pure Fortran 2008+</strong> and Python/ASE engine for multiple-scattering electron &amp; X-ray
+spectroscopy (<code>PED</code>/<code>XPD</code>/<code>SP-PED</code>/<code>PhD</code>, <code>XAS</code>/<code>XMCD</code>/<code>XANES</code>/<code>EXAFS</code>, <code>LEED</code>, <code>AED</code>, <code>EIG</code>, <code>RFACTOR</code>, in-memory <code>phagen</code>), built around:</p>
+<ul>
+<li><strong>Zero Fortran 77</strong> — zero <code>.f</code>/<code>.for</code>/<code>.f77</code>/<code>.inc</code> files and zero <code>-std=legacy</code> flags, enforced automatically by the <code>E6</code> engineering gate.</li>
+<li><strong>Zero global mutable state</strong> and <strong>100% <code>ALLOCATABLE</code></strong> runtime-sized Fortran modules (<code>16 B</code> static BSS).</li>
+<li><strong>Zero Fortran <code>STOP</code> calls</strong>; every C ABI call returns an explicit <code>int32</code> status code.</li>
+<li><strong>Deterministic IEEE-754 builds</strong> (<code>-std=f2008 -fimplicit-none -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math</code>) paired with <code>cffi</code> ABI mode.</li>
+<li><strong>Six MS solvers (<code>MI</code>, <code>SM</code>, <code>SE</code>, <code>RE</code>, <code>CE</code>, <code>GMRES</code>) + matrix-free Rehr–Albers</strong>: <code>MI</code>, <code>SM</code>, <code>SE</code>, <code>RE</code> (renormalization modes <code>0..5</code>), general recursive Möbius <code>CE</code>, restarted <strong>Block-<code>GMRES</code></strong> (Dirac propagator, beating <code>MI</code> at <code>N ≥ 34</code>), and factored Wigner-<code>d</code> Rehr–Albers (<code>ra_cutoff &gt;= 1</code>) for large clusters (<code>N = 181, lmax = 11</code> and <code>N = 50, lmax = 25</code> in <code>RA2/RA3 &lt; 30 s (~27–30 s incl. RA1)</code>).</li>
+<li><strong>Full Dirac (spin-orbit &amp; magnetic LSDA <code>B_xc(r)</code>) scattering</strong>: continuous <code>(P, Q)</code>-matched 1- and 2-channel coupled radial Dirac RK4 solver, radial LSDA <code>B_xc(r)</code> (<code>magnetic_moments_mu_b</code>), non-collinear Wigner-<code>d</code> + <code>SU(2)</code> rotations, <code>MI</code>/<code>SE</code>/<code>RE</code>/Block-<code>GMRES</code> over 4×-smaller scalar <code>G_sc</code>, spin-resolved <code>PED</code> / <code>SP-PED</code> (<code>spin_up</code>, <code>spin_down</code>, 3D <code>P = (Px, Py, Pz)</code>), and <code>j_i</code>-resolved Dirac dipole <code>XAS</code>, <code>XMCD</code>, &amp; <code>xmcd_sum_rules</code>.</li>
+<li><strong>Five spectroscopies</strong>: <code>PED</code>/<code>XPD</code>/<code>SP-PED</code>/<code>PhD</code>, dipole <code>XAS</code>/<code>XANES</code>/<code>EXAFS</code>, <code>XMCD</code>, elastic <code>LEED</code> &amp; <code>I(V)</code>, and Auger electron diffraction <code>AED</code>.</li>
+<li><strong>In-memory pure Fortran 2008+ <code>phagen</code> engine</strong> (Desclaux Dirac–Fock atom, Mattheiss muffin-tin superposition, <code>Z = 1</code> <code>hydrogen_radius_ang</code> + per-atom <code>mt_radius</code>/<code>mt_radius_scale</code> overrides, Hedin–Lundqvist/Dirac–Hara/Xα XC, NR/SR/Dirac/magnetic-Dirac regular + irregular radial Green's function scattering, dynamic <code>lmax_mode</code>, <code>max_tl</code>/<code>tl_threshold</code> truncation, dipole + quadrupole radial integrals) — zero subprocesses, zero temp files, and strictly positive <code>HL_COMPLEX</code> XAS and magnetic <code>XMCD</code> across <code>2..150 eV</code>.</li>
+<li><strong>High-level spectroscopy workflows</strong>: <code>scan_theta</code>, <code>scan_phi</code>, <code>scan_energy</code> (PhD), <code>scan_stereogram</code>, <code>run_ped_multi_emitter</code>, Debye MSD model (<code>use_debye_model</code> / <code>debye_mean_square_displacement</code>), <code>vibration_scaling</code>, <code>averaged_tl</code> (<code>average_tmatrix_debye_waller</code>), <code>AEDConfig.vibrations</code>, per-atom angular cones &amp; <code>ra_cutoff</code>/<code>ra_cutoff_damping</code>, spherical-distance Gaussian analyzer broadening (<code>angular_acceptance_deg</code> + <code>average_sampling</code>), and Delaunay empty-sphere packing (<code>add_empty_spheres</code>).</li>
+<li><strong>Ten-tier evaluation harness (<code>E0–E9</code>)</strong> including 37-case differential matrix, <code>mpmath</code> 128-bit precision checks, exact 2-atom analytic references, <code>KNOWN_LEGACY_BUGS.json</code>, full Dirac &amp; spin-orbit verification (<code>E8</code>), 5-dataset experimental validation (<code>E9</code>), frozen <code>ABI v17</code>, default magic-angle <code>-55°</code> (<code>Cu(001) 2p3/2</code> <code>r = 1.000000</code>), <code>MONO</code> IMFP, <code>zgeev</code> <code>EIG</code>, <code>m_j</code>-resolved Zeeman MLDAD, Dirac <code>E2</code> &amp; <code>E1–E2</code> XNCD, <code>O(1)</code> adjoint geometry gradients (<code>msspec.adjoint</code>), <code>AAA</code> rational energy continuation (<code>msspec.aaa</code>), <code>&lt; 650L</code> split modules, 2-level OpenMP, matrix-free Dirac Rehr–Albers, <code>PotentialCache</code>, DFT/KKR importers, <code>build_slab_emitters</code>, <code>fit_structure</code>, <code>manylinux_{x86_64,aarch64}</code> + <code>macos-15</code> wheels, <code>mike</code> versioned docs, and PyPI OIDC Trusted Publishing.</li>
+</ul>
+<h2 id="quick-navigation">Quick Navigation</h2>
+<ul>
+<li><a href="tutorial/">Tutorial</a> — end-to-end <code>PED</code>, <code>SP-PED</code>, <code>GMRES</code>, <code>XMCD</code>, <code>PhD</code>, Rehr–Albers, <code>XAS</code>, <code>LEED</code>, <code>AED</code>, <code>EIG</code>, and <code>RFACTOR</code> walkthroughs.</li>
+<li><a href="api/">API Reference</a> — full module documentation generated via <code>mkdocstrings</code>.</li>
+<li><a href="https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb">examples/quickstart.ipynb</a> — runnable Jupyter walkthrough (verified in CI for <code>v0.0.32</code>).</li>
+</ul>
+<h2 id="architecture-overview">Architecture Overview</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Location</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Layer 0: Core</td>
+<td><code>fortran/core/</code></td>
+<td><code>spec_kinds</code>, <code>spec_constants</code>, <code>spec_error</code>, <code>spec_math</code>, <code>spec_spin_angular</code></td>
+</tr>
+<tr>
+<td>Layer 1: Basis</td>
+<td><code>fortran/basis/</code></td>
+<td><code>spec_types</code>, <code>spec_basis</code></td>
+</tr>
+<tr>
+<td>Layer 2a: Potential</td>
+<td><code>fortran/potential/</code></td>
+<td><code>phagen_occ_data</code>, <code>phagen_atomic</code>, <code>phagen_muffin_tin</code>, <code>phagen_xc</code></td>
+</tr>
+<tr>
+<td>Layer 2b: Single-site</td>
+<td><code>fortran/single_site/</code></td>
+<td><code>phagen_scatter_scalar</code>, <code>phagen_scatter_dirac</code>, <code>phagen_driver</code></td>
+</tr>
+<tr>
+<td>Layer 3: Propagator</td>
+<td><code>fortran/propagator/</code></td>
+<td><code>spec_propagator</code> (OpenMP), <code>spec_propagator_dirac</code>, <code>spec_rehr_albers</code></td>
+</tr>
+<tr>
+<td>Layer 4: Solvers</td>
+<td><code>fortran/solvers/</code></td>
+<td><code>spec_tau_mi</code>, <code>spec_tau_sm</code>, <code>spec_tau_se_re</code>, <code>spec_tau_ce</code>, <code>spec_eig</code></td>
+</tr>
+<tr>
+<td>Layer 5: Coupling</td>
+<td><code>fortran/coupling/</code></td>
+<td><code>spec_dipole_scalar</code>, <code>spec_quadrupole_scalar</code>, <code>spec_dipole_dirac</code>, <code>spec_quadrupole_dirac</code></td>
+</tr>
+<tr>
+<td>Layer 6: Spectroscopies</td>
+<td><code>fortran/spectroscopies/</code></td>
+<td><code>spec_ped</code>, <code>spec_ped_dirac</code>, <code>spec_xas</code>, <code>spec_xas_dirac</code>, <code>spec_leed</code>, <code>spec_aed</code></td>
+</tr>
+<tr>
+<td>Layer 7: C ABI</td>
+<td><code>fortran/c_api/</code>, <code>include/msspec_capi.h</code></td>
+<td>Frozen struct-based <code>ISO_C_BINDING</code> ABI (<code>v17</code>) with <code>struct_size</code> + TLS <code>msspec_last_error</code></td>
+</tr>
+<tr>
+<td>Python API</td>
+<td><code>src/msspec/</code></td>
+<td><code>cluster</code>, <code>config</code>, <code>data</code>, <code>math</code>, <code>phagen</code>, <code>phagen_bridge</code>, <code>potential</code>, <code>importers</code>, <code>adjoint</code>, <code>aaa</code>, <code>fit</code>, <code>ped</code>, <code>xas</code>, <code>leed</code>, <code>aed</code>, <code>eig</code>, <code>rfactor</code>, <code>results</code>, <code>sweep</code></td>
+</tr>
+<tr>
+<td>Evaluation Suite</td>
+<td><code>evals/</code></td>
+<td><code>E0–E9</code> gates + 20 frozen material oracles + scaling &amp; parity audit figures</td>
+</tr>
+</tbody>
+</table>
+<p>!!! note "Versioning"
+    <code>msspec-next</code> starts at <code>v0.0.1</code> and remains in <code>0.0.x</code> until explicitly promoted.
+    An automated <code>E6</code> gate enforces <code>version &lt; 0.1.0</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "content.code.copy"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

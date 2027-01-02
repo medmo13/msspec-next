@@ -1,0 +1,1024 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine">
+      
+      
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../api/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Tutorial - msspec-next</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tutorial" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="msspec-next" class="md-header__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            msspec-next
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Tutorial
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="msspec-next" class="md-nav__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    msspec-next
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-end-to-end-atoms-cluster-pedresult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. End-to-End Atoms → Cluster → PEDResult
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-comparing-multiple-scattering-solvers-mi-sm-se-re-ce-gmres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Comparing Multiple-Scattering Solvers (MI, SM, SE, RE, CE, GMRES)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-spectral-radius-eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Spectral Radius (EIG)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-reliability-factors-rfactor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Reliability Factors (RFACTOR)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-pure-fortran-2008-numerov-radial-phase-shifts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Pure Fortran 2008+ Numerov Radial Phase Shifts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-parallel-parameter-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Parallel Parameter Sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-high-level-scan-helpers-multi-emitter-sums-broadening-empty-spheres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. High-Level Scan Helpers, Multi-Emitter Sums, Broadening &amp; Empty Spheres
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-matrix-free-rehralbers-ra_cutoff-1-for-large-clusters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Matrix-Free Rehr–Albers (ra_cutoff &gt;= 1) for Large Clusters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-xas-leed-and-aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. XAS, LEED, and AED
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-full-relativistic-dirac-sp-ped-gmres-xmcd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Full Relativistic Dirac (SP-PED, GMRES, XMCD)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Full Relativistic Dirac (SP-PED, GMRES, XMCD)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#error-handling-unsupported-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Handling &amp; Unsupported Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart Notebook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-end-to-end-atoms-cluster-pedresult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. End-to-End Atoms → Cluster → PEDResult
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-comparing-multiple-scattering-solvers-mi-sm-se-re-ce-gmres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Comparing Multiple-Scattering Solvers (MI, SM, SE, RE, CE, GMRES)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-spectral-radius-eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Spectral Radius (EIG)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-reliability-factors-rfactor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Reliability Factors (RFACTOR)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-pure-fortran-2008-numerov-radial-phase-shifts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Pure Fortran 2008+ Numerov Radial Phase Shifts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-parallel-parameter-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Parallel Parameter Sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-high-level-scan-helpers-multi-emitter-sums-broadening-empty-spheres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. High-Level Scan Helpers, Multi-Emitter Sums, Broadening &amp; Empty Spheres
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-matrix-free-rehralbers-ra_cutoff-1-for-large-clusters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Matrix-Free Rehr–Albers (ra_cutoff &gt;= 1) for Large Clusters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-xas-leed-and-aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. XAS, LEED, and AED
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-full-relativistic-dirac-sp-ped-gmres-xmcd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Full Relativistic Dirac (SP-PED, GMRES, XMCD)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Full Relativistic Dirac (SP-PED, GMRES, XMCD)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#error-handling-unsupported-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Handling &amp; Unsupported Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="tutorial">Tutorial</h1>
+<p>This walkthrough demonstrates an end-to-end photoelectron diffraction (<code>PED</code>) calculation from an
+ASE crystal structure, followed by spectral-radius (<code>EIG</code>), reliability-factor (<code>RFACTOR</code>), and
+parallel parameter sweep examples.</p>
+<h2 id="1-end-to-end-atoms-cluster-pedresult">1. End-to-End <code>Atoms → Cluster → PEDResult</code></h2>
+<pre><code class="language-python">import numpy as np
+from ase.build import bulk
+
+from msspec.cluster import Cluster, hemispherical_cluster
+from msspec.config import (
+    DetectorConfig,
+    MSAlgorithm,
+    MuffinTinConfig,
+    PEDConfig,
+    Polarization,
+    SolverConfig,
+    SourceConfig,
+    VibrationalConfig,
+)
+from msspec.ped import run_ped_from_atoms
+
+# Build a small MgO(001) hemispherical cluster centered on a surface Mg emitter
+mgo = bulk(&quot;MgO&quot;, &quot;rocksalt&quot;, a=4.212, cubic=True)
+clu: Cluster = hemispherical_cluster(mgo, planes=3, radius=4.5, emitter_symbol=&quot;Mg&quot;, emitter_plane=0)
+
+# Configure PED calculation (Mg 2p with Mg Kα-like / Al Kα source)
+cfg = PEDConfig(
+    level=&quot;2p&quot;,
+    kinetic_energy_ev=1199.32,
+    muffin_tin=MuffinTinConfig(interstitial_potential_ev=0.0),
+    source=SourceConfig(
+        photon_energy_ev=1253.6,
+        theta_deg=-55.0,
+        phi_deg=0.0,
+        polarization=Polarization.UNPOLARIZED,
+    ),
+    detector=DetectorConfig(rotate_sample=True),
+    vibrations=VibrationalConfig(mode=&quot;debye_waller&quot;),
+    solver=SolverConfig(algorithm=MSAlgorithm.MI),
+)
+
+theta = np.linspace(-70.0, 70.0, 141)
+phi = np.zeros_like(theta)
+
+result = run_ped_from_atoms(clu, cfg, theta, phi, lmaxt_override=11)
+
+# Persist and plot
+result.to_hdf5(&quot;mgo_2p_scan.h5&quot;)
+result.plot(&quot;mgo_2p_scan.png&quot;)
+</code></pre>
+<p>To reload a saved result without recomputing:</p>
+<pre><code class="language-python">from msspec.results import PEDResult
+
+reloaded = PEDResult.from_hdf5(&quot;mgo_2p_scan.h5&quot;)
+anisotropy = reloaded.modulation
+</code></pre>
+<h2 id="2-comparing-multiple-scattering-solvers-mi-sm-se-re-ce-gmres">2. Comparing Multiple-Scattering Solvers (<code>MI</code>, <code>SM</code>, <code>SE</code>, <code>RE</code>, <code>CE</code>, <code>GMRES</code>)</h2>
+<p><code>msspec-next</code> implements six multiple-scattering solvers (<code>MI</code>, <code>SM</code>, <code>SE</code>, <code>RE</code>, <code>CE</code>, and <code>GMRES</code>).
+The five scalar solvers (<code>MI</code>, <code>SM</code>, <code>SE</code>, <code>RE</code>, <code>CE</code>) run directly via <code>run_ped</code> when you already have
+a <code>PhagenBundle</code> (or loaded <code>tmatrix.tl</code> / <code>tmatrix.rad</code> / <code>cluster.clu</code>); restarted <code>GMRES(m)</code> is
+available on the full relativistic Dirac propagator (see §10):</p>
+<pre><code class="language-python">from msspec.config import MSAlgorithm, PEDConfig, SolverConfig
+from msspec.ped import run_ped
+from msspec.phagen import compute_potential_and_tmatrix
+
+bundle = compute_potential_and_tmatrix(clu, cfg, lmaxt_override=11)
+
+algos = [
+    SolverConfig(algorithm=MSAlgorithm.MI),
+    SolverConfig(algorithm=MSAlgorithm.SM, scattering_order=35),
+    SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=35),
+    SolverConfig(algorithm=MSAlgorithm.RE, scattering_order=8, renorm_mode=1, renorm_order=1),
+    SolverConfig(algorithm=MSAlgorithm.CE, ce_group_size=5),
+]
+
+results = {}
+for sc in algos:
+    c = PEDConfig(
+        level=cfg.level,
+        kinetic_energy_ev=cfg.kinetic_energy_ev,
+        muffin_tin=cfg.muffin_tin,
+        source=cfg.source,
+        detector=cfg.detector,
+        vibrations=cfg.vibrations,
+        solver=sc,
+    )
+    results[sc.algorithm.value] = run_ped(
+        bundle.cluster, bundle.atom_types_1based, bundle.tmatrix, bundle.radial, c, theta, phi
+    )
+</code></pre>
+<h2 id="3-spectral-radius-eig">3. Spectral Radius (<code>EIG</code>)</h2>
+<p>Check convergence of the multiple-scattering series via the spectral radius <code>ρ(T G)</code>:</p>
+<pre><code class="language-python">from msspec.config import EIGConfig
+from msspec.eig import run_eig
+
+eig_res = run_eig(
+    bundle.cluster,
+    bundle.atom_types_1based,
+    bundle.tmatrix,
+    EIGConfig(max_iter=200, tol=1e-10),
+    energy_ev=cfg.kinetic_energy_ev,
+)
+print(f&quot;rho = {eig_res.spectral_radius:.6f}, converged = {eig_res.converged}&quot;)
+</code></pre>
+<h2 id="4-reliability-factors-rfactor">4. Reliability Factors (<code>RFACTOR</code>)</h2>
+<p>Compare experimental and simulated curves using vectorized NumPy metrics:</p>
+<pre><code class="language-python">from msspec.rfactor import l2_rel_err, pearson_r, r1, r2, r_pendry, r_zanazzi_jona
+
+ref = results[&quot;MI&quot;].cross_section
+test = results[&quot;SM&quot;].cross_section
+
+print(&quot;L2 rel:&quot;, l2_rel_err(ref, test))
+print(&quot;Pearson r:&quot;, pearson_r(ref, test))
+print(&quot;R1:&quot;, r1(ref, test))
+print(&quot;R2:&quot;, r2(ref, test))
+print(&quot;R_P:&quot;, r_pendry(theta, ref, test, v0i=4.0))
+print(&quot;R_ZJ:&quot;, r_zanazzi_jona(theta, ref, test))
+</code></pre>
+<h2 id="5-pure-fortran-2008-numerov-radial-phase-shifts">5. Pure Fortran 2008+ Numerov Radial Phase Shifts</h2>
+<p>For analytic or custom muffin-tin radial potentials in Rydberg atomic units:</p>
+<pre><code class="language-python">import numpy as np
+from msspec.phagen import solve_radial_phase_shifts
+
+r_mesh = np.linspace(1e-4, 2.0, 2000)
+v_pot_ry = np.where(r_mesh &lt;= 1.2, -1.5, 0.0)
+delta, tl = solve_radial_phase_shifts(r_mesh, v_pot_ry, e_kin_ry=4.0, lmax=6)
+</code></pre>
+<h2 id="6-parallel-parameter-sweeps">6. Parallel Parameter Sweeps</h2>
+<p><code>run_sweep</code> isolates each worker process with single-threaded BLAS/OpenMP environment guards so
+nested thread oversubscription cannot occur:</p>
+<pre><code class="language-python">from msspec.sweep import Sweep, run_sweep
+
+energies = Sweep(name=&quot;kinetic_energy_ev&quot;, values=(900.0, 1050.0, 1200.0))
+
+def eval_energy(ke: float) -&gt; float:
+    c = PEDConfig(level=&quot;2p&quot;, kinetic_energy_ev=ke, source=cfg.source, solver=cfg.solver)
+    res = run_ped_from_atoms(clu, c, theta, phi, lmaxt_override=11)
+    return float(res.cross_section.mean())
+
+means = run_sweep(eval_energy, list(energies.values), max_workers=2)
+</code></pre>
+<h2 id="7-high-level-scan-helpers-multi-emitter-sums-broadening-empty-spheres">7. High-Level Scan Helpers, Multi-Emitter Sums, Broadening &amp; Empty Spheres</h2>
+<pre><code class="language-python">from ase.build import bulk
+from msspec import (
+    add_empty_spheres,
+    hemispherical_cluster,
+    run_ped_multi_emitter,
+    scan_energy,
+    scan_phi,
+    scan_stereogram,
+    scan_theta,
+)
+
+# 1D polar and azimuthal scans
+th_res = scan_theta(clu, cfg, np.linspace(0.0, 60.0, 61), phi_deg=0.0, lmaxt_override=11)
+ph_res = scan_phi(clu, cfg, 35.0, np.linspace(0.0, 360.0, 73), lmaxt_override=11)
+
+# Fixed-angle PhD kinetic-energy scan
+phd_res = scan_energy(clu, cfg, np.linspace(400.0, 800.0, 9), theta_deg=0.0, lmaxt_override=11)
+phd_res.to_hdf5(&quot;mgo_phd.h5&quot;)
+
+# 2D hemisphere scan with equal solid-angle sampling + Gaussian analyzer broadening (FWHM in deg)
+stereo = scan_stereogram(clu, cfg, theta_max_deg=70.0, dtheta_deg=4.0, lmaxt_override=11)
+stereo_broad = stereo.broaden(angular_acceptance_deg=3.0)
+
+# Weighted incoherent sum over inequivalent emitter clusters
+multi_res = run_ped_multi_emitter([clu, clu], [0.4, 0.6], cfg, theta, phi, lmaxt_override=11)
+
+# Pack Z=0 empty spheres into open lattices (e.g. diamond Si, SiC, GaAs)
+si_clu = hemispherical_cluster(bulk(&quot;Si&quot;, &quot;diamond&quot;, a=5.43), planes=4, radius=6.0)
+si_packed = add_empty_spheres(si_clu, min_radius_ang=0.8, max_spheres=16)
+</code></pre>
+<h2 id="8-matrix-free-rehralbers-ra_cutoff-1-for-large-clusters">8. Matrix-Free Rehr–Albers (<code>ra_cutoff &gt;= 1</code>) for Large Clusters</h2>
+<pre><code class="language-python">from msspec.config import MSAlgorithm, PEDConfig, SolverConfig
+from msspec.ped import run_ped_from_atoms
+
+cfg_ra = PEDConfig(
+    level=&quot;2p&quot;,
+    kinetic_energy_ev=1199.32,
+    solver=SolverConfig(algorithm=MSAlgorithm.SE, scattering_order=4, ra_cutoff=2),
+)
+res_ra = run_ped_from_atoms(clu, cfg_ra, theta, phi, lmaxt_override=11)
+</code></pre>
+<h2 id="9-xas-leed-and-aed">9. <code>XAS</code>, <code>LEED</code>, and <code>AED</code></h2>
+<pre><code class="language-python">from msspec import AEDConfig, LEEDConfig, XASConfig, run_xas, scan_aed_theta, scan_leed_iv
+
+# Dipole X-ray absorption spectrum (sigma, sigma0, chi_xafs)
+xas_res = run_xas(clu, XASConfig(level=&quot;2p&quot;, polarization=&quot;isotropic&quot;), [200.0, 240.0], lmaxt_override=6)
+
+# Elastic LEED I(V) curve
+energies, iv_intensity = scan_leed_iv(clu, LEEDConfig(), [150.0, 200.0], theta_out_deg=180.0, lmaxt_override=6)
+
+# Auger electron diffraction polar scan
+aed_res = scan_aed_theta(clu, AEDConfig(kinetic_energy_ev=300.0, l_emit=0), np.linspace(0.0, 60.0, 13), lmaxt_override=6)
+</code></pre>
+<h2 id="10-full-relativistic-dirac-sp-ped-gmres-xmcd">10. Full Relativistic Dirac (<code>SP-PED</code>, <code>GMRES</code>, <code>XMCD</code>)</h2>
+<p>Set <code>MuffinTinConfig(relativistic_mode="dirac")</code> to solve the coupled radial Dirac equations with
+spin-orbit coupling and optional local exchange field <code>b_xc_ev</code> along <code>mag_direction_deg = (theta_m, phi_m)</code>.
+Both <code>run_ped_from_atoms</code> and <code>run_xas</code> dispatch automatically to the Dirac drivers, and <code>MSAlgorithm.GMRES</code>
+solves the relativistic scattering equation iteratively over the 4×-smaller scalar propagator <code>G_sc</code>:</p>
+<pre><code class="language-python">import numpy as np
+from ase.build import bulk
+
+from msspec.cluster import hemispherical_cluster
+from msspec.config import (
+    MSAlgorithm,
+    MuffinTinConfig,
+    PEDConfig,
+    Polarization,
+    SolverConfig,
+    SourceConfig,
+)
+from msspec.ped import run_ped_from_atoms
+from msspec.xas import XASConfig, run_xmcd
+
+# Spin-polarized photoelectron diffraction (SP-PED) on Au(001) using Dirac-GMRES
+au_clu = hemispherical_cluster(bulk(&quot;Au&quot;, &quot;fcc&quot;, a=4.078, cubic=True), planes=2, radius=3.5)
+cfg_sp = PEDConfig(
+    level=&quot;4f&quot;,
+    kinetic_energy_ev=120.0,
+    muffin_tin=MuffinTinConfig(relativistic_mode=&quot;dirac&quot;),
+    source=SourceConfig(photon_energy_ev=210.0, polarization=Polarization.CIRCULAR_LEFT),
+    solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+)
+theta = np.linspace(-40.0, 40.0, 17)
+sp_res = run_ped_from_atoms(au_clu, cfg_sp, theta, np.zeros_like(theta), lmaxt_override=4)
+# sp_res.spin_up, sp_res.spin_down, sp_res.spin_polarization (shape (3, n_pts))
+
+# X-ray magnetic circular dichroism (XMCD) on ferromagnetic bcc Fe(001) using radial LSDA B_xc(r)
+fe_clu = hemispherical_cluster(bulk(&quot;Fe&quot;, &quot;bcc&quot;, a=2.866, cubic=True), planes=2, radius=3.2)
+xmcd_cfg_l3 = XASConfig(
+    level=&quot;2p3/2&quot;,
+    muffin_tin=MuffinTinConfig(
+        relativistic_mode=&quot;dirac&quot;,
+        magnetic_moments_mu_b={&quot;Fe&quot;: 2.2},  # or uniform b_xc_ev={&quot;Fe&quot;: 1.5}
+        mag_direction_deg=(0.0, 0.0),
+    ),
+    solver=SolverConfig(algorithm=MSAlgorithm.GMRES, gmres_restart=30, gmres_tol=1e-10),
+)
+xmcd_cfg_l2 = XASConfig(
+    level=&quot;2p1/2&quot;,
+    muffin_tin=xmcd_cfg_l3.muffin_tin,
+    solver=xmcd_cfg_l3.solver,
+)
+xmcd_l3 = run_xmcd(fe_clu, xmcd_cfg_l3, [50.0, 70.0], lmaxt_override=4)
+xmcd_l2 = run_xmcd(fe_clu, xmcd_cfg_l2, [50.0, 70.0], lmaxt_override=4)
+
+# Extract orbital and effective spin moments via Thole-Carra-Chen L2,3 sum rules
+from msspec.xas import xmcd_sum_rules
+moments = xmcd_sum_rules(xmcd_l3, xmcd_l2, n_holes=3.39)
+# moments.m_orb_mu_b, moments.m_spin_eff_mu_b, moments.m_orb_over_m_spin
+</code></pre>
+<h3 id="error-handling-unsupported-options">Error Handling &amp; Unsupported Options</h3>
+<ul>
+<li><strong><code>MSAlgorithm.GMRES</code> is Dirac-only:</strong> Passing <code>MSAlgorithm.GMRES</code> to non-relativistic/scalar
+  drivers (<code>run_ped</code>, <code>run_xas</code>, <code>scan_aed_theta</code>) raises an explicit error; use <code>MI</code>, <code>SM</code>, <code>SE</code>,
+  <code>RE</code>, or <code>CE</code> in scalar mode. If Dirac <code>GMRES(m)</code> fails to reach <code>gmres_tol</code>, it returns an explicit
+  non-convergence error.</li>
+<li><strong>Unimplemented enum options:</strong> <code>MeanFreePathModel.MONO</code> and <code>EIGConfig(method="arnoldi")</code> are
+  reserved placeholders that raise <code>NotImplementedError</code> rather than silently substituting another model.</li>
+</ul>
+<p>See <code>examples/quickstart.ipynb</code> for a complete walkthrough covering all of the above.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

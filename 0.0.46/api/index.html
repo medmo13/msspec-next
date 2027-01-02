@@ -1,0 +1,7568 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern Fortran 2008+ and Python/ASE multiple-scattering electron spectroscopy engine">
+      
+      
+      
+      
+        <link rel="prev" href="../tutorial/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>API Reference - msspec-next</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="msspec-next" class="md-header__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            msspec-next
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API Reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="msspec-next" class="md-nav__button md-logo" aria-label="msspec-next" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    msspec-next
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#ped-sp-ped-dirac-xas-xmcd-leed-aed-eig-solvers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PED / SP-PED (Dirac), XAS / XMCD, LEED, AED &amp; EIG Solvers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac_exchange_split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac_exchange_split
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XASConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="XASConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XASResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="XASResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.chi_xafs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        chi_xafs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas_dirac_point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas_dirac_point
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas_point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas_point
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        leed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LEEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LEEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LEEDResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LEEDResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.run_leed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_leed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.scan_leed_iv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_leed_iv
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.run_aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_aed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.run_aed_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_aed_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.scan_aed_stereogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_aed_stereogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.scan_aed_theta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_aed_theta
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.eig.run_eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_eig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EIGResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EIGResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EnergyScanResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EnergyScanResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.modulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        modulation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PEDResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PEDResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.modulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        modulation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.broaden" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        broaden
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#math-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Math Kernels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        math
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.gaunt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gaunt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.snell_refract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        snell_refract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.sph_hankel1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sph_hankel1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.wigner_3j" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        wigner_3j
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.wigner_d" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        wigner_d
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.ylm_all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ylm_all
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cluster-geometry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cluster &amp; Geometry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cluster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cluster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.SeteqsResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeteqsResult
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.EmptySphere" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EmptySphere
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.add_empty_spheres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_empty_spheres
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.build_slab_emitters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_slab_emitters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.center_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        center_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_cone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_cone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_cylinder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_cylinder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_plane" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_plane
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_sphere" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_sphere
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.get_atom_index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_atom_index
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.hemispherical_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hemispherical_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.seteqs_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        seteqs_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.DetectorConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DetectorConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EIGConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EIGConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.ExchangeCorrelation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExchangeCorrelation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MSAlgorithm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MSAlgorithm
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MeanFreePathModel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeanFreePathModel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MuffinTinConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MuffinTinConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.to_canonical_dict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_canonical_dict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.ParityMode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ParityMode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.Polarization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Polarization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.SolverConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SolverConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.SourceConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SourceConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.TMatrixConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TMatrixConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.VibrationalConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VibrationalConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.resolve_ipotc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resolve_ipotc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.validate_supported_options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        validate_supported_options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#atomic-binding-energy-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atomic &amp; Binding-Energy Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.XRaySource" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XRaySource
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.edge_binding_energy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        edge_binding_energy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.guess_kinetic_energy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        guess_kinetic_energy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.parse_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#potential-phase-shifts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Potential &amp; Phase Shifts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        phagen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PotentialCache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PotentialCache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_dirac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_dirac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_dirac_rad_rel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_dirac_rad_rel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_scalar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_scalar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parallel-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parallel Sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep.Sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep.run_sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#r-factors-curve-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R-Factors &amp; Curve Metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rfactor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.l2_rel_err" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        l2_rel_err
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.max_rel_err" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        max_rel_err
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.pearson_r" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pearson_r
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r_pendry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r_pendry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r_zanazzi_jona" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r_zanazzi_jona
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#t-matrix-radial-subprocess-data-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-Matrix, Radial &amp; Subprocess Data Types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        phagen_bridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.DiracTMatrixData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DiracTMatrixData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.PhagenOutput" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PhagenOutput
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.RadialData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RadialData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.TMatrixData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TMatrixData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_cluster_clu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_cluster_clu
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_tmatrix_rad" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_tmatrix_rad
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_tmatrix_tl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_tmatrix_tl
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.parse_tmatrix_tl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_tmatrix_tl
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.run_phagen_subprocess" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_phagen_subprocess
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/examples/quickstart.ipynb" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart Notebook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/medmo13/msspec-next/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#ped-sp-ped-dirac-xas-xmcd-leed-aed-eig-solvers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PED / SP-PED (Dirac), XAS / XMCD, LEED, AED &amp; EIG Solvers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac_exchange_split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac_exchange_split
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_dirac_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_dirac_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.ped.run_ped_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_ped_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        xas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XASConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="XASConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XASResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="XASResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.chi_xafs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        chi_xafs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.xas.XASResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas_dirac_point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas_dirac_point
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.xas.run_xas_point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_xas_point
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        leed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LEEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LEEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LEEDResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="LEEDResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.leed.LEEDResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.run_leed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_leed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.leed.scan_leed_iv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_leed_iv
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.aed.AEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.run_aed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_aed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.run_aed_from_atoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_aed_from_atoms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.scan_aed_stereogram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_aed_stereogram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.aed.scan_aed_theta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan_aed_theta
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.eig.run_eig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_eig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EIGResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EIGResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EIGResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EnergyScanResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EnergyScanResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.modulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        modulation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.EnergyScanResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PEDResult
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PEDResult">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.modulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        modulation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.broaden" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        broaden
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.results.PEDResult.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#math-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Math Kernels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        math
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.gaunt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gaunt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.snell_refract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        snell_refract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.sph_hankel1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sph_hankel1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.wigner_3j" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        wigner_3j
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.wigner_d" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        wigner_d
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.math.ylm_all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ylm_all
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cluster-geometry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cluster &amp; Geometry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cluster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cluster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.from_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.cluster.Cluster.to_hdf5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_hdf5
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.SeteqsResult" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeteqsResult
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.EmptySphere" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EmptySphere
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.add_empty_spheres" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        add_empty_spheres
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.build_slab_emitters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_slab_emitters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.center_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        center_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_cone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_cone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_cylinder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_cylinder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_plane" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_plane
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.cut_sphere" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cut_sphere
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.get_atom_index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_atom_index
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.hemispherical_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        hemispherical_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.cluster.seteqs_cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        seteqs_cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.DetectorConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DetectorConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EIGConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="EIGConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.EIGConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.ExchangeCorrelation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ExchangeCorrelation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MSAlgorithm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MSAlgorithm
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MeanFreePathModel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeanFreePathModel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.MuffinTinConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MuffinTinConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PEDConfig
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PEDConfig">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.from_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.to_canonical_dict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_canonical_dict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.config.PEDConfig.to_json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        to_json
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.ParityMode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ParityMode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.Polarization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Polarization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.SolverConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SolverConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.SourceConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SourceConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.TMatrixConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TMatrixConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.VibrationalConfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VibrationalConfig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.resolve_ipotc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        resolve_ipotc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.config.validate_supported_options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        validate_supported_options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#atomic-binding-energy-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atomic &amp; Binding-Energy Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.XRaySource" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        XRaySource
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.edge_binding_energy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        edge_binding_energy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.guess_kinetic_energy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        guess_kinetic_energy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.data.parse_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#potential-phase-shifts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Potential &amp; Phase Shifts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        phagen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PotentialCache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PotentialCache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_dirac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_dirac
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_dirac_rad_rel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_dirac_rad_rel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msspec.phagen.PotentialCache.eval_scalar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eval_scalar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parallel-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parallel Sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep.Sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.sweep.run_sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_sweep
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#r-factors-curve-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R-Factors &amp; Curve Metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rfactor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.l2_rel_err" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        l2_rel_err
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.max_rel_err" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        max_rel_err
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.pearson_r" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pearson_r
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r_pendry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r_pendry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.rfactor.r_zanazzi_jona" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r_zanazzi_jona
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#t-matrix-radial-subprocess-data-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T-Matrix, Radial &amp; Subprocess Data Types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        phagen_bridge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.DiracTMatrixData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DiracTMatrixData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.PhagenOutput" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PhagenOutput
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.RadialData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RadialData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.TMatrixData" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TMatrixData
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_cluster_clu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_cluster_clu
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_tmatrix_rad" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_tmatrix_rad
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.load_tmatrix_tl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_tmatrix_tl
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.parse_tmatrix_tl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parse_tmatrix_tl
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#msspec.phagen_bridge.run_phagen_subprocess" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_phagen_subprocess
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="api-reference">API Reference</h1>
+<h2 id="ped-sp-ped-dirac-xas-xmcd-leed-aed-eig-solvers">PED / SP-PED (Dirac), XAS / XMCD, LEED, AED &amp; EIG Solvers</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.ped"></a>
+    <div class="doc doc-contents first">
+
+        <p>High-level PED/XPD/PhD calculation entry point backed by libmsspec_spec.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.ped.run_ped" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_ped</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">tmatrix</span><span class="p">,</span> <span class="n">radial</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scan_is_theta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sublevel_weights</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run an in-memory PED scan via the clean-room Fortran 2008+ <code>libspec</code> engine.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.ped.run_ped_dirac" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_ped_dirac</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">dtmatrix</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kappa_i_sel</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scan_is_theta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sublevel_weights</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run a full relativistic Dirac spin-resolved PED (SP-PED) scan.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.ped.run_ped_dirac_exchange_split" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_ped_dirac_exchange_split</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">dtmatrix</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">exchange_splitting_ev</span><span class="p">,</span> <span class="n">energy_offsets_ev</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">broadening_ev</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">dtmatrix_flipped</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mj_resolved</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute exchange-split core-level SP-PED / MLDAD asymmetry.</p>
+<p>Models a Zeeman/exchange-split core subshell (e.g., Fe <code>3p</code> or <code>2p</code>) with
+total splitting <code>exchange_splitting_ev</code>. When <code>mj_resolved=True</code> (or
+<code>energy_offsets_ev</code> is supplied), evaluates genuine Lande-<code>g_j</code>
+<code>m_j</code>-resolved core-sublevel Lorentzian weights inside Fortran
+<code>spec_ped_dirac.f90</code> via reserved ABI v17 <code>flags</code> bit 3 (zero struct
+changes). When <code>dtmatrix_flipped</code> (reversed magnetization <code>-M</code>) is
+supplied, returns <code>(result_plus, mldad_asymmetry)</code> reversing identically
+under <code>M -&gt; -M</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.ped.run_ped_dirac_from_atoms" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_ped_dirac_from_atoms</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kappa_i_sel</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scan_is_theta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nr_limit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>End-to-end full relativistic Dirac SP-PED scan from a <code>Cluster</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.ped.run_ped_from_atoms" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_ped_from_atoms</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">workdir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keep_workdir</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scan_is_theta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>End-to-end PED calculation from a <code>Cluster</code> (ASE <code>Atoms</code>) in pure Fortran 2008+.</p>
+<p>Dispatches to <code>run_ped_dirac_from_atoms</code> when
+<code>config.muffin_tin.relativistic_mode == "dirac"</code>. Otherwise calls
+<code>msspec_phagen_compute</code> directly in memory and passes the resulting
+<code>TMatrixData</code> and <code>RadialData</code> straight into <code>run_ped</code>.</p>
+<p>When <code>ipotc</code> is <code>None</code>, it is selected automatically from
+<code>config.tmatrix.exchange_correlation</code>: <code>0</code> for real potentials (so Seah-Dench
+inelastic damping is applied in <code>libspec</code>) and <code>1</code> for complex potentials.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.xas"></a>
+    <div class="doc doc-contents first">
+
+        <p>Dipole X-ray absorption spectroscopy (XAS / XANES / EXAFS) interface.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.xas.XASConfig" class="doc doc-heading">
+            <code>XASConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Configuration for dipole XAS / XANES / EXAFS calculations.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.xas.XASConfig.from_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_json</span><span class="p">(</span><span class="n">raw_or_path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deserialize <code>XASConfig</code> from a JSON string or file path.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.xas.XASConfig.to_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize <code>XASConfig</code> to JSON (<code>schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.xas.XASResult" class="doc doc-heading">
+            <code>XASResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Result of an XAS / XANES / EXAFS energy scan.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="msspec.xas.XASResult.chi_xafs" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">chi_xafs</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return normalized EXAFS/XANES modulation <code>(sigma - sigma0) / sigma0</code>.</p>
+
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.xas.XASResult.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load an <code>XASResult</code> saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.xas.XASResult.plot" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">plot</span><span class="p">(</span><span class="n">output_path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Plot total XAS cross section and atomic background.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.xas.XASResult.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save XAS spectrum to a self-contained HDF5 file.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.xas.run_xas" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_xas</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">energies_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run an end-to-end pure Fortran 2008+ XAS / XANES / EXAFS energy scan.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.xas.run_xas_dirac_point" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_xas_dirac_point</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">dtmatrix</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">kinetic_energy_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kappa_i_sel</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate full relativistic Dirac dipole XAS <code>(sigma, sigma0)</code> at a single energy.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.xas.run_xas_point" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_xas_point</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">tmatrix</span><span class="p">,</span> <span class="n">radial</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">kinetic_energy_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">initl</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate dipole XAS <code>(sigma, sigma0)</code> at a single energy from precomputed T-matrix.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.leed"></a>
+    <div class="doc doc-contents first">
+
+        <p>Elastic low-energy electron diffraction (LEED) interface.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.leed.LEEDConfig" class="doc doc-heading">
+            <code>LEEDConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Configuration for finite-cluster elastic LEED calculations.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.leed.LEEDConfig.from_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_json</span><span class="p">(</span><span class="n">raw_or_path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deserialize <code>LEEDConfig</code> from a JSON string or file path.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.leed.LEEDConfig.to_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize <code>LEEDConfig</code> to JSON (<code>schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.leed.LEEDResult" class="doc doc-heading">
+            <code>LEEDResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Result of an angular LEED diffraction scan.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.leed.LEEDResult.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load a <code>LEEDResult</code> previously saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.leed.LEEDResult.plot" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">plot</span><span class="p">(</span><span class="n">output_path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Plot a 1D LEED angular profile.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.leed.LEEDResult.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save LEED diffraction arrays to HDF5.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.leed.run_leed" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_leed</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">tmatrix</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">energy_ev</span><span class="p">,</span> <span class="n">theta_out_deg</span><span class="p">,</span> <span class="n">phi_out_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute elastic LEED scattering amplitude and intensity from precomputed T-matrix.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.leed.scan_leed_iv" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">scan_leed_iv</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">energies_ev</span><span class="p">,</span> <span class="n">theta_out_deg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">phi_out_deg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="s1">'2p'</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute a LEED I(V) curve at fixed outgoing direction using pure F2008+ <code>phagen</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.aed"></a>
+    <div class="doc doc-contents first">
+
+        <p>Auger electron diffraction (AED) interface.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.aed.AEDConfig" class="doc doc-heading">
+            <code>AEDConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Configuration for Auger electron diffraction (AED) scans.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.aed.AEDConfig.from_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_json</span><span class="p">(</span><span class="n">raw_or_path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deserialize <code>AEDConfig</code> from a JSON string or file path.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.aed.AEDConfig.to_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize <code>AEDConfig</code> to JSON (<code>schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.aed.run_aed" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_aed</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">tmatrix</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">z_surf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run an AED scan from a precomputed T-matrix.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.aed.run_aed_from_atoms" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_aed_from_atoms</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idwsph</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">iatts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>End-to-end pure Fortran 2008+ AED scan from a <code>Cluster</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.aed.scan_aed_stereogram" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">scan_aed_stereogram</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_max_deg</span><span class="o">=</span><span class="mf">70.0</span><span class="p">,</span> <span class="n">dtheta_deg</span><span class="o">=</span><span class="mf">4.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">equal_solid_angle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run a 2D hemisphere AED stereographic scan.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.aed.scan_aed_theta" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">scan_aed_theta</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">theta_deg</span><span class="p">,</span> <span class="n">phi_deg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ipotc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run a 1D polar AED scan at fixed azimuth <code>phi_deg</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.eig"></a>
+    <div class="doc doc-contents first">
+
+        <p>High-level spectral-radius eigenvalue entry point backed by libmsspec_spec.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.eig.run_eig" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_eig</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">atom_types_1based</span><span class="p">,</span> <span class="n">tmatrix</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">parity_mode</span><span class="o">=</span><span class="n">ParityMode</span><span class="o">.</span><span class="n">CODATA</span><span class="p">,</span> <span class="n">energy_ev</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the spectral radius <code>rho(T * G)</code> using power, Arnoldi, or dense zgeev.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.results"></a>
+    <div class="doc doc-contents first">
+
+        <p>Typed result containers with HDF5 persistence and true stereographic plotting.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.results.EIGResult" class="doc doc-heading">
+            <code>EIGResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Result of a spectral-radius eigenvalue calculation.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.EIGResult.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load an <code>EIGResult</code> previously saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.EIGResult.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save <code>EIGResult</code> to HDF5 (<code>msspec_schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.results.EnergyScanResult" class="doc doc-heading">
+            <code>EnergyScanResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Result of a fixed-angle photoelectron diffraction (PhD) kinetic-energy scan.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="msspec.results.EnergyScanResult.modulation" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">modulation</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return anisotropy <code>(I - I_mean) / I_mean</code>.</p>
+
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.EnergyScanResult.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load an <code>EnergyScanResult</code> previously saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.EnergyScanResult.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save PhD energy-scan arrays and metadata to a self-contained HDF5 file.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.results.PEDResult" class="doc doc-heading">
+            <code>PEDResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Result of a PED/XPD/PhD calculation.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="msspec.results.PEDResult.modulation" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">modulation</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return anisotropy <code>(I - I_mean) / I_mean</code>.</p>
+
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.PEDResult.broaden" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">broaden</span><span class="p">(</span><span class="n">angular_acceptance_deg</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Apply spherical-distance Gaussian analyzer broadening with given FWHM in degrees.</p>
+<p>Uses great-circle separation between <code>(theta_i, phi_i)</code> and <code>(theta_j, phi_j)</code>
+with <code>sigma = angular_acceptance_deg / 2.354820045</code>. Returns <code>self</code> unchanged
+when <code>angular_acceptance_deg &lt;= 0.0</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.PEDResult.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load a <code>PEDResult</code> previously saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.PEDResult.plot" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">plot</span><span class="p">(</span><span class="n">output_path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Plot a 1D scan or true stereographic projection (<code>r = tan(theta / 2)</code>).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.results.PEDResult.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save arrays and metadata to a self-contained HDF5 file.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="math-kernels">Math Kernels</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.math"></a>
+    <div class="doc doc-contents first">
+
+        <p>High-level NumPy wrappers around the Fortran 2008+ math kernels.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.gaunt" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">gaunt</span><span class="p">(</span><span class="n">l1</span><span class="p">,</span> <span class="n">m1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">m2</span><span class="p">,</span> <span class="n">l3</span><span class="p">,</span> <span class="n">m3</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the Gaunt integral <code>int Y_{l1,m1}^* Y_{l2,m2} Y_{l3,m3} dOmega</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.snell_refract" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">snell_refract</span><span class="p">(</span><span class="n">theta_ext</span><span class="p">,</span> <span class="n">e_kin</span><span class="p">,</span> <span class="n">v_int</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Refract external polar angle (radians) across inner potential <code>v_int</code> (eV).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.sph_hankel1" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">sph_hankel1</span><span class="p">(</span><span class="n">lmax</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute spherical Hankel functions of the first kind h_l^(1)(z).</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>lmax</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum angular momentum quantum number (<code>&gt;= 0</code>).</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>z</code>
+            </td>
+            <td>
+                  <code><span title="complex">complex</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Complex argument (<code>z != 0</code>).</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="numpy.typing.NDArray">NDArray</span>[<span title="numpy.complex128">complex128</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Array of length <code>lmax + 1</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.wigner_3j" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">wigner_3j</span><span class="p">(</span><span class="n">l1</span><span class="p">,</span> <span class="n">l2</span><span class="p">,</span> <span class="n">l3</span><span class="p">,</span> <span class="n">m1</span><span class="p">,</span> <span class="n">m2</span><span class="p">,</span> <span class="n">m3</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the Wigner 3j symbol <code>(l1 l2 l3 / m1 m2 m3)</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.wigner_d" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">wigner_d</span><span class="p">(</span><span class="n">l_val</span><span class="p">,</span> <span class="n">beta</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the real Wigner small-d matrix d^l_{m',m}(beta).</p>
+<p>Rows and columns correspond to <code>m = -l_val .. +l_val</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.math.ylm_all" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">ylm_all</span><span class="p">(</span><span class="n">lmax</span><span class="p">,</span> <span class="n">theta</span><span class="p">,</span> <span class="n">phi</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute spherical harmonics Y_l^m(theta, phi) up to degree <code>lmax</code>.</p>
+<p>Uses the Condon-Shortley phase matching <code>scipy.special.sph_harm_y(l, m, theta, phi)</code>.
+Output is flat-packed with index <code>lm = l * (l + 1) + m</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>lmax</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum angular momentum quantum number (<code>&gt;= 0</code>).</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>theta</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Polar angle in radians.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>phi</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Azimuthal angle in radians.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="numpy.typing.NDArray">NDArray</span>[<span title="numpy.complex128">complex128</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Array of length <code>(lmax + 1) ** 2</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="cluster-geometry">Cluster &amp; Geometry</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.cluster"></a>
+    <div class="doc doc-contents first">
+
+        <p>Cluster wrapper, geometry builders, and exact finite-cluster SETEQS equivalence.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.cluster.Cluster" class="doc doc-heading">
+            <code>Cluster</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Atomic cluster paired with absorber index and optional per-atom arrays.</p>
+<p>Stores physics attributes without monkey-patching <code>ase.Atoms</code> or <code>ase.Atom</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.cluster.Cluster.copy" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">copy</span><span class="p">()</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return a deep copy of the cluster and its optional arrays.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.cluster.Cluster.from_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Load a <code>Cluster</code> previously saved with <code>to_hdf5</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.cluster.Cluster.to_hdf5" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_hdf5</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Save <code>Cluster</code> geometry and per-atom arrays to HDF5 (<code>msspec_schema_version=1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.cluster.SeteqsResult" class="doc doc-heading">
+            <code>SeteqsResult</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Finite-cluster equivalence classification matching <code>phagen</code>'s <code>SETEQS</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.EmptySphere" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">EmptySphere</span><span class="p">(</span><span class="n">position</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Create a single empty sphere (<code>Z = 0</code>) for muffin-tin packing.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.add_empty_spheres" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">add_empty_spheres</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">min_radius_ang</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">max_spheres</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">min_atom_distance_ang</span><span class="o">=</span><span class="mf">1.2</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Pack <code>Z = 0</code> empty spheres into interstitial voids via Delaunay circumcenters.</p>
+<p>Useful for open lattices (e.g. <code>SiC</code>, <code>GaAs</code>, <code>MoS2</code>, oxides) to improve
+muffin-tin space filling without overlapping real atoms.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.build_slab_emitters" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">build_slab_emitters</span><span class="p">(</span><span class="n">slab</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="mf">8.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">emitter_symbol</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_layers</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mfp_ang</span><span class="o">=</span><span class="mf">12.0</span><span class="p">,</span> <span class="n">min_above_surface_ang</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">sym_tol_ang</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">layer_tol_ang</span><span class="o">=</span><span class="mf">0.15</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Build concentric flat-top hemispherical slab-emitter clusters with IMFP weights.</p>
+<p>Enforces the flat-top hemisphere invariant (<code>z &lt;= z_surf</code> and
+<code>||r - (x_e, y_e, z_surf)|| &lt;= radius</code> with
+<code>radius &gt;= d_emitter + min_above_surface_ang</code>), deduplicates
+symmetry-equivalent emitter sites (combining multiplicities), and returns
+normalized <code>[(Cluster, weight), ...]</code> pairs with <code>sum(weights) == 1</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.center_cluster" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">center_cluster</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">absorber_index</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return a copy of <code>atoms</code> translated so <code>absorber_index</code> sits at the origin.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.cut_cone" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">cut_cone</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">half_angle_deg</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">apex</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Retain atoms inside a cone centered at <code>apex</code> pointing along <code>axis</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.cut_cylinder" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">cut_cylinder</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">radius</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Retain atoms within radial distance <code>radius</code> Å of an infinite cylinder.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.cut_plane" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">cut_plane</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">normal</span><span class="p">,</span> <span class="n">distance</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Retain atoms satisfying <code>dot(pos, unit(normal)) &lt;= distance</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.cut_sphere" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">cut_sphere</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">radius</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Retain atoms within <code>radius</code> Å of <code>center</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.get_atom_index" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">get_atom_index</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-06</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the index of the atom closest to <code>(x, y, z)</code> within <code>tol</code> Å.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.hemispherical_cluster" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">hemispherical_cluster</span><span class="p">(</span><span class="n">bulk</span><span class="p">,</span> <span class="n">planes</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="mf">8.0</span><span class="p">,</span> <span class="n">emitter_symbol</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">emitter_plane</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Build a flat-top hemispherical cluster with emitter placed at <code>(0, 0, 0)</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>bulk</code>
+            </td>
+            <td>
+                  <code>Atoms</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Periodic bulk unit cell with surface normal along <code>+z</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>planes</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Number of atomic planes below the surface (unused if <code>radius</code> clips sooner).</p>
+              </div>
+            </td>
+            <td>
+                  <code>3</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>radius</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Hemisphere radius in Å.</p>
+              </div>
+            </td>
+            <td>
+                  <code>8.0</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>emitter_symbol</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Optional chemical symbol to choose as emitter on <code>emitter_plane</code>.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>emitter_plane</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Plane index counting downward from the top surface (<code>0</code> = topmost).</p>
+              </div>
+            </td>
+            <td>
+                  <code>0</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.cluster.seteqs_cluster" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">seteqs_cluster</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">thrs_bohr</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">z_shift</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Classify finite-cluster atomic equivalence matching <code>phagen</code>'s <code>SETEQS</code>.</p>
+<p>Unlike periodic space-group finders such as <code>spglib</code>, <code>phagen</code> breaks
+symmetry around the absorber by adding <code>z_shift = +5.0</code> to its nuclear
+charge, shifting to the shifted nuclear-charge center, snapping coordinates
+with magnitude <code>&lt; thrs_bohr</code> to zero, and grouping atoms by identical
+<code>(Z_self, sorted (Z_neighbor, distance))</code> multisets within <code>thrs_bohr</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="configuration">Configuration</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.config"></a>
+    <div class="doc doc-contents first">
+
+        <p>Frozen, validated configuration dataclasses for msspec-next.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.DetectorConfig" class="doc doc-heading">
+            <code>DetectorConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Electron analyzer acceptance and geometry.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.EIGConfig" class="doc doc-heading">
+            <code>EIGConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Configuration for spectral-radius eigenvalue calculations.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.config.EIGConfig.from_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_json</span><span class="p">(</span><span class="n">raw_or_path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deserialize <code>EIGConfig</code> from a JSON string or file path.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.config.EIGConfig.to_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize <code>EIGConfig</code> to JSON (<code>schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.ExchangeCorrelation" class="doc doc-heading">
+            <code>ExchangeCorrelation</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="enum.StrEnum">StrEnum</span></code></p>
+
+
+
+        <p>Muffin-tin exchange-correlation potential.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.MSAlgorithm" class="doc doc-heading">
+            <code>MSAlgorithm</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="enum.StrEnum">StrEnum</span></code></p>
+
+
+
+        <p>Multiple-scattering solver algorithm.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.MeanFreePathModel" class="doc doc-heading">
+            <code>MeanFreePathModel</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="enum.StrEnum">StrEnum</span></code></p>
+
+
+
+        <p>Inelastic mean-free-path model.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.MuffinTinConfig" class="doc doc-heading">
+            <code>MuffinTinConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Muffin-tin potential construction parameters.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.PEDConfig" class="doc doc-heading">
+            <code>PEDConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Complete immutable configuration for a PED/XPD/PhD calculation.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.config.PEDConfig.from_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_json</span><span class="p">(</span><span class="n">raw_or_path</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Deserialize <code>PEDConfig</code> from a JSON string or file path.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.config.PEDConfig.to_canonical_dict" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_canonical_dict</span><span class="p">()</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize to a JSON-stable canonical dictionary for E0 parity checks.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.config.PEDConfig.to_json" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">to_json</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Serialize <code>PEDConfig</code> to JSON (<code>schema_version = 1</code>).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.ParityMode" class="doc doc-heading">
+            <code>ParityMode</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="enum.StrEnum">StrEnum</span></code></p>
+
+
+
+        <p>Physical constants convention mode.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.Polarization" class="doc doc-heading">
+            <code>Polarization</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="enum.StrEnum">StrEnum</span></code></p>
+
+
+
+        <p>Incident photon polarization state.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.SolverConfig" class="doc doc-heading">
+            <code>SolverConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Multiple-scattering solver controls.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.SourceConfig" class="doc doc-heading">
+            <code>SourceConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Photon source geometry and energy.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.TMatrixConfig" class="doc doc-heading">
+            <code>TMatrixConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Scattering T-matrix generation parameters.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.config.VibrationalConfig" class="doc doc-heading">
+            <code>VibrationalConfig</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Thermal vibration damping model.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.config.resolve_ipotc" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">resolve_ipotc</span><span class="p">(</span><span class="n">ipotc</span><span class="p">,</span> <span class="n">xc</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Resolve <code>ipotc</code> flag: <code>0</code> enables bulk <code>Im(k)</code> damping for real XC potentials.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.config.validate_supported_options" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">validate_supported_options</span><span class="p">(</span><span class="n">cluster</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Validate cluster and configuration option compatibility (all options wired).</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="atomic-binding-energy-data">Atomic &amp; Binding-Energy Data</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.data"></a>
+    <div class="doc doc-contents first">
+
+        <p>Atomic binding-energy database, X-ray sources, and core-level helpers.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.data.XRaySource" class="doc doc-heading">
+            <code>XRaySource</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="float">float</span></code>, <code><span title="enum.Enum">Enum</span></code></p>
+
+
+
+        <p>Standard laboratory soft X-ray photon energies in eV.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.data.edge_binding_energy" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">edge_binding_energy</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">level</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return experimental core-level binding energy (eV) from <code>ELECTRON_BE</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.data.guess_kinetic_energy" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">guess_kinetic_energy</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">level</span><span class="p">,</span> <span class="n">photon_energy_ev</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">XRaySource</span><span class="o">.</span><span class="n">MG_KALPHA</span><span class="p">),</span> <span class="n">work_function_ev</span><span class="o">=</span><span class="mf">4.5</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Estimate photoelectron kinetic energy in eV from binding energy and work function.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.data.parse_level" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">parse_level</span><span class="p">(</span><span class="n">notation</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Parse spectroscopic orbital notation (e.g. <code>'2p3/2'</code>) into <code>(n, l, j, xray_name)</code>.</p>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="tuple">tuple</span>[<span title="int">int</span>, <span title="int">int</span>, <span title="float">float</span>, <span title="str">str</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>(n, l, j, xray_name)</code> where <code>xray_name</code> matches keys in <code>ELECTRON_BE</code>
+(e.g. <code>'l3'</code>).</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="potential-phase-shifts">Potential &amp; Phase Shifts</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.phagen"></a>
+    <div class="doc doc-contents first">
+
+        <p>Pure Fortran 2008+ in-memory phagen wrappers and PotentialCache.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.phagen.PotentialCache" class="doc doc-heading">
+            <code>PotentialCache</code>
+
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Reusable two-stage muffin-tin potential cache (<code>mt_context_t</code>) across energies.</p>
+<p>Stage 1 builds the energy-independent atomic SCF, Mattheiss muffin-tin
+superposition, Norman radii, linear-log mesh, and absorber core wavefunction once.
+Stage 2 evaluates single-site scalar, Dirac, or magnetic Dirac scattering matrices
+at arbitrary kinetic energies (including native <code>E_k &lt;= 0</code> for Dirac).</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.phagen.PotentialCache.eval_dirac" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">eval_dirac</span><span class="p">(</span><span class="n">kinetic_energy_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nr_limit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">magnetic</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate Dirac (non-magnetic or magnetic) scattering at <code>kinetic_energy_ev</code>.</p>
+<p>Supports native below-vacuum energies (<code>kinetic_energy_ev &lt;= 0</code>) when
+<code>|E - v_con| &gt; 1e-12</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.phagen.PotentialCache.eval_dirac_rad_rel" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">eval_dirac_rad_rel</span><span class="p">(</span><span class="n">kinetic_energy_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nr_limit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Compute 4-slot <code>kappa_f</code>-resolved relativistic <code>(P_c, Q_c)</code> dipole radials.</p>
+<p>Slot order: <code>(l=li-1, -l-1), (l=li-1, +l), (l=li+1, -l-1), (l=li+1, +l)</code>.
+Returned directly in MsSpec propagator convention.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="msspec.phagen.PotentialCache.eval_scalar" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">eval_scalar</span><span class="p">(</span><span class="n">kinetic_energy_ev</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lmaxt_override</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate scalar/scalar-relativistic scattering matrices at <code>kinetic_energy_ev</code>.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="parallel-sweeps">Parallel Sweeps</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.sweep"></a>
+    <div class="doc doc-contents first">
+
+        <p>Parallel parameter sweeps with automatic BLAS/OpenMP single-thread worker guards.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.sweep.Sweep" class="doc doc-heading">
+            <code>Sweep</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Named parameter axis for reproducible sweep runs.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.sweep.run_sweep" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_sweep</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_workers</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate <code>fn(item)</code> across <code>items</code> using isolated single-thread BLAS workers.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="r-factors-curve-metrics">R-Factors &amp; Curve Metrics</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.rfactor"></a>
+    <div class="doc doc-contents first">
+
+        <p>Vectorized curve-comparison R-factors and error metrics.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.l2_rel_err" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">l2_rel_err</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return <code>||test - ref||_2 / ||ref||_2</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.max_rel_err" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">max_rel_err</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">floor</span><span class="o">=</span><span class="mf">1e-15</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return <code>max(|test - ref| / max(|ref|, floor))</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.pearson_r" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">pearson_r</span><span class="p">(</span><span class="n">exp</span><span class="p">,</span> <span class="n">calc</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return Pearson linear correlation coefficient.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.r1" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">r1</span><span class="p">(</span><span class="n">exp</span><span class="p">,</span> <span class="n">calc</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return Van Hove <code>R_1</code> factor with optimal linear scale.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.r2" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">r2</span><span class="p">(</span><span class="n">exp</span><span class="p">,</span> <span class="n">calc</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return normalized squared residual <code>R_2</code> factor.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.r_pendry" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">r_pendry</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exp</span><span class="p">,</span> <span class="n">calc</span><span class="p">,</span> <span class="n">v0i</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return Pendry reliability factor <code>R_P</code> on grid <code>x</code> with broadening <code>v0i</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.rfactor.r_zanazzi_jona" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">r_zanazzi_jona</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">exp</span><span class="p">,</span> <span class="n">calc</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return simplified Zanazzi-Jona derivative-based reliability factor.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div><h2 id="t-matrix-radial-subprocess-data-types">T-Matrix, Radial &amp; Subprocess Data Types</h2>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="msspec.phagen_bridge"></a>
+    <div class="doc doc-contents first">
+
+        <p>Isolated subprocess bridge and full numerical parsers for phagen outputs.</p>
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.phagen_bridge.DiracTMatrixData" class="doc doc-heading">
+            <code>DiracTMatrixData</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Relativistic (kappa-resolved) T-matrix matching <code>spec</code>'s internal convention.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.phagen_bridge.PhagenOutput" class="doc doc-heading">
+            <code>PhagenOutput</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Parsed T-matrix and radial-integral outputs from a phagen run.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.phagen_bridge.RadialData" class="doc doc-heading">
+            <code>RadialData</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Parsed regular radial transition integrals from <code>tmatrix.rad</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="msspec.phagen_bridge.TMatrixData" class="doc doc-heading">
+            <code>TMatrixData</code>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-dataclass"><code>dataclass</code></small>
+  </span>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Parsed T-matrix data matching <code>spec</code>'s internal convention (<code>conj</code> applied).</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.phagen_bridge.load_cluster_clu" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">load_cluster_clu</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">absorber_idx</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">uj2</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Parse an old MsSpec <code>cluster.clu</code> file into a <code>Cluster</code> and 1-based type array.</p>
+<p>Returns <code>(cluster, atom_types_1based)</code> keeping the exact coordinates (in Å)
+from <code>cluster.clu</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.phagen_bridge.load_tmatrix_rad" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">load_tmatrix_rad</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">conjugate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Parse regular radial integrals from an old MsSpec/phagen <code>tmatrix.rad</code> file.</p>
+<p>When <code>conjugate=True</code> (default), applies <code>CONJG</code> matching <code>read_ext_files.f90</code>
+and old MsSpec's <code>tmatrix.tl</code>/<code>tmatrix.rad</code> phase convention.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.phagen_bridge.load_tmatrix_tl" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">load_tmatrix_tl</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">conjugate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Parse an old MsSpec/phagen <code>tmatrix.tl</code> file into NumPy arrays.</p>
+<p>When <code>conjugate=True</code> (default), applies <code>CONJG</code> to both <code>k</code> and <code>t_l</code>
+exactly matching <code>read_ext_files.f90:221-222</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.phagen_bridge.parse_tmatrix_tl" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">parse_tmatrix_tl</span><span class="p">(</span><span class="n">text</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Extract kinetic energies (eV) and max <code>l</code> values from a <code>tmatrix.tl</code> text.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="msspec.phagen_bridge.run_phagen_subprocess" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_phagen_subprocess</span><span class="p">(</span><span class="n">executable</span><span class="p">,</span> <span class="n">workdir</span><span class="p">,</span> <span class="n">stdin_text</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout_s</span><span class="o">=</span><span class="mf">300.0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Run an external <code>phagen</code> binary in an isolated working directory.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
