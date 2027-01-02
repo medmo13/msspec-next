@@ -2,6 +2,17 @@
 
 All versions remain in `0.0.x` until explicitly approved for `0.1.0`.
 
+## v0.0.46
+- **`O(1)` adjoint geometry gradients (`src/msspec/adjoint.py`, `src/msspec/fit.py`):**
+  - Implemented exact vectorized scalar multiple-scattering forward model and pole-free homogeneous solid-harmonic derivative (`arctan2(hypot(x, y), z)` + Condon–Shortley spherical-tensor recursion) solving `(I - TG) tau = T_abs` and `(I - TG)^H lam = dL/dtau*` in a single LU factorization for all `3N` coordinate gradients simultaneously.
+  - Verified `< 1e-11` forward parity vs Fortran `run_ped(MI)` and **`max rel err = 1.55e-8`** vs central finite differences across all 12 coordinates (including exact `θ = π` z-axis pairs and nonzero Debye–Waller `uj2`).
+  - Wired `use_adjoint=True` (`L-BFGS-B` with `jac=True`, `ftol=1e-15`, `gtol=1e-10`) into `fit_structure(...)`: converges to `R_2 = 8.02e-18` in **`15` evaluations** vs `159` evaluations for Nelder–Mead (**`10.6×` fewer solves**).
+- **Adaptive Antoulas–Anderson (`AAA`) rational energy continuation (`src/msspec/aaa.py`):**
+  - Implemented overdetermined Nakatsukasa–Sète–Trefethen `AAA` barycentric rational continuation with automatic Froissart-doublet and real-axis spurious-pole cleanup (`|Im(p)| < 0.008 * z_span`), wrapped around `PotentialCache` (`aaa_approximate`, `scan_energy_aaa`, `run_xas_aaa`, `run_xmcd_aaa`).
+  - Verified on a `200`-pt `Cu` K-edge XAS/EXAFS scan: **`24` solves (`10` support nodes, `1` spurious pole cleaned), `rel L_2 = 2.31e-4`, `7.39×` speedup (`3.75 s → 0.51 s`)**.
+- **Docs CI fix (`.github/workflows/docs.yml`):** Prepended `$PWD/.venv/bin` to `PATH` so `mike` finds `mkdocs` in CI, and removed duplicate `tags:` push trigger that caused `concurrency` cancellation.
+- **Validation figure & gates (`evals/reports/v0.0.46_horizon2_breakthroughs.png`, `evals/reports/v0.0.46.json`, `ABI v17` frozen):** `ruff`/`pyright` 0 errors, full pytest + `E0–E9` + `20/20` legacy oracles PASS, `mkdocs build --strict` green.
+
 ## v0.0.45
 - **Versioned `mike` docs deployment (`.github/workflows/docs.yml`, `pyproject.toml`):** Added `"mike>=2.1"` to the `docs` extra and upgraded `docs.yml` (AST-only, zero Fortran build, Node-24 actions) to push versioned docs + `latest` alias via `mike deploy --push --update-aliases` / `mike set-default --push latest` and publish via `actions/upload-pages-artifact@v5` + `actions/deploy-pages@v5`.
 - **PyPI / TestPyPI OIDC Trusted Publishing (`.github/workflows/publish.yml`):** Added manual `workflow_dispatch` release workflow using `pypa/gh-action-pypi-publish@release/v1` with `id-token: write` and `testpypi`/`pypi` target selector (zero stored API tokens).

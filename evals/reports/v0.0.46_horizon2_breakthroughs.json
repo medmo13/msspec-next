@@ -1,0 +1,16 @@
+{
+  "adjoint_max_rel_err": 1.5470343656266843e-08,
+  "lbfgsb_n_eval": 15,
+  "lbfgsb_r2": 8.021497573015462e-18,
+  "nelder_mead_n_eval": 159,
+  "nelder_mead_r2": 2.0032120204885088e-14,
+  "eval_reduction_factor": 10.6,
+  "aaa_n_points": 200,
+  "aaa_n_eval": 24,
+  "aaa_n_support": 10,
+  "aaa_n_cleaned": 1,
+  "aaa_rel_l2": 0.0002314634650289638,
+  "dense_time_s": 3.7461961189983413,
+  "aaa_time_s": 0.5067796029907186,
+  "aaa_speedup": 7.392160412318234
+}

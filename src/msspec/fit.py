@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.optimize import minimize
 
+from msspec.adjoint import adjoint_ped_loss_and_grad
 from msspec.cluster import Cluster
 from msspec.config import PEDConfig
 from msspec.ped import run_ped
@@ -133,6 +134,8 @@ def fit_structure(
     bounds: Sequence[tuple[float | None, float | None]] | None = None,
     maxiter: int = 80,
     z_surf: float | None = None,
+    use_adjoint: bool = False,
+    coords_jac_fn: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = None,
 ) -> FitResult:
     """Minimize an R-factor against ``exp_y`` using a frozen muffin-tin T-matrix.
 
@@ -146,6 +149,10 @@ def fit_structure(
     potential_cache
         Optional :class:`PotentialCache` used to evaluate ``(tmatrix, radial)``
         once before optimization when ``tmatrix``/``radial`` are omitted.
+    use_adjoint
+        When ``True``, uses exact ``O(1)`` adjoint coordinate gradients via
+        :func:`adjoint_ped_loss_and_grad` (defaults ``method`` to ``"L-BFGS-B"``
+        with ``jac=True``).
     """
     p0 = np.asarray(params0, dtype=np.float64).copy()
     ex = np.asarray(exp_x, dtype=np.float64)
@@ -181,6 +188,90 @@ def fit_structure(
     best_res: PEDResult | None = None
     best_model: Cluster | list[tuple[Cluster, float]] | None = None
     n_eval = 0
+
+    if use_adjoint:
+        eff_method = "L-BFGS-B" if method == "Nelder-Mead" else method
+        ey_norm2 = max(float(np.sum(ey * ey)), 1e-30)
+
+        def _smooth_loss(calc_y: NDArray[np.float64]) -> tuple[float, NDArray[np.float64]]:
+            diff = calc_y - ey
+            return float(np.sum(diff * diff) / ey_norm2), (2.0 * diff / ey_norm2)
+
+        def _obj_and_grad(p: NDArray[np.float64]) -> tuple[float, NDArray[np.float64]]:
+            nonlocal best_score, best_params, best_res, best_model, n_eval
+            n_eval += 1
+            p_arr = np.asarray(p, dtype=np.float64)
+            model = build_cluster(p_arr)
+            if not isinstance(model, Cluster):
+                raise ValueError("use_adjoint=True requires build_cluster to return a Cluster")
+            adj = adjoint_ped_loss_and_grad(
+                model,
+                at_fn(model),
+                tm_frozen,
+                rd_frozen,
+                config,
+                th,
+                ph,
+                loss_fn=_smooth_loss,
+                z_surf=z_surf,
+            )
+            res = PEDResult(
+                theta_deg=th,
+                phi_deg=ph,
+                direct_signal=adj.direct_signal,
+                cross_section=adj.cross_section,
+                algorithm="MI-adjoint",
+                energy_ev=config.kinetic_energy_ev,
+            )
+            score = adj.loss
+            if score < best_score:
+                best_score = score
+                best_params = p_arr.copy()
+                best_res = res
+                best_model = model
+            if coords_jac_fn is not None:
+                dr_dp = np.asarray(coords_jac_fn(p_arr), dtype=np.float64)
+                grad_p = np.einsum("ij,ijk->k", adj.grad_coords, dr_dp)
+            else:
+                eps = 1e-6
+                grad_p = np.zeros(p_arr.size, dtype=np.float64)
+                for k_idx in range(p_arr.size):
+                    pp = p_arr.copy()
+                    pm = p_arr.copy()
+                    pp[k_idx] += eps
+                    pm[k_idx] -= eps
+                    mp = build_cluster(pp)
+                    mm = build_cluster(pm)
+                    assert isinstance(mp, Cluster) and isinstance(mm, Cluster)
+                    dr = (mp.atoms.get_positions() - mm.atoms.get_positions()) / (2.0 * eps)
+                    grad_p[k_idx] = float(np.sum(adj.grad_coords * dr))
+            return score, np.ascontiguousarray(grad_p, dtype=np.float64)
+
+        lbfgs_opts: dict[str, float | int] = {"maxiter": int(maxiter)}
+        if eff_method.upper() in ("L-BFGS-B", "BFGS"):
+            lbfgs_opts["gtol"] = 1e-10
+        if eff_method.upper() == "L-BFGS-B":
+            lbfgs_opts["ftol"] = 1e-15
+        opt = minimize(
+            _obj_and_grad,
+            p0,
+            method=eff_method,
+            jac=True,
+            bounds=bounds,
+            options=lbfgs_opts,
+        )
+        assert best_res is not None and best_model is not None
+        final_r = _score_curve(metric, ex, ey, best_res.cross_section, v0i)
+        return FitResult(
+            params=best_params,
+            r_factor=float(final_r),
+            metric=metric,
+            success=bool(opt.success),
+            n_eval=n_eval,
+            best_result=best_res,
+            best_cluster=best_model,
+            message=str(opt.message),
+        )
 
     def _objective(p: NDArray[np.float64]) -> float:
         nonlocal best_score, best_params, best_res, best_model, n_eval

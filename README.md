@@ -1,6 +1,6 @@
 # msspec-next
 
-Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.42`, frozen **C ABI `v17`**).
+Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron & X-ray spectroscopy engine (`v0.0.46`, frozen **C ABI `v17`**).
 
 ## Key Capabilities
 
@@ -13,9 +13,12 @@ Modern, **100% pure Fortran 2008+** and Python/ASE multiple-scattering electron 
 - **Spectral radius (`EIG`), vectorized reliability factors (`RFACTOR`), and parallel sweeps (`msspec.sweep`)** with automatic single-thread BLAS/OpenMP worker guards.
 - **Six MS solvers (`MI`, `SM`, `SE`, `RE`, `CE`, `GMRES`) + matrix-free hybrid Dirac Rehr–Albers + 2-level OpenMP:** Includes shell-block Jacobi right-preconditioned `Block-GMRES`, scalar `GMRES` via `spec_basis.f90`, matrix-free hybrid Dirac Rehr–Albers (`spec_rehr_albers_dirac.f90`, `Au(001) 4f` `N = 200, lmax = 8` in `13.05 s` at `406.9 MB` peak RSS), and runtime OpenMP thread control (`set_num_threads` / `SolverConfig.num_threads`, `2.77×` on 4 threads at `N = 125`).
 - **Two-stage `PotentialCache`, DFT/KKR importers, `E2` quadrupole, slab/fit & `E9` workflows:** `PotentialCache` (`mt_context_t`, `2.7–3.0×` faster energy scans), SPR-KKR `.pot` / QE `pp.x` / VASP `LOCPOT+CHGCAR` importers (`msspec.importers`), full `(P_c, Q_c)` relativistic dipole integrals, scalar `E2` quadrupole & `E1–E2` XNCD interference (`spec_quadrupole_scalar.f90`), versioned JSON/HDF5 serialization (`schema_version = 1`), `build_slab_emitters`, frozen-potential R-factor fitting (`msspec.fit`), and exchange-split Fe `3p` MLDAD (`run_ped_dirac_exchange_split`).
-- **CI, Packaging & Docs:** Frozen struct-based C ABI `v17` (field-0 `struct_size` + TLS `msspec_last_error`), modular `< 650L` split `phagen_atomic*` / `phagen_scatter_dirac*` modules, `cibuildwheel` workflow, automated GitHub Releases, nightly evals, `mike`-configured `MkDocs Material` docs, and `E0–E9` evaluation harness.
+- **CI, Packaging & Docs:** Frozen struct-based C ABI `v17` (field-0 `struct_size` + TLS `msspec_last_error`), modular `< 650L` split Fortran/Python modules, hard-gated `manylinux_{x86_64,aarch64}` + `macos-15` binary wheels (best-effort `win_amd64`), versioned `mike` docs (`docs.yml`), PyPI/TestPyPI OIDC Trusted Publishing (`publish.yml`), automated GitHub Releases, nightly evals, and `E0–E9` evaluation harness.
+- **Horizon 2 Breakthroughs (`v0.0.46`, `ABI v17` frozen):**
+  - **`O(1)` adjoint geometry gradients (`msspec.adjoint`, `fit_structure(..., use_adjoint=True)`):** Pole-free homogeneous solid-harmonic derivative + single LU factorization of `(I - TG)` delivers all `3N` coordinate gradients simultaneously (`max rel err = 1.55e-8` vs central FD incl. exact `z`-axis pairs); `L-BFGS-B` reaches `R_2 = 8.02e-18` in `15` evals vs `159` for Nelder–Mead (`10.6×` fewer solves).
+  - **Adaptive Antoulas–Anderson (`AAA`) rational energy continuation (`msspec.aaa`):** Overdetermined NST-AAA with automatic Froissart-doublet and real-axis spurious-pole cleanup backed by `PotentialCache` (`scan_energy_aaa`, `run_xas_aaa`, `run_xmcd_aaa`), achieving `rel L_2 = 2.31e-4` and **`7.39×` speedup** on a `200`-pt `Cu` K-edge XAS/EXAFS scan (`24` solves, `10` support nodes).
 
-## Verified Evaluation Summary (`v0.0.42`)
+## Verified Evaluation Summary (`v0.0.46`)
 
 | Tier | Scope | Key Result |
 |---|---|---|

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from msspec import (
+    aaa,
+    adjoint,
     aed,
     cluster,
     config,
@@ -22,6 +24,14 @@ from msspec import (
     xas,
 )
 from msspec._capi import set_num_threads
+from msspec.aaa import (
+    AAAResult,
+    aaa_approximate,
+    run_xas_aaa,
+    run_xmcd_aaa,
+    scan_energy_aaa,
+)
+from msspec.adjoint import AdjointPEDResult, adjoint_ped_loss_and_grad
 from msspec.aed import AEDConfig, run_aed, run_aed_from_atoms, scan_aed_stereogram, scan_aed_theta
 from msspec.cluster import (
     Cluster,
@@ -92,10 +102,12 @@ from msspec.xas import (
     xmcd_sum_rules,
 )
 
-__version__ = "0.0.45"
+__version__ = "0.0.46"
 
 __all__ = [
     "__version__",
+    "AAAResult",
+    "AdjointPEDResult",
     "AEDConfig",
     "Cluster",
     "DetectorConfig",
@@ -127,7 +139,11 @@ __all__ = [
     "XASResult",
     "XMCDResult",
     "XMCDSumRuleResult",
+    "aaa",
+    "aaa_approximate",
     "add_empty_spheres",
+    "adjoint",
+    "adjoint_ped_loss_and_grad",
     "aed",
     "apply_radial_hl_overlay",
     "apply_z_plus_1_core_hole",
@@ -171,12 +187,15 @@ __all__ = [
     "run_ped_multi_emitter",
     "run_sweep",
     "run_xas",
+    "run_xas_aaa",
     "run_xas_dirac_point",
     "run_xas_point",
     "run_xmcd",
+    "run_xmcd_aaa",
     "scan_aed_stereogram",
     "scan_aed_theta",
     "scan_energy",
+    "scan_energy_aaa",
     "scan_leed_iv",
     "scan_phi",
     "scan_stereogram",

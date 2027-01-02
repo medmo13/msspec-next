@@ -445,4 +445,13 @@ def test_public_all_unchanged_v0033() -> None:
         "fit",
         "fit_structure",
         "run_ped_dirac_exchange_split",
+        "AAAResult",
+        "AdjointPEDResult",
+        "aaa",
+        "aaa_approximate",
+        "adjoint",
+        "adjoint_ped_loss_and_grad",
+        "run_xas_aaa",
+        "run_xmcd_aaa",
+        "scan_energy_aaa",
     }
